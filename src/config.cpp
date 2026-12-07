@@ -1,0 +1,255 @@
+#include "config.h"
+#include "aprs.h"
+#include <Adafruit_LittleFS.h>
+#include <InternalFileSystem.h>
+
+using namespace Adafruit_LittleFS_Namespace;
+
+Config cfg;
+static const char* CFG_FILE = "/chirptenna.json";
+
+namespace {
+
+void setStr(char* dst, size_t n, JsonVariantConst v, bool upper = false) {
+  if (!v.is<const char*>()) return;
+  strlcpy(dst, v.as<const char*>(), n);
+  if (upper)
+    for (char* p = dst; *p; ++p) *p = toupper(*p);
+}
+void setChar(char& dst, JsonVariantConst v) {
+  if (v.is<const char*>() && v.as<const char*>()[0]) dst = v.as<const char*>()[0];
+}
+template <typename T>
+bool setNum(T& dst, JsonVariantConst v) {
+  if (v.isNull()) return false;
+  T nv = v.as<T>();
+  bool changed = nv != dst;
+  dst = nv;
+  return changed;
+}
+String ch(char c) { return String(c); }
+
+}  // namespace
+
+namespace ConfigStore {
+
+const char* modeName(OpMode m) {
+  switch (m) {
+    case OpMode::Digi: return "digi";
+    case OpMode::TrackerDigi: return "tracker_digi";
+    default: return "tracker";
+  }
+}
+
+bool parseMode(const char* s, OpMode& m) {
+  if (!s) return false;
+  if (!strcmp(s, "tracker")) m = OpMode::Tracker;
+  else if (!strcmp(s, "digi")) m = OpMode::Digi;
+  else if (!strcmp(s, "tracker_digi")) m = OpMode::TrackerDigi;
+  else return false;
+  return true;
+}
+
+String myCall() {
+  String c = cfg.callsign;
+  if (cfg.ssid) c += "-" + String(cfg.ssid);
+  return c;
+}
+
+bool canTransmit() { return cfg.txEnabled && Aprs::callsignValid(cfg.callsign); }
+
+void toJson(JsonObject o) {
+  o["callsign"] = cfg.callsign;
+  o["ssid"] = cfg.ssid;
+  o["mode"] = modeName(cfg.mode);
+  o["tx"] = cfg.txEnabled;
+  o["path"] = cfg.path;
+
+  JsonObject r = o["radio"].to<JsonObject>();
+  r["freq"] = cfg.radio.freq;
+  r["bw"] = cfg.radio.bw;
+  r["sf"] = cfg.radio.sf;
+  r["cr"] = cfg.radio.cr;
+  r["power"] = cfg.radio.power;
+  r["preamble"] = cfg.radio.preamble;
+  r["sync"] = cfg.radio.sync;
+  r["boosted"] = cfg.radio.boostedRx;
+  r["pa24"] = cfg.radio.pa24;
+
+  JsonObject t = o["tracker"].to<JsonObject>();
+  t["table"] = ch(cfg.tracker.table);
+  t["symbol"] = ch(cfg.tracker.symbol);
+  t["comment"] = cfg.tracker.comment;
+  t["smart"] = cfg.tracker.smart;
+  t["interval"] = cfg.tracker.interval;
+  t["slowRate"] = cfg.tracker.slowRate;
+  t["fastRate"] = cfg.tracker.fastRate;
+  t["lowSpeed"] = cfg.tracker.lowSpeed;
+  t["highSpeed"] = cfg.tracker.highSpeed;
+  t["turnMin"] = cfg.tracker.turnMin;
+  t["turnSlope"] = cfg.tracker.turnSlope;
+  t["minTurnTime"] = cfg.tracker.minTurnTime;
+  t["compressed"] = cfg.tracker.compressed;
+  t["altitude"] = cfg.tracker.altitude;
+  t["battery"] = cfg.tracker.battery;
+  t["sensors"] = cfg.tracker.sensors;
+  t["autoSymbol"] = cfg.tracker.autoSymbol;
+  t["symWalk"] = cfg.tracker.symWalk;
+  t["symBike"] = cfg.tracker.symBike;
+  t["symCar"] = cfg.tracker.symCar;
+  t["bikeKmh"] = cfg.tracker.bikeKmh;
+  t["carKmh"] = cfg.tracker.carKmh;
+
+  JsonObject d = o["digi"].to<JsonObject>();
+  d["table"] = ch(cfg.digi.table);
+  d["symbol"] = ch(cfg.digi.symbol);
+  d["comment"] = cfg.digi.comment;
+  d["interval"] = cfg.digi.interval;
+  d["lat"] = cfg.digi.lat;
+  d["lon"] = cfg.digi.lon;
+  d["alt"] = cfg.digi.alt;
+  d["useGps"] = cfg.digi.useGps;
+  d["wide1"] = cfg.digi.wide1;
+  d["wideN"] = cfg.digi.wideN;
+  d["maxHops"] = cfg.digi.maxHops;
+  d["dupeSec"] = cfg.digi.dupeSec;
+  d["delayMs"] = cfg.digi.delayMs;
+  d["alias"] = cfg.digi.alias;
+  d["wx"] = cfg.digi.wx;
+
+  JsonObject g = o["gps"].to<JsonObject>();
+  g["mode"] = cfg.gps.mode;
+  g["baud"] = cfg.gps.baud;
+  g["fixTimeout"] = cfg.gps.fixTimeout;
+
+  o["battery"]["multiplier"] = cfg.battery.multiplier;
+
+  JsonObject s = o["display"].to<JsonObject>();
+  s["type"] = cfg.display.type;
+  s["timeout"] = cfg.display.timeout;
+  s["flip"] = cfg.display.flip;
+  s["contrast"] = cfg.display.contrast;
+
+  o["ble"]["enabled"] = cfg.ble.enabled;
+}
+
+bool fromJson(JsonObjectConst o) {
+  bool radioChanged = false;
+  setStr(cfg.callsign, sizeof(cfg.callsign), o["callsign"], true);
+  setNum(cfg.ssid, o["ssid"]);
+  if (cfg.ssid > 15) cfg.ssid = 0;
+  OpMode m;
+  if (parseMode(o["mode"] | (const char*)nullptr, m)) cfg.mode = m;
+  setNum(cfg.txEnabled, o["tx"]);
+  setStr(cfg.path, sizeof(cfg.path), o["path"], true);
+
+  JsonObjectConst r = o["radio"];
+  if (!r.isNull()) {
+    radioChanged |= setNum(cfg.radio.freq, r["freq"]);
+    radioChanged |= setNum(cfg.radio.bw, r["bw"]);
+    radioChanged |= setNum(cfg.radio.sf, r["sf"]);
+    radioChanged |= setNum(cfg.radio.cr, r["cr"]);
+    radioChanged |= setNum(cfg.radio.power, r["power"]);
+    radioChanged |= setNum(cfg.radio.preamble, r["preamble"]);
+    radioChanged |= setNum(cfg.radio.sync, r["sync"]);
+    radioChanged |= setNum(cfg.radio.boostedRx, r["boosted"]);
+    radioChanged |= setNum(cfg.radio.pa24, r["pa24"]);
+  }
+
+  JsonObjectConst t = o["tracker"];
+  if (!t.isNull()) {
+    setChar(cfg.tracker.table, t["table"]);
+    setChar(cfg.tracker.symbol, t["symbol"]);
+    setStr(cfg.tracker.comment, sizeof(cfg.tracker.comment), t["comment"]);
+    setNum(cfg.tracker.smart, t["smart"]);
+    setNum(cfg.tracker.interval, t["interval"]);
+    setNum(cfg.tracker.slowRate, t["slowRate"]);
+    setNum(cfg.tracker.fastRate, t["fastRate"]);
+    setNum(cfg.tracker.lowSpeed, t["lowSpeed"]);
+    setNum(cfg.tracker.highSpeed, t["highSpeed"]);
+    setNum(cfg.tracker.turnMin, t["turnMin"]);
+    setNum(cfg.tracker.turnSlope, t["turnSlope"]);
+    setNum(cfg.tracker.minTurnTime, t["minTurnTime"]);
+    setNum(cfg.tracker.compressed, t["compressed"]);
+    setNum(cfg.tracker.altitude, t["altitude"]);
+    setNum(cfg.tracker.battery, t["battery"]);
+    setNum(cfg.tracker.sensors, t["sensors"]);
+    setNum(cfg.tracker.autoSymbol, t["autoSymbol"]);
+    setStr(cfg.tracker.symWalk, sizeof(cfg.tracker.symWalk), t["symWalk"]);
+    setStr(cfg.tracker.symBike, sizeof(cfg.tracker.symBike), t["symBike"]);
+    setStr(cfg.tracker.symCar, sizeof(cfg.tracker.symCar), t["symCar"]);
+    setNum(cfg.tracker.bikeKmh, t["bikeKmh"]);
+    setNum(cfg.tracker.carKmh, t["carKmh"]);
+    if (cfg.tracker.carKmh <= cfg.tracker.bikeKmh) cfg.tracker.carKmh = cfg.tracker.bikeKmh + 1;
+  }
+
+  JsonObjectConst d = o["digi"];
+  if (!d.isNull()) {
+    setChar(cfg.digi.table, d["table"]);
+    setChar(cfg.digi.symbol, d["symbol"]);
+    setStr(cfg.digi.comment, sizeof(cfg.digi.comment), d["comment"]);
+    setNum(cfg.digi.interval, d["interval"]);
+    setNum(cfg.digi.lat, d["lat"]);
+    setNum(cfg.digi.lon, d["lon"]);
+    setNum(cfg.digi.alt, d["alt"]);
+    setNum(cfg.digi.useGps, d["useGps"]);
+    setNum(cfg.digi.wide1, d["wide1"]);
+    setNum(cfg.digi.wideN, d["wideN"]);
+    setNum(cfg.digi.maxHops, d["maxHops"]);
+    setNum(cfg.digi.dupeSec, d["dupeSec"]);
+    setNum(cfg.digi.delayMs, d["delayMs"]);
+    setStr(cfg.digi.alias, sizeof(cfg.digi.alias), d["alias"], true);
+    setNum(cfg.digi.wx, d["wx"]);
+  }
+
+  JsonObjectConst g = o["gps"];
+  if (!g.isNull()) {
+    setNum(cfg.gps.mode, g["mode"]);
+    if (cfg.gps.mode > 3) cfg.gps.mode = 1;  // 0 sin GPS, 1 on, 2 ahorro, 3 siempre encendido
+    setNum(cfg.gps.baud, g["baud"]);
+    setNum(cfg.gps.fixTimeout, g["fixTimeout"]);
+    if (cfg.gps.fixTimeout < 30) cfg.gps.fixTimeout = 30;
+  }
+  if (!o["battery"].isNull()) setNum(cfg.battery.multiplier, o["battery"]["multiplier"]);
+  JsonObjectConst s = o["display"];
+  if (!s.isNull()) {
+    setNum(cfg.display.type, s["type"]);
+    setNum(cfg.display.timeout, s["timeout"]);
+    setNum(cfg.display.flip, s["flip"]);
+    setNum(cfg.display.contrast, s["contrast"]);
+  }
+  if (!o["ble"].isNull()) setNum(cfg.ble.enabled, o["ble"]["enabled"]);
+  // Sin indicativo válido no se puede activar TX, venga de donde venga la orden
+  if (!Aprs::callsignValid(cfg.callsign)) cfg.txEnabled = false;
+  return radioChanged;
+}
+
+bool save() {
+  JsonDocument doc;
+  toJson(doc.to<JsonObject>());
+  InternalFS.remove(CFG_FILE);
+  File f(InternalFS);
+  if (!f.open(CFG_FILE, FILE_O_WRITE)) return false;
+  serializeJson(doc, f);
+  f.close();
+  return true;
+}
+
+bool begin() {
+  if (!InternalFS.begin()) return false;
+  File f(InternalFS);
+  if (!f.open(CFG_FILE, FILE_O_READ)) return save();  // primera vez: guarda defaults
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, f);
+  f.close();
+  if (err) return save();
+  fromJson(doc.as<JsonObjectConst>());
+  return true;
+}
+
+void factoryReset() {
+  cfg = Config();
+  save();
+}
+
+}  // namespace ConfigStore

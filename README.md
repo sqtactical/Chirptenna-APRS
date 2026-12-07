@@ -1,0 +1,128 @@
+<p align="center"><img src="docs/img/logo-aprs.svg" alt="Chirptenna LoRa APRS" width="420"></p>
+
+# Chirptenna LoRa APRS (nRF52840)
+
+Firmware LoRa APRS para placas nRF52840, con el **mismo pinout que Meshtastic**.
+Funciona como **tracker**, **digipeater**, **tracker + digi** o **solo escucha**, y el modo se
+cambia al vuelo. Se configura desde una web (GitHub Pages) por USB o Bluetooth.
+
+## Funciones
+
+| Función | Detalle |
+|---|---|
+| Radios | SX1262 / SX1268 / LLCC68, SX127x, LR1121, LR2021 y SX1280. Se detecta el chip al arrancar, como en Meshtastic |
+| 2,4 GHz (experimental) | LR1121 (13 dBm), LR2021 (12 dBm) y SX1280 (13 dBm), con los ajustes de Jentastic: potencia máxima por banda, conmutadores `*_RF_SWITCH_SUBGHZ` / `*_RF_SWITCH_2_4GHZ` y `begin()` completo al cambiar de banda. Preset 2427 MHz · 812,5 kHz · SF12 · CR 4/5 (como el LORA_24 de Meshtastic). Anchos a 2,4 GHz: 203,125 (a mano, solo con TCXO: sin él la deriva se sale de la tolerancia), 406,25, 812,5 y 1625 kHz (este solo en SX1280). No hay estándar: solo se oyen equipos con el mismo ajuste. Si el chip no tiene la banda configurada, escucha en la suya y no transmite |
+| Pro Micro DIY | Además del SX126x/LR1121, admite un SX1280 en el mismo zócalo con **TXEN en P1.06** y RXEN en P0.17 (`tools/boards.json`) |
+| RadioLib | El mismo que Jentastic: commit `5878f990` más su parche DIO7 (PA de 2,4 GHz del NiceRF LR2021). El arranque del LR2021 replica el de Jentastic: IRQ por DIO configurable, TCXO con reintento, XOSC en standby, tabla RF por DIO y ganancia RX boost |
+| Pinout | `variant.h` / `variant.cpp` / `rfswitch.h` descargados tal cual de Meshtastic, o de Jentastic para las placas LR2021 |
+| Actualización | Desde la web, sin RESET ni arrastrar ficheros: la web reinicia la placa en el bootloader serie y graba el firmware (mismo protocolo que `adafruit-nrfutil`). La primera instalación es por `.uf2` |
+| Configuración persistente | Se guarda en la flash interna (LittleFS) y **sobrevive a las actualizaciones**. No hay imagen de sistema de ficheros que regrabar: todo se cambia en vivo por USB o Bluetooth |
+| Bloqueo de TX | Sin indicativo válido el equipo solo escucha y no se puede pasar a un modo con TX: lo impiden la web, el comando `mode`, `set` y el botón |
+| Modos | Tracker (SmartBeaconing o intervalo fijo), Digipeater (WIDE1-1 fill-in, WIDEn-N opcional, alias, control de duplicados), Tracker+Digi, Solo RX |
+| Cambio de modo | Web, comando `mode`, menú de la pantalla o **4 pulsaciones** del botón (Tracker → Digi → Tracker+Digi → Solo RX) |
+| GPS | TinyGPSPlus por `Serial1`, control del MOSFET/pin de alimentación (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Cuatro modos: encendido (apagable con 3 pulsaciones o el menú), ahorro (solo para cada baliza), **siempre encendido** (solo desde la web, para placas o módulos sin forma de apagarlo) y sin GPS. Las placas sin `PIN_GPS_EN` ni `PIN_GPS_STANDBY` lo tratan siempre como «siempre encendido» |
+| Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo |
+| Sensores I2C | BME280, BMP280, BME680 (autodetección en 0x76 y 0x77). Telemetría en el comentario o baliza meteo (`_`) en modo digi |
+| OLED I2C | SSD1306 / SH1106 128x64 (0x3C y 0x3D). Páginas según el modo: inicio, movimiento (tracker con GPS), último oído, lista de oídos, digi, meteo (con sensor) y sistema. Menú, avisos con marco y apagado automático |
+| Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |
+| Extras | Mensajes APRS desde la web, monitor de paquetes en vivo, exportar e importar la configuración |
+
+## Botón
+
+| Pulsación | Acción |
+|---|---|
+| 1 | Siguiente página (con la pantalla apagada, solo la enciende) |
+| 2 | Baliza ahora |
+| 3 | GPS encendido / apagado (no hace nada en «siempre encendido») |
+| 4 | Siguiente modo: Tracker → Digi → Tracker+Digi → Solo RX |
+| 5 o más | **SOS**: cuenta atrás de 5 s y baliza de emergencia Mic-E. Cualquier pulsación la cancela |
+| Larga (1 s) | Abre el menú. Dentro: corta = siguiente opción, larga = cambiar o elegir |
+
+Desde la segunda pulsación, la pantalla muestra un aviso con un punto por pulsación y lo que va a
+hacer, para comprobar que las ha contado bien. Unos 350 ms después de la última se ejecuta la orden,
+el aviso pasa a mostrar el resultado y el LED (`PIN_LED1`, el rojo en el Pro Micro) parpadea tantas
+veces como pulsaciones se reconocieron, así que también se puede usar sin pantalla. En placas sin
+pantalla, la pulsación larga cambia de modo.
+
+Menú: baliza ahora, modo, potencia, intervalo de baliza, ruta, GPS (Off / On / Ahorro), tiempo de
+pantalla, brillo, girar pantalla, Bluetooth, reiniciar y salir. Se cierra solo a los 20 s.
+
+## Compilar
+
+Requisitos: Python 3.10 a 3.14 (PlatformIO aún no admite 3.15) y Git.
+
+```bash
+pip install platformio
+python tools/fetch_meshtastic_variant.py --all     # descarga las variantes de tools/boards.json
+pio pkg install                                    # antes de compilar: así se aplica el parche DIO7
+pio run -e nrf52_promicro_diy_tcxo
+```
+
+En Windows, compila desde una ruta corta (por ejemplo `C:\src\chirptenna-aprs`): con rutas
+largas, la cadena de compilación de ARM falla al crear los `.o`.
+
+Añadir otra placa (usa el nombre de la carpeta en `variants/nrf52840/`):
+
+```bash
+python tools/fetch_meshtastic_variant.py mi_placa --path rak_wismeshtag
+python tools/fetch_meshtastic_variant.py mi_lr2021 --path rak3401_lr2021 --repo jentastic
+```
+
+Y añádela a `tools/boards.json` para que la CI la compile.
+Si una variante no declara chip, `src/board.h` asume SX1262.
+
+Las variantes se descargan de un commit fijo de Meshtastic y de Jentastic (`MESHTASTIC_PIN` y
+`JENTASTIC_PIN` en `tools/fetch_meshtastic_variant.py`), para que un cambio aguas arriba no rompa
+el build. Para probar la última versión: `MESHTASTIC_REF=master` o `JENTASTIC_REF=main`.
+
+El logo y los iconos de la web se generan con `python tools/generar_logo_aprs.py` (numpy y
+matplotlib), que escribe en `docs/img/`.
+
+## Web (GitHub Pages)
+
+`docs/` es el configurador. La acción `.github/workflows/build.yml` compila todas las placas,
+genera los `.uf2`, crea `docs/firmware/manifest.json` y publica en Pages. Con un tag `v*` también
+crea una release. En el repo: *Settings → Pages → Source: GitHub Actions*.
+
+- **Primera instalación:** descargar el `.uf2` → doble pulsación de RESET → arrastrar a la unidad USB.
+- **Actualizaciones:** pestaña *Instalar → Actualizar firmware*. La web pide a la placa que entre en
+  el bootloader serie (`{"cmd":"dfu","mode":"serial"}`, o el reinicio a 1200 baudios si no responde).
+  Después el navegador pide elegir el puerto nuevo del bootloader (Chrome obliga a ese clic) y graba
+  `chirptenna-aprs-<placa>.bin` + `.dat`, que la CI extrae del paquete DFU de PlatformIO.
+
+## Protocolo (USB / BLE)
+
+Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
+
+```json
+{"cmd":"get"}
+{"cmd":"set","config":{"callsign":"EA1ABC","ssid":9,"tx":true,"mode":"tracker"}}
+{"cmd":"mode","mode":"digi"}
+{"cmd":"msg","to":"EA7XYZ-7","text":"hola"}
+```
+
+## Notas importantes
+
+- **Sin indicativo válido no transmite nunca**: es el modo por defecto de fábrica.
+- **LLCC68**: no admite SF12 a 125 kHz. Con el preset europeo (SF12) no funcionará; usa SX1262.
+- **LR2021**: no se ha portado la tabla PA personalizada de la RAK3401 (`LR2021_CUSTOM_PA_TABLE`,
+  `pa_table.h` en Jentastic) ni el multi-SF. La potencia usa la tabla por defecto de RadioLib.
+- **2,4 GHz**: sin licencia, la banda ISM permite 100 mW PIRE (20 dBm contando la antena). Con
+  licencia, la banda de 13 cm. Evita 2400–2410 MHz (subida del satélite QO-100).
+- **SX1280 con amplificador (E28-2G4M27S y similares)**: el chip no debe pasar de **1 dBm** o se
+  funde el PA. La opción `radio.pa24` («el módulo lleva amplificador») viene marcada de fábrica y
+  limita el SX1280 a `SX128X_PA_MAX_POWER` (1 dBm), también en el primer arranque. Desmárcala solo
+  con módulos sin amplificador (p. ej. E28-2G4M12S, hasta 13 dBm).
+- **Potencia**: admite dBm negativos hasta el mínimo de cada chip (SX126x −9, LR1121 −17 / −18 a
+  2,4 GHz, LR2021 −9 / −19, SX1280 −18; SX127x desde +2 por la salida PA_BOOST).
+- **Tocall**: se usa `APZCHT` (experimental). Para una versión pública, pide uno propio en
+  [aprsorg/aprs-deviceid](https://github.com/aprsorg/aprs-deviceid).
+- **XIAO nRF52840**: de momento no compila. Su variante necesita el linker script y las cabeceras
+  de SoftDevice S140 v7 que Meshtastic lleva en `src/platform/nrf52/`.
+- T-Echo y Heltec T114 usan pantallas e-ink/TFT que este firmware no maneja (solo OLED I2C).
+
+## Licencia
+
+AGPL-3.0-or-later (ver [LICENSE](LICENSE)). Incluye ficheros de variantes de Meshtastic (GPL-3.0), compatibles con la
+AGPL-3.0 según la sección 13 de la GPLv3. Inspirado en LoRa_APRS_Tracker / iGate (CA2RXU),
+APRS-LoRa-Plus (EA7JRS), Meshtastic y Jentastic.

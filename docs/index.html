@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chirptenna LoRa APRS · Configurador</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
+<link rel="apple-touch-icon" href="img/icono-192.png">
+<meta name="theme-color" content="#14163a">
+<script>/* tema guardado antes de pintar, para que no parpadee */
+try { const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="img/grillo-aprs.svg" alt="" width="42" height="42">
+    <div class="marca"><b>Chirp<span class="t">tenna</span> <span class="p">APRS</span></b><small>LoRa APRS · configurador</small></div>
+  </div>
+  <div class="conn">
+    <button id="btnTheme" class="icon-btn" type="button" title="Cambiar tema claro / oscuro" aria-label="Cambiar tema claro / oscuro">◐</button>
+    <span id="connState" class="pill off">Desconectado</span>
+    <button id="btnSerial" class="primary">Conectar USB</button>
+    <button id="btnBle">Conectar Bluetooth</button>
+    <button id="btnDisconnect" hidden>Desconectar</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="flash" class="active">1 · Instalar</button>
+  <button data-tab="config">2 · Configurar</button>
+  <button data-tab="monitor">3 · Monitor</button>
+</nav>
+
+<main>
+<!-- ======================= INSTALAR ======================= -->
+<section id="tab-flash" class="tab active">
+  <div class="card">
+    <label>Tu placa (mismo nombre que en Meshtastic / Jentastic)
+      <select id="boardSelect"><option>Cargando lista…</option></select>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>¿Ya lleva Chirptenna APRS? Actualizar automáticamente</h2>
+    <p>Conecta la placa por USB y pulsa el botón. No hace falta tocar RESET ni arrastrar ficheros.
+      <b>La configuración se conserva.</b></p>
+    <div class="toolbar">
+      <button id="btnUpdate" class="primary">Actualizar firmware</button>
+      <button id="btnPickBoot" hidden class="primary">2 · Elegir el puerto del bootloader</button>
+    </div>
+    <div id="updBox" hidden>
+      <progress id="updBar" max="1" value="0"></progress>
+      <span id="updMsg" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Primera instalación (o si la placa no responde)</h2>
+    <ol class="steps">
+      <li><a id="dlLink" class="button" href="#" download>Descargar firmware .uf2</a></li>
+      <li>Pon la placa en modo bootloader: <b>doble pulsación rápida de RESET</b>
+        (si ya está conectada a esta web: <button id="btnDfu" disabled>Entrar en bootloader UF2</button>).
+        Aparecerá una unidad USB.</li>
+      <li>Arrastra el <code>.uf2</code> a esa unidad. Se reinicia sola.</li>
+      <li>Ve a <b>2 · Configurar</b>. Las siguientes versiones ya se instalan con el botón de arriba.</li>
+    </ol>
+    <p class="hint">¿Vienes de Meshtastic? El pinout es el mismo: elige la misma placa.
+      La configuración de Meshtastic no se conserva.</p>
+  </div>
+</section>
+
+<!-- ======================= CONFIGURAR ======================= -->
+<section id="tab-config" class="tab">
+  <div class="notice" id="needConn">Conecta la placa por USB o Bluetooth para leer su configuración.</div>
+  <form id="cfgForm" class="disabled">
+    <div class="toolbar">
+      <label class="switch"><input type="checkbox" id="advanced"> Modo avanzado</label>
+      <span id="devInfo" class="muted"></span>
+    </div>
+
+    <div class="card">
+      <h2>Tu estación</h2>
+      <div class="grid">
+        <label>Indicativo
+          <input name="callsign" maxlength="6" placeholder="EA1ABC" autocomplete="off" style="text-transform:uppercase">
+        </label>
+        <label>SSID
+          <select name="ssid"></select>
+        </label>
+      </div>
+      <h3>¿Qué quieres que haga?</h3>
+      <div class="modes">
+        <label class="mode"><input type="radio" name="opmode" value="tracker"><b>Tracker</b><span>Envía tu posición GPS mientras te mueves.</span></label>
+        <label class="mode"><input type="radio" name="opmode" value="digi"><b>Digipeater</b><span>Repite paquetes de otros desde un punto fijo.</span></label>
+        <label class="mode"><input type="radio" name="opmode" value="tracker_digi"><b>Tracker + Digi</b><span>Tracker que además repite (fill-in).</span></label>
+        <label class="mode"><input type="radio" name="opmode" value="rx"><b>Solo escucha</b><span>Nunca transmite. Para no radioaficionados o para monitorizar.</span></label>
+      </div>
+      <p class="warn" id="licWarn" hidden>Transmitir en APRS requiere licencia de radioaficionado.
+        Escribe un indicativo válido para poder elegir un modo con transmisión; sin él el equipo solo escucha
+        (y el propio equipo también lo impide).</p>
+      <p class="hint">El modo también se cambia en el equipo con una pulsación larga del botón.</p>
+    </div>
+
+    <div class="card">
+      <h2>Región / frecuencia</h2>
+      <div class="grid">
+        <label>Preset
+          <select id="preset">
+            <option value="eu">Europa 433.775 MHz · SF12 (estándar)</option>
+            <option value="pl">Polonia 434.855 MHz · SF9</option>
+            <option value="uk">Reino Unido 439.9125 MHz · SF12</option>
+            <option value="g24">2,4 GHz experimental · 2427 MHz · SF12 (LR1121 / LR2021 / SX1280)</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </label>
+        <label>Potencia (dBm)
+          <input type="range" name="radio.power" min="-19" max="22" step="1">
+          <output id="powerOut"></output>
+        </label>
+        <label class="check" id="pa24Row" hidden><input type="checkbox" name="radio.pa24" checked>
+          <span>El módulo SX1280 lleva amplificador (E28-2G4M27S y similares): <b>limita el chip a 1 dBm</b> para no fundir el PA</span></label>
+      </div>
+      <p class="warn" id="g24Warn" hidden><b>2,4 GHz es experimental:</b> no hay estándar de LoRa APRS en esta banda,
+        así que solo os oiréis entre equipos con este mismo ajuste. Sin licencia, la banda ISM de 2,4 GHz permite
+        100 mW PIRE (20 dBm contando la antena); con licencia, la banda de 13 cm. Evita 2400–2410 MHz: es la subida del
+        satélite QO-100. Los chips llegan a 12–13 dBm; si el módulo lleva amplificador, revisa la potencia final.</p>
+      <p class="warn" id="bandWarn" hidden></p>
+      <div class="grid adv" id="radioAdv">
+        <label>Frecuencia (MHz)<input name="radio.freq" type="number" step="0.0001"></label>
+        <label>Ancho de banda (kHz)
+          <select name="radio.bw"><option>62.5</option><option>125</option><option>250</option><option>500</option>
+            <option value="203.125">203.125 (2,4 GHz, solo con TCXO)</option><option value="406.25">406.25 (2,4 GHz)</option><option value="812.5">812.5 (2,4 GHz)</option>
+            <option value="1625" data-sx1280>1625 (2,4 GHz, solo SX1280)</option></select>
+        </label>
+        <label>SF<select name="radio.sf"></select></label>
+        <label>CR 4/<select name="radio.cr"><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+        <label>Preámbulo<input name="radio.preamble" type="number" min="6" max="65535"></label>
+        <label>Sync word (hex)<input name="radio.sync" data-hex maxlength="4"></label>
+        <label class="check"><input type="checkbox" name="radio.boosted"> RX ganancia alta (SX126x)</label>
+      </div>
+    </div>
+
+    <div class="card" data-show="tracker tracker_digi">
+      <h2>Tracker</h2>
+      <div class="grid">
+        <label>Símbolo
+          <select id="trkSymbol" data-symbol="tracker"></select>
+        </label>
+        <label class="wide">Comentario<input name="tracker.comment" maxlength="47"></label>
+        <label class="check"><input type="checkbox" name="tracker.smart"> SmartBeaconing (recomendado)</label>
+        <label data-when="!tracker.smart">Intervalo fijo (s)<input name="tracker.interval" type="number" min="30"></label>
+        <label class="check wide"><input type="checkbox" name="tracker.autoSymbol"> Cambiar el símbolo según la velocidad (el SSID no cambia)</label>
+        <label data-when="tracker.autoSymbol">Andando<select name="tracker.symWalk" data-symbol="walk"></select></label>
+        <label data-when="tracker.autoSymbol">En bici (desde km/h)
+          <span class="inline"><select name="tracker.symBike" data-symbol="bike"></select><input name="tracker.bikeKmh" type="number" min="1" max="60" style="width:5em"></span></label>
+        <label data-when="tracker.autoSymbol">En coche (desde km/h)
+          <span class="inline"><select name="tracker.symCar" data-symbol="car"></select><input name="tracker.carKmh" type="number" min="2" max="200" style="width:5em"></span></label>
+      </div>
+      <div class="grid adv">
+        <label>Lento (s)<input name="tracker.slowRate" type="number"></label>
+        <label>Rápido (s)<input name="tracker.fastRate" type="number"></label>
+        <label>Vel. baja (km/h)<input name="tracker.lowSpeed" type="number"></label>
+        <label>Vel. alta (km/h)<input name="tracker.highSpeed" type="number"></label>
+        <label>Giro mín. (°)<input name="tracker.turnMin" type="number"></label>
+        <label>Pendiente giro<input name="tracker.turnSlope" type="number"></label>
+        <label>Tiempo mín. giro (s)<input name="tracker.minTurnTime" type="number"></label>
+        <label>Path<input name="path" maxlength="31" placeholder="WIDE1-1"></label>
+        <label class="check"><input type="checkbox" name="tracker.compressed"> Posición comprimida</label>
+        <label class="check"><input type="checkbox" name="tracker.altitude"> Enviar altitud</label>
+        <label class="check"><input type="checkbox" name="tracker.battery"> Enviar batería</label>
+        <label class="check"><input type="checkbox" name="tracker.sensors"> Enviar sensor (BME/BMP)</label>
+      </div>
+    </div>
+
+    <div class="card" data-show="digi tracker_digi">
+      <h2>Digipeater</h2>
+      <div class="grid" data-show="digi">
+        <label>Latitud<input name="digi.lat" type="number" step="0.00001"></label>
+        <label>Longitud<input name="digi.lon" type="number" step="0.00001"></label>
+        <label>Altitud (m)<input name="digi.alt" type="number"></label>
+        <button type="button" id="btnGeo">📍 Usar mi ubicación</button>
+        <label>Símbolo<select id="digiSymbol" data-symbol="digi"></select></label>
+        <label class="wide">Comentario<input name="digi.comment" maxlength="47"></label>
+        <label class="check"><input type="checkbox" name="digi.wx"> Baliza meteorológica si hay sensor</label>
+      </div>
+      <div class="grid adv">
+        <label class="check"><input type="checkbox" name="digi.wide1"> Repetir WIDE1-1 (fill-in)</label>
+        <label class="check"><input type="checkbox" name="digi.wideN"> Repetir WIDEn-N</label>
+        <label>Máx. saltos n<input name="digi.maxHops" type="number" min="1" max="7"></label>
+        <label>Ventana duplicados (s)<input name="digi.dupeSec" type="number"></label>
+        <label>Retardo (ms)<input name="digi.delayMs" type="number"></label>
+        <label>Alias<input name="digi.alias" maxlength="9"></label>
+        <label>Intervalo baliza (s)<input name="digi.interval" type="number" min="600"></label>
+        <label class="check" title="Promedia 2 min y congela la posición; sólo la actualiza si el equipo se mueve más de 200 m durante 5 min"><input type="checkbox" name="digi.useGps"> Posición del GPS (promediada y fija)</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>GPS</h2>
+      <div class="grid">
+        <label class="wide">Encendido del GPS
+          <select name="gps.mode">
+            <option value="3">Siempre encendido (nunca se apaga)</option>
+            <option value="1">Encendido, se puede apagar (3 pulsaciones o menú)</option>
+            <option value="2">Ahorro: lo enciende solo para cada baliza (intervalo fijo)</option>
+            <option value="0">Sin GPS</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="gpsHint"></p>
+    </div>
+
+    <div class="card adv">
+      <h2>Hardware</h2>
+      <div class="grid">
+        <label>Ahorro: tiempo máx. para fijar (s)<input name="gps.fixTimeout" type="number" min="30" max="900"></label>
+        <label>Baudios GPS<select name="gps.baud"><option>9600</option><option>38400</option><option>115200</option></select></label>
+        <label>Multiplicador batería (0 = de la placa)<input name="battery.multiplier" type="number" step="0.001"></label>
+        <label>Pantalla
+          <select name="display.type"><option value="0">Auto (SSD1306)</option><option value="1">SSD1306</option><option value="2">SH1106</option><option value="3">Ninguna</option></select>
+        </label>
+        <label>Apagar pantalla tras (s, 0 = nunca)<input name="display.timeout" type="number"></label>
+        <label class="check"><input type="checkbox" name="display.flip"> Girar pantalla 180°</label>
+        <label>Brillo de la pantalla<select name="display.contrast"><option value="40">Bajo</option><option value="128">Medio</option><option value="255">Alto</option></select></label>
+        <label class="check"><input type="checkbox" name="ble.enabled"> Bluetooth activo</label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="primary">Guardar en el equipo</button>
+      <button type="button" id="btnReload">Releer</button>
+      <button type="button" id="btnExport">Exportar JSON</button>
+      <label class="button">Importar JSON<input type="file" id="importFile" accept=".json" hidden></label>
+      <button type="button" id="btnFactory" class="danger adv">Valores de fábrica</button>
+    </div>
+  </form>
+</section>
+
+<!-- ======================= MONITOR ======================= -->
+<section id="tab-monitor" class="tab">
+  <div class="stats" id="stats"></div>
+  <div class="card">
+    <div class="toolbar">
+      <button id="btnBeacon">Enviar baliza ahora</button>
+      <button id="btnStatus">Actualizar estado</button>
+      <button id="btnClear">Limpiar</button>
+    </div>
+    <div id="log" class="log"></div>
+    <form id="msgForm" class="msg">
+      <input id="msgTo" placeholder="Para (EA1ABC-7)" maxlength="9">
+      <input id="msgText" placeholder="Mensaje APRS" maxlength="67">
+      <button class="primary">Enviar</button>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>Chirptenna LoRa APRS · AGPL-3.0 · Web Serial / Web Bluetooth requieren Chrome o Edge</footer>
+<script src="dfu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+#pragma once
+#include <Arduino.h>
+
+namespace Gps {
+void begin();
+void poll();
+void setPower(bool on);
+bool powered();
+bool canSwitch();  // la placa tiene PIN_GPS_EN / PIN_GPS_STANDBY
+// cfg.gps.mode: 0 sin GPS, 1 encendido (apagable con 3 pulsaciones), 2 ahorro,
+// 3 siempre encendido (nunca se corta; también 1 y 2 si la placa no puede cortarlo)
+bool hasFix();
+double lat();
+double lon();
+float altM();
+float speedKmh();
+float course();
+uint8_t sats();
+uint32_t fixAgeMs();
+bool present();  // ¿ha llegado alguna sentencia NMEA?
+}
+
+namespace Battery {
+void begin();
+void update();       // llamar cada pocos segundos
+float volts();       // 0 si no hay medida
+int percent();       // -1 si no hay medida
+}
+
+namespace Sensors {
+void begin();
+void update();
+const char* name();  // "BME280", "BMP280", "BME680" o "none"
+bool hasTemp();
+bool hasHum();
+bool hasPress();
+float tempC();
+float hum();
+float hPa();
+float pressureTrend3h();  // hPa de cambio en ~3 h; NAN si aún no hay datos
+}

@@ -1,0 +1,9 @@
+[
+  { "name": "rak4631",                         "path": "rak4631" },
+  { "name": "nrf52_promicro_diy_tcxo",         "path": "diy/nrf52_promicro_diy_tcxo",
+    "defines": ["USE_SX1280", "SX128X_TXEN=38"] },
+  { "name": "nrf52_promicro_diy_nicerf_lr2021", "path": "diy/nrf52_promicro_diy_nicerf_lr2021", "repo": "jentastic" },
+  { "name": "rak3401_lr2021",                  "path": "rak3401_lr2021", "repo": "jentastic" },
+  { "name": "t-echo",                          "path": "t-echo" },
+  { "name": "heltec_mesh_node_t114",           "path": "heltec_mesh_node_t114" }
+]

@@ -1,0 +1,734 @@
+// Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2
+#include "display.h"
+#include "app.h"
+#include "board.h"
+#include "comms.h"
+#include "config.h"
+#include "peripherals.h"
+#include "radio.h"
+#include "state.h"
+#include <U8g2lib.h>
+#include <Wire.h>
+
+namespace Display {
+
+// ---------------------------------------------------------------- estilo
+// 6x10 es el mínimo legible en 0,96"; los datos clave van en Helvetica negrita.
+#define F_BODY u8g2_font_6x10_tf
+#define F_BIG u8g2_font_helvB14_tf
+#define F_HUGE u8g2_font_helvB18_tf
+#define F_TITLE u8g2_font_helvB12_tf
+static const int W = 128, BAR = 11, ROW = 13;  // barra de estado y paso de las listas
+
+static U8G2* oled = nullptr;
+static uint32_t lastActivity = 0;
+static bool asleep = false;
+#define F_POPT u8g2_font_helvB10_tf  // título de la barra del aviso
+static String flashTitle, flashLine;
+static uint32_t flashUntil = 0;
+static uint8_t flashDots = 0;  // pulsaciones que dispararon el aviso (puntos en la barra)
+static uint8_t pressDots = 0;  // pulsaciones contadas mientras aún se está pulsando
+static String rxText;
+static uint32_t rxUntil = 0;
+
+// ---------------------------------------------------------------- iconos 8x8
+static const uint8_t ICON_GPS[] = {0x3C, 0x7E, 0x66, 0x7E, 0x3C, 0x18, 0x18, 0x00};
+static const uint8_t ICON_BT[] = {0x08, 0x18, 0x2A, 0x1C, 0x1C, 0x2A, 0x18, 0x08};
+
+// ---------------------------------------------------------------- utilidades
+static int textW(const char* s) { return oled->getUTF8Width(s); }
+static void text(int x, int y, const char* s) { oled->drawUTF8(x, y, s); }
+static void textRight(int xr, int y, const char* s) { text(xr - textW(s), y, s); }
+static void textCenter(int y, const char* s) { text((W - textW(s)) / 2, y, s); }
+
+// Título centrado; si no cabe con la fuente grande, baja a la de cuerpo
+static void titleCenter(int y, const char* s, const uint8_t* font) {
+  oled->setFont(font);
+  if (textW(s) > W - 2) oled->setFont(F_BODY);
+  textCenter(y, s);
+}
+
+static void fmtAgo(char* b, size_t n, uint32_t ms) {
+  uint32_t s = (millis() - ms) / 1000;
+  if (s < 60) snprintf(b, n, "%lus", (unsigned long)s);
+  else if (s < 3600) snprintf(b, n, "%lum", (unsigned long)(s / 60));
+  else snprintf(b, n, "%luh", (unsigned long)(s / 3600));
+}
+
+static void fmtDist(char* b, size_t n, float km) {
+  if (km < 0) snprintf(b, n, "--");
+  else if (km < 10) snprintf(b, n, "%.1fkm", km);
+  else snprintf(b, n, "%.0fkm", km);
+}
+
+// Flecha dentro de un círculo apuntando a `deg` (0 = arriba/norte)
+static void compass(int cx, int cy, int r, float deg) {
+  oled->drawCircle(cx, cy, r);
+  float a = deg * DEG_TO_RAD;
+  float tipR = r - 2, baseR = r * 0.55f;
+  int tx = cx + tipR * sinf(a), ty = cy - tipR * cosf(a);
+  int b1x = cx + baseR * sinf(a + 2.5f), b1y = cy - baseR * cosf(a + 2.5f);
+  int b2x = cx + baseR * sinf(a - 2.5f), b2y = cy - baseR * cosf(a - 2.5f);
+  oled->drawTriangle(tx, ty, b1x, b1y, b2x, b2y);
+}
+
+static const char* modeShort() {
+  if (!ConfigStore::canTransmit()) return "RX";
+  switch (cfg.mode) {
+    case OpMode::Digi: return "DIGI";
+    case OpMode::TrackerDigi: return "T+D";
+    default: return "TRK";
+  }
+}
+
+static const char* modeLong() {
+  if (!ConfigStore::canTransmit()) return "Solo RX";
+  switch (cfg.mode) {
+    case OpMode::Digi: return "Digi";
+    case OpMode::TrackerDigi: return "Trk+Digi";
+    default: return "Tracker";
+  }
+}
+
+// ---------------------------------------------------------------- barra de estado
+static void statusBar() {
+  oled->setFont(F_BODY);
+  // modo en una etiqueta invertida
+  const char* m = modeShort();
+  int mw = textW(m) + 4;
+  oled->drawBox(0, 0, mw, BAR - 1);
+  oled->setDrawColor(0);
+  text(2, 0, m);
+  oled->setDrawColor(1);
+  int x = mw + 5;
+  // GPS: icono + satélites (el icono parpadea si busca)
+  if (Gps::powered()) {
+    if (Gps::hasFix() || (millis() / 500) % 2) oled->drawXBM(x, 1, 8, 8, ICON_GPS);
+    char b[4];
+    snprintf(b, sizeof(b), "%u", Gps::sats());
+    text(x + 9, 0, b);
+    x += 9 + textW(b) + 4;
+  }
+  if (Comms::bleConnected()) oled->drawXBM(x, 1, 8, 8, ICON_BT);
+  // batería: icono + porcentaje
+  int pct = Battery::percent();
+  int bx = W - 15;
+  oled->drawFrame(bx, 1, 13, 8);
+  oled->drawBox(bx + 13, 3, 2, 4);
+  if (pct >= 0) {
+    oled->drawBox(bx + 2, 3, (9 * pct + 50) / 100, 4);
+    char b[6];
+    snprintf(b, sizeof(b), "%d%%", pct);
+    textRight(bx - 2, 0, b);
+  }
+  oled->drawHLine(0, BAR, W);
+}
+
+// ---------------------------------------------------------------- páginas
+enum Page : uint8_t { P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_SYS };
+static uint8_t pageIdx = 0;
+
+static uint8_t pages(Page* out) {
+  uint8_t n = 0;
+  bool digi = cfg.mode != OpMode::Tracker;
+  bool trk = cfg.mode != OpMode::Digi;
+  out[n++] = P_HOME;
+  if (trk && Gps::powered()) out[n++] = P_MOVE;
+  out[n++] = P_LAST;
+  out[n++] = P_LIST;
+  if (digi && ConfigStore::canTransmit()) out[n++] = P_DIGI;
+  if (Sensors::hasTemp() || Sensors::hasPress()) out[n++] = P_WX;
+  out[n++] = P_SYS;
+  return n;
+}
+
+static void pageHome() {
+  char b[28];
+  titleCenter(14, ConfigStore::myCall().c_str(), F_BIG);
+  oled->setFont(F_BODY);
+  snprintf(b, sizeof(b), "%.3f MHz SF%u", cfg.radio.freq, cfg.radio.sf);
+  textCenter(34, b);
+  int s = App::secondsToBeacon();
+  if (!ConfigStore::canTransmit()) snprintf(b, sizeof(b), "Solo escucha");
+  else if (s < 0) snprintf(b, sizeof(b), "Esperando GPS");
+  else if (s == 0) snprintf(b, sizeof(b), "Baliza ahora");
+  else snprintf(b, sizeof(b), "Baliza en %d:%02d", s / 60, s % 60);
+  textCenter(47, b);
+}
+
+static void pageMove() {
+  char b[24];
+  if (!Gps::hasFix()) {
+    titleCenter(17, "Sin posición", F_BIG);
+    oled->setFont(F_BODY);
+    snprintf(b, sizeof(b), "Satélites: %u", Gps::sats());
+    textCenter(40, b);
+    return;
+  }
+  // velocidad grande + brújula; debajo altitud GPS, rumbo y coordenadas
+  oled->setFont(F_HUGE);
+  snprintf(b, sizeof(b), "%.0f", Gps::speedKmh());
+  text(0, 13, b);
+  int w = textW(b);
+  oled->setFont(F_BODY);
+  text(w + 3, 21, "km/h");
+  compass(111, 30, 15, Gps::course());
+  snprintf(b, sizeof(b), "Alt %.0fm %03.0f°", Gps::altM(), Gps::course());
+  text(0, 38, b);
+  snprintf(b, sizeof(b), "%.5f %.5f", Gps::lat(), Gps::lon());
+  text(0, 51, b);
+}
+
+// Etiqueta pequeña de página (para las que no se entienden solas)
+static void label(const char* s, const char* right = nullptr) {
+  oled->setFont(F_BODY);
+  text(0, BAR + 2, s);
+  if (right) textRight(W, BAR + 2, right);
+}
+
+static void pageLast() {
+  if (!st.heardN) {
+    label("Último oído");
+    titleCenter(30, "Nada aún", F_TITLE);
+    return;
+  }
+  const Heard& h = st.heard[0];
+  char b[24], d[10], a[8];
+  fmtAgo(a, sizeof(a), h.ms);
+  snprintf(b, sizeof(b), "hace %s", a);
+  label("Último oído", b);
+  oled->setFont(F_BIG);
+  if (textW(h.call) > 96) oled->setFont(F_BODY);
+  text(0, 24, h.call);
+  if (h.bearing >= 0) compass(114, 42, 12, h.bearing);
+  oled->setFont(F_BODY);
+  fmtDist(d, sizeof(d), h.distKm);
+  snprintf(b, sizeof(b), "%s %.0fdBm", d, h.rssi);
+  text(0, 41, b);
+  snprintf(b, sizeof(b), "SNR%+.0f %s", h.snr, h.viaDigi ? "vía digi" : "directo");
+  text(0, 52, b);
+}
+
+static void pageList() {
+  oled->setFont(F_BODY);
+  if (!st.heardN) {
+    textCenter(30, "Nada oído aún");
+    return;
+  }
+  for (uint8_t i = 0; i < st.heardN && i < 4; ++i) {
+    const Heard& h = st.heard[i];
+    int y = BAR + 2 + i * ROW;
+    char d[10], a[8];
+    text(0, y, h.call);
+    fmtDist(d, sizeof(d), h.distKm);
+    textRight(100, y, d);
+    fmtAgo(a, sizeof(a), h.ms);
+    textRight(W, y, a);
+  }
+}
+
+static void pageDigi() {
+  char b[24];
+  oled->setFont(F_HUGE);
+  snprintf(b, sizeof(b), "%lu", (unsigned long)st.digi);
+  text(0, 13, b);
+  int w = textW(b);
+  oled->setFont(F_BODY);
+  text(w + 4, 14, "repetidos");
+  snprintf(b, sizeof(b), "%lu dupl.", (unsigned long)st.dupes);
+  text(w + 4, 25, b);
+  text(0, 39, "Último repetido:");
+  if (st.lastDigi[0]) {
+    char a[8];
+    fmtAgo(a, sizeof(a), st.lastDigiMs);
+    snprintf(b, sizeof(b), "%s hace %s", st.lastDigi, a);
+  } else {
+    snprintf(b, sizeof(b), "ninguno aún");
+  }
+  text(0, 51, b);
+}
+
+static void pageWx() {
+  char b[24], hb[8];
+  // Temperatura y humedad, ambas en grande; si no caben, un tamaño menos
+  if (Sensors::hasTemp()) {
+    snprintf(b, sizeof(b), "%.1f°C", Sensors::tempC());
+    hb[0] = 0;
+    if (Sensors::hasHum()) snprintf(hb, sizeof(hb), "%.0f%%", Sensors::hum());
+    oled->setFont(F_HUGE);
+    if (hb[0] && textW(b) + textW(hb) + 16 > W) oled->setFont(F_BIG);
+    text(0, 13, b);
+    if (hb[0]) {
+      textRight(W - 14, 13, hb);
+      oled->setFont(F_BODY);
+      text(W - 12, 21, "HR");
+    }
+  } else {
+    oled->setFont(F_HUGE);
+    snprintf(b, sizeof(b), "%.0f hPa", Sensors::hPa());
+    text(0, 13, b);
+  }
+  oled->setFont(F_BODY);
+  if (Sensors::hasTemp() && Sensors::hasPress()) snprintf(b, sizeof(b), "%.1f hPa", Sensors::hPa());
+  else snprintf(b, sizeof(b), "%s", Sensors::name());
+  text(0, 39, b);
+  float tr = Sensors::pressureTrend3h();
+  if (isnan(tr)) snprintf(b, sizeof(b), "Tendencia: midiendo");
+  else snprintf(b, sizeof(b), "3h %+.1f %s", tr, tr > 1 ? "sube" : tr < -1 ? "baja" : "estable");
+  text(0, 51, b);
+}
+
+// Potencia que de verdad se usa: la configurada, recortada a los límites del chip en la
+// banda en uso (y al tope del PA externo del SX1280)
+static int8_t effPower() {
+  return (int8_t)constrain((int)cfg.radio.power, (int)Radio::minPower(), (int)Radio::maxPower());
+}
+
+static void pageSys() {
+  char b[26];
+  oled->setFont(F_BODY);
+  int pct = Battery::percent();
+  if (pct >= 0) snprintf(b, sizeof(b), "Bat %.2fV  %d%%", Battery::volts(), pct);
+  else snprintf(b, sizeof(b), "Bat --");
+  text(0, 13, b);
+  bool g24 = cfg.radio.freq > 1000.0f;
+  if (Radio::ready() && !Radio::bandOk())
+    snprintf(b, sizeof(b), "%s sin %s", Radio::chipName(), g24 ? "2,4G" : "subGHz");
+  else
+    snprintf(b, sizeof(b), "%s %ddBm%s", Radio::chipName(), (int)effPower(), g24 ? " 2,4G" : "");
+  text(0, 25, b);
+  snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? "apagado" : Comms::bleConnected() ? "conectado" : "visible");
+  text(0, 37, b);
+  uint32_t up = millis() / 60000;
+  snprintf(b, sizeof(b), "%lud%02luh%02lum v%s", (unsigned long)(up / 1440),
+           (unsigned long)(up / 60 % 24), (unsigned long)(up % 60), CHIRP_FW_VERSION);
+  text(0, 49, b);
+}
+
+// ---------------------------------------------------------------- menú
+enum Item : uint8_t {
+  M_BEACON, M_MODE, M_POWER, M_RATE, M_PATH, M_GPS, M_TIMEOUT, M_BRIGHT, M_FLIP, M_BLE,
+  M_REBOOT, M_EXIT, M_COUNT
+};
+static bool inMenu = false;
+static uint8_t menuSel = 0;
+static const uint16_t TIMEOUTS[] = {30, 60, 300, 0};
+// Escalones del menú; se recortan al mínimo y máximo del chip en la banda en uso
+// (p.ej. SX1280 con PA externo: -9, -5, 0, 1).
+static const int8_t POWERS[] = {-9, -5, 0, 1, 5, 10, 14, 17, 20, 22};
+static const uint16_t RATES[] = {0, 60, 120, 300, 600, 1800};  // 0 = SmartBeaconing
+static const char* const PATHS[] = {"WIDE1-1", "WIDE1-1,WIDE2-1", ""};
+static const uint8_t BRIGHT[] = {40, 128, 255};
+
+static const char* itemLabel(uint8_t i) {
+  static const char* L[] = {"Baliza ahora", "Modo",     "Potencia",       "Baliza cada",
+                            "Ruta",         "GPS",      "Pantalla",       "Brillo",
+                            "Girar pantalla", "Bluetooth", "Reiniciar",   "Salir"};
+  return L[i];
+}
+
+static void itemValue(uint8_t i, char* b, size_t n) {
+  b[0] = 0;
+  switch (i) {
+    case M_MODE: snprintf(b, n, "%s", modeLong()); break;
+    case M_POWER: snprintf(b, n, "%ddBm", effPower()); break;
+    case M_RATE:
+      if (cfg.tracker.smart) snprintf(b, n, "Smart");
+      else if (cfg.tracker.interval < 60) snprintf(b, n, "%us", cfg.tracker.interval);
+      else snprintf(b, n, "%umin", cfg.tracker.interval / 60);
+      break;
+    case M_PATH:
+      if (!cfg.path[0]) snprintf(b, n, "Ninguna");
+      else if (!strcmp(cfg.path, PATHS[1])) snprintf(b, n, "WIDE1+2");
+      else snprintf(b, n, "%.9s", cfg.path);
+      break;
+    case M_GPS: {
+      // «Siempre encendido» sólo se elige desde la web; en el equipo se ve como On
+      static const char* const G[] = {"Off", "On", "Ahorro"};
+      uint8_t m = cfg.gps.mode;
+      if (m > 2 || (m && !Gps::canSwitch())) m = 1;
+      snprintf(b, n, "%s", G[m]);
+      break;
+    }
+    case M_TIMEOUT:
+      if (!cfg.display.timeout) snprintf(b, n, "Siempre");
+      else if (cfg.display.timeout < 60) snprintf(b, n, "%us", cfg.display.timeout);
+      else snprintf(b, n, "%umin", cfg.display.timeout / 60);
+      break;
+    case M_BRIGHT:
+      snprintf(b, n, "%s", cfg.display.contrast <= 40 ? "Bajo" : cfg.display.contrast <= 128 ? "Medio" : "Alto");
+      break;
+    case M_BLE: snprintf(b, n, "%s", cfg.ble.enabled ? "On" : "Off"); break;
+    default: break;
+  }
+}
+
+static void drawMenu() {
+  oled->setFont(F_BODY);
+  oled->drawBox(0, 0, W, BAR);
+  oled->setDrawColor(0);
+  text(2, 1, "MENU");
+  char b[12];
+  snprintf(b, sizeof(b), "%u/%u", menuSel + 1, M_COUNT);
+  textRight(W - 2, 1, b);
+  oled->setDrawColor(1);
+  uint8_t top = menuSel > 3 ? menuSel - 3 : 0;
+  for (uint8_t r = 0; r < 4 && top + r < M_COUNT; ++r) {
+    uint8_t i = top + r;
+    int y = BAR + 1 + r * ROW;
+    bool sel = i == menuSel;
+    if (sel) oled->drawBox(0, y, W, ROW);
+    oled->setDrawColor(sel ? 0 : 1);
+    text(3, y + 2, itemLabel(i));
+    itemValue(i, b, sizeof(b));
+    if (b[0]) textRight(W - 3, y + 2, b);
+    oled->setDrawColor(1);
+  }
+}
+
+static void menuSelect() {
+  switch (menuSel) {
+    case M_BEACON:
+      inMenu = false;
+      flash("BALIZA", App::beaconNow() ? "Enviada" : "Sin posición o TX");
+      break;
+    case M_MODE:
+      App::cycleMode();  // respeta el bloqueo sin indicativo
+      break;
+    case M_POWER: {
+      // siguiente escalón dentro de lo que admite la radio; si no hay escalón antes del
+      // máximo, el máximo; desde el máximo vuelve al más bajo
+      int8_t lo = Radio::minPower(), hi = Radio::maxPower(), cur = effPower();
+      int8_t next = hi;
+      if (cur >= hi) {
+        next = POWERS[0] < lo ? lo : POWERS[0];
+      } else {
+        for (int8_t p : POWERS)
+          if (p > cur && p <= hi) { next = p; break; }
+      }
+      cfg.radio.power = next;
+      ConfigStore::save();
+      App::onConfigChanged(true);
+      break;
+    }
+    case M_RATE: {
+      uint8_t i = 0;
+      if (!cfg.tracker.smart)
+        while (i < 5 && RATES[i] != cfg.tracker.interval) i++;
+      uint16_t r = RATES[(i + 1) % 6];
+      cfg.tracker.smart = r == 0;
+      if (r) cfg.tracker.interval = r;
+      ConfigStore::save();
+      App::onConfigChanged(false);
+      break;
+    }
+    case M_PATH: {
+      uint8_t i = 0;
+      while (i < 2 && strcmp(PATHS[i], cfg.path)) i++;
+      strlcpy(cfg.path, PATHS[(i + 1) % 3], sizeof(cfg.path));
+      ConfigStore::save();
+      break;
+    }
+    case M_GPS:
+      // Off -> On -> Ahorro -> Off («Siempre», puesto desde la web, cuenta como On).
+      // Si la placa no puede cortar el GPS: Off <-> On (y On ya es siempre encendido).
+      if (Gps::canSwitch()) cfg.gps.mode = cfg.gps.mode == 0 ? 1 : (cfg.gps.mode == 2 ? 0 : 2);
+      else cfg.gps.mode = cfg.gps.mode == 0 ? 1 : 0;
+      ConfigStore::save();
+      App::onConfigChanged(false);
+      break;
+    case M_TIMEOUT: {
+      uint8_t i = 0;
+      while (i < 3 && TIMEOUTS[i] != cfg.display.timeout) i++;
+      cfg.display.timeout = TIMEOUTS[(i + 1) % 4];
+      ConfigStore::save();
+      break;
+    }
+    case M_BRIGHT: {
+      uint8_t i = 0;
+      while (i < 2 && BRIGHT[i] < cfg.display.contrast) i++;
+      cfg.display.contrast = BRIGHT[(i + 1) % 3];
+      oled->setContrast(cfg.display.contrast);
+      ConfigStore::save();
+      break;
+    }
+    case M_FLIP:
+      cfg.display.flip = !cfg.display.flip;
+      oled->setDisplayRotation(cfg.display.flip ? U8G2_R2 : U8G2_R0);
+      ConfigStore::save();
+      break;
+    case M_BLE:
+      cfg.ble.enabled = !cfg.ble.enabled;
+      ConfigStore::save();
+      flash("BLUETOOTH", "Al reiniciar");
+      break;
+    case M_REBOOT:
+      flash("REINICIANDO", "");
+      update();
+      delay(500);
+      NVIC_SystemReset();
+      break;
+    default:
+      inMenu = false;
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- SOS
+// Pantalla completa que parpadea (invierte cada 400 ms) durante la cuenta atrás
+static int8_t sosLeft = 0;
+static uint32_t sosResultUntil = 0;
+static bool sosOk = false;
+
+static void drawSos(uint32_t now) {
+  bool inv = (now / 400) % 2;
+  if (inv) {
+    oled->drawBox(0, 0, W, 64);
+    oled->setDrawColor(0);
+  }
+  oled->setFont(F_HUGE);
+  textCenter(2, "SOS");
+  char b[24];
+  if (sosLeft > 0) {
+    snprintf(b, sizeof(b), "en %d s", sosLeft);
+    oled->setFont(F_BIG);
+    textCenter(26, b);
+    oled->setFont(F_BODY);
+    textCenter(51, "Pulsa para cancelar");
+  } else {
+    oled->setFont(F_BIG);
+    textCenter(28, sosOk ? "ENVIADO" : "FALLO");
+  }
+  oled->setDrawColor(1);
+}
+
+// y (con setFontPosTop) para que las mayúsculas de la fuente actual queden centradas en cy
+static int capTop(int cy) { return cy - oled->getAscent() / 2 - 1; }
+
+// Aviso con marco: barra negra con el título (y un punto por pulsación a la derecha)
+// y el texto centrado debajo; si no cabe en una línea se parte en dos.
+static void drawPopup(const char* title, const char* line, uint8_t dots) {
+  oled->drawRFrame(0, 0, W, 64, 4);
+  oled->drawRBox(0, 0, W, 17, 4);
+  oled->drawBox(0, 10, W, 7);  // esquinas de abajo de la barra, rectas
+  oled->setDrawColor(0);
+  if (dots > 6) dots = 6;
+  int dotsW = dots ? dots * 7 + 2 : 0;
+  for (uint8_t i = 0; i < dots; ++i) oled->drawDisc(W - 8 - i * 7, 8, 2);
+  oled->setFont(F_POPT);
+  if (textW(title) > W - 10 - dotsW) oled->setFont(F_BODY);
+  int tx = dots ? 6 : (W - textW(title)) / 2;
+  text(tx, capTop(8), title);
+  oled->setDrawColor(1);
+
+  // cuerpo (zona 18..62): Helvetica 12 si cabe; si no Helvetica 10, en una o dos líneas
+  oled->setFont(F_TITLE);
+  if (textW(line) <= W - 8) {
+    textCenter(capTop(40), line);
+    return;
+  }
+  oled->setFont(F_POPT);
+  if (textW(line) <= W - 8) {
+    textCenter(capTop(40), line);
+    return;
+  }
+  char a[40];
+  strlcpy(a, line, sizeof(a));
+  char* cut = nullptr;
+  for (char* p = a; *p; ++p) {
+    if (*p != ' ') continue;
+    *p = 0;
+    bool fits = textW(a) <= W - 8;
+    *p = ' ';
+    if (!fits) break;
+    cut = p;
+  }
+  if (!cut) {
+    textCenter(35, line);
+    return;
+  }
+  *cut = 0;
+  textCenter(capTop(31), a);
+  textCenter(capTop(49), cut + 1);
+}
+
+// Lo que hará cada número de pulsaciones (se ve mientras aún pulsas)
+static void pressPreview(uint8_t n, const char*& title, const char*& line) {
+  switch (n) {
+    case 2: title = "BALIZA"; line = "Enviar baliza"; break;
+    case 3: title = "GPS"; line = "On / Off"; break;
+    case 4: title = "MODO"; line = "Cambiar de modo"; break;
+    default: title = "SOS"; line = "Emergencia"; break;  // luego pasa a la cuenta atrás
+  }
+}
+
+// ---------------------------------------------------------------- API
+static bool dirty = true;  // redibujar ya (tras una pulsación), sin esperar al segundo
+static uint32_t lastDraw = 0;
+
+static bool probe(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  return Wire.endTransmission() == 0;
+}
+
+void begin() {
+  if (cfg.display.type == 3) return;
+  uint8_t addr = probe(0x3C) ? 0x3C : (probe(0x3D) ? 0x3D : 0);
+  if (!addr) return;
+  const u8g2_cb_t* rot = cfg.display.flip ? U8G2_R2 : U8G2_R0;
+  if (cfg.display.type == 2) oled = new U8G2_SH1106_128X64_NONAME_F_HW_I2C(rot);
+  else oled = new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(rot);
+  oled->setI2CAddress(addr << 1);
+  oled->begin();
+  oled->setContrast(cfg.display.contrast);
+  oled->setFontPosTop();
+  oled->enableUTF8Print();
+  lastActivity = millis();
+  flash("Chirptenna", "LoRa APRS  v" CHIRP_FW_VERSION, 2000);  // CHIRP_NAME_LONG en dos líneas
+}
+
+bool present() { return oled != nullptr; }
+bool menuOpen() { return inMenu && !asleep; }
+
+void wake() {
+  lastActivity = millis();
+  dirty = true;
+  if (oled && asleep) {
+    oled->setPowerSave(0);
+    asleep = false;
+  }
+}
+
+void flash(const String& title, const String& line, uint16_t ms) {
+  flashTitle = title;
+  flashLine = line;
+  flashUntil = millis() + ms;
+  flashDots = pressDots;  // si viene de una multipulsación, conserva los puntos
+  pressDots = 0;
+  wake();
+}
+
+void pressCount(uint8_t n) {
+  pressDots = n >= 2 ? n : 0;  // una sola pulsación no abre aviso (cambia de página)
+  if (pressDots) wake();
+  else dirty = true;
+}
+
+void sosCountdown(int8_t secondsLeft) {
+  if (secondsLeft != sosLeft) dirty = true;
+  sosLeft = secondsLeft;
+  if (secondsLeft > 0) wake();
+}
+
+void sosResult(bool ok) {
+  sosLeft = 0;
+  sosOk = ok;
+  sosResultUntil = millis() + 5000;
+  wake();
+}
+
+void onRx(const String& call, float distKm) {
+  char d[10];
+  fmtDist(d, sizeof(d), distKm);
+  rxText = "RX " + call + (distKm >= 0 ? String(" ") + d : String(""));
+  rxUntil = millis() + 2000;  // no despierta la pantalla: un digi recibe mucho
+  dirty = true;
+}
+
+// Si la pantalla estaba apagada, cualquier pulsación sólo la enciende
+static bool consumeWake() {
+  if (!oled) return false;
+  bool was = asleep;
+  wake();
+  return was;
+}
+
+void onShortPress() {
+  if (consumeWake()) return;
+  if (inMenu) {
+    menuSel = (menuSel + 1) % M_COUNT;
+    return;
+  }
+  Page p[8];
+  pageIdx = (pageIdx + 1) % pages(p);
+}
+
+void onDoublePress() {
+  if (consumeWake() || inMenu) return;
+  flash("BALIZA", App::beaconNow() ? "Enviada" : "Sin posición o TX");
+}
+
+void onLongPress() {
+  if (!oled) {  // sin pantalla: la pulsación larga cambia de modo
+    App::cycleMode();
+    return;
+  }
+  if (consumeWake()) return;
+  if (!inMenu) {
+    inMenu = true;
+    menuSel = 0;
+  } else {
+    menuSelect();
+  }
+}
+
+void update() {
+  if (!oled) return;
+  uint32_t now = millis();
+  bool sos = sosLeft > 0 || now < sosResultUntil;
+  if (!dirty && now - lastDraw < (sos ? 200u : 1000u)) return;
+  dirty = false;
+  lastDraw = now;
+
+  if (inMenu && now - lastActivity > 20000) inMenu = false;  // el menú se cierra solo
+  if (!sos && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
+    oled->setPowerSave(1);
+    asleep = true;
+    inMenu = false;
+  }
+  if (asleep) return;
+
+  oled->clearBuffer();
+  if (sos) {
+    drawSos(now);
+  } else if (pressDots && !inMenu) {
+    const char *t, *l;
+    pressPreview(pressDots, t, l);
+    drawPopup(t, l, pressDots);
+  } else if (now < flashUntil) {
+    drawPopup(flashTitle.c_str(), flashLine.c_str(), flashDots);
+  } else if (inMenu) {
+    drawMenu();
+  } else {
+    Page p[8];
+    uint8_t n = pages(p);
+    if (pageIdx >= n) pageIdx = 0;
+    statusBar();
+    switch (p[pageIdx]) {
+      case P_HOME: pageHome(); break;
+      case P_MOVE: pageMove(); break;
+      case P_LAST: pageLast(); break;
+      case P_LIST: pageList(); break;
+      case P_DIGI: pageDigi(); break;
+      case P_WX: pageWx(); break;
+      default: pageSys(); break;
+    }
+    // indicador de página: puntos en la esquina inferior derecha
+    for (uint8_t i = 0; i < n; ++i) {
+      int x = W - (n - i) * 4;
+      if (i == pageIdx) oled->drawBox(x, 62, 3, 2);
+      else oled->drawPixel(x + 1, 63);
+    }
+    if (now < rxUntil) {
+      oled->setFont(F_BODY);
+      oled->drawBox(0, 52, W, 12);
+      oled->setDrawColor(0);
+      text(2, 53, rxText.c_str());
+      oled->setDrawColor(1);
+    }
+  }
+  oled->sendBuffer();
+}
+
+}  // namespace Display
+

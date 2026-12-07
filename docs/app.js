@@ -1,0 +1,514 @@
+// Chirptenna LoRa APRS — configurador web (Web Serial + Web Bluetooth)
+'use strict';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const PRESETS = {
+  eu: { freq: 433.775, bw: 125, sf: 12, cr: 5 },
+  pl: { freq: 434.855, bw: 125, sf: 9, cr: 7 },
+  uk: { freq: 439.9125, bw: 125, sf: 12, cr: 5 },
+  // 2,4 GHz: sin estándar. 812,5 kHz como el LORA_24 de Meshtastic: los módulos sin TCXO
+  // derivan decenas de kHz. 203 kHz queda como opción manual (solo con TCXO) y 1625 kHz solo
+  // existe en el SX1280.
+  // 2427 MHz queda fuera de la subida del QO-100 (2400-2410).
+  g24: { freq: 2427.0, bw: 812.5, sf: 12, cr: 5 },
+};
+
+// GPS: explica el modo elegido y, si la placa no tiene pin para cortar el GPS (gpsSwitch
+// false, p.ej. RAK4631), sólo deja «siempre encendido» o «sin GPS». El Pro Micro sí tiene
+// PIN_GPS_EN (P0.24), pero muchos montajes no lo cablean: por eso «siempre encendido».
+const GPS_HINT = {
+  3: 'Para placas o módulos GPS sin forma de apagarlo (sin MOSFET en el pin GPS_EN), o si lo quieres ' +
+     'siempre encendido: no lo apagan ni las 3 pulsaciones ni el modo digi. Fija antes y gasta más. ' +
+     'Solo se elige desde aquí: en el menú del equipo aparece como «On».',
+  1: 'El GPS va encendido, pero puedes apagarlo con 3 pulsaciones o desde el menú. Necesita que la placa ' +
+     'corte su alimentación (pin GPS_EN con MOSFET); si no, usa «Siempre encendido».',
+  2: 'Lo enciende solo un rato antes de cada baliza y lo apaga después, como Meshtastic. Solo con intervalo fijo ' +
+     'de más de 3 min (el SmartBeaconing necesita el GPS encendido) y con pin GPS_EN cableado.',
+  0: 'No se usa el GPS: el tracker no tendrá posición. Para un digi, pon la posición fija.',
+};
+function updateGps() {
+  const sel = $('[name="gps.mode"]');
+  const h = app.hello;
+  const noSwitch = !!h && h.gpsSwitch === false;
+  for (const v of ['1', '2']) sel.querySelector(`option[value="${v}"]`).disabled = noSwitch;
+  if (noSwitch && (sel.value === '1' || sel.value === '2')) sel.value = '3';
+  $('#gpsHint').textContent = (noSwitch ? 'Esta placa no puede apagar el GPS: solo «Siempre encendido» o «Sin GPS». ' : '') +
+    (GPS_HINT[sel.value] || '');
+}
+
+// Banda de la frecuencia del formulario: tope de potencia del chip en esa banda y avisos
+function updateBand() {
+  const freq = Number($('[name="radio.freq"]').value) || 0;
+  const g24 = freq > 1000;
+  const h = app.hello;
+  const bands = h && h.bands;
+  // Sin placa conectada: los límites más prudentes de cada banda
+  const guess = g24 ? { min: -18, max: 13 } : { min: -9, max: 22 };
+  const band = bands ? (g24 ? bands.g24 : bands.sub) : undefined;
+  // SX1280 con amplificador externo: el chip no pasa de pa24Max (1 dBm)
+  const sx1280 = !!h && h.pa24Max !== undefined;
+  const pa = $('[name="radio.pa24"]').checked;
+  let max = band ? band.max : (bands ? (h.maxPower || 22) : guess.max);
+  if (g24 && pa && (sx1280 || !h)) max = Math.min(max, sx1280 ? h.pa24Max : 1);
+  const pw = $('[name="radio.power"]');
+  pw.min = band ? band.min : guess.min;
+  pw.max = max;
+  $('#powerOut').textContent = pw.value + ' dBm';
+  // La casilla sólo tiene sentido a 2,4 GHz y con SX1280 (o sin placa conectada todavía)
+  $('#pa24Row').hidden = !(g24 && (!h || sx1280));
+  $('#g24Warn').hidden = !g24;
+  const missing = bands && band === undefined;
+  const bw = $('#bandWarn');
+  bw.hidden = !missing;
+  if (missing)
+    bw.textContent = `La radio de esta placa (${h.radio}) no tiene ${g24 ? '2,4 GHz' : 'sub-GHz'}: ` +
+      'con esta frecuencia solo escuchará en su banda y no transmitirá.';
+  $('#preset option[value="g24"]').disabled = !!bands && bands.g24 === undefined;
+  // 1625 kHz sólo existe en el SX1280 (sin placa conectada se deja elegir)
+  const bwSel = $('[name="radio.bw"]');
+  const o1625 = bwSel.querySelector('option[data-sx1280]');
+  o1625.disabled = !!h && !sx1280;
+  if (o1625.disabled && bwSel.value === '1625') bwSel.value = '812.5';
+}
+
+const SYMBOLS = [
+  ['/', '[', 'Persona / caminante'], ['/', '>', 'Coche'], ['/', 'k', 'Furgoneta / pickup'],
+  ['/', 'b', 'Bicicleta'], ['/', '<', 'Moto'], ['/', 'j', 'Jeep / 4x4'], ['/', 'R', 'Autocaravana'],
+  ['/', 's', 'Barco'], ['/', 'Y', 'Velero'], ['/', "'", 'Avioneta'], ['/', 'O', 'Globo'],
+  ['/', 'v', 'Furgón'], ['/', 'u', 'Camión'], ['/', '-', 'Casa'], ['/', '_', 'Estación meteo'],
+  ['L', '#', 'Digi LoRa (L#)'], ['/', '#', 'Digipeater'], ['/', 'r', 'Repetidor / antena'],
+  ['\\', '#', 'Digi con overlay'], ['/', 'y', 'Antena Yagi'],
+];
+
+const NUS = {
+  service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+  rx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e', // escribimos aquí
+  tx: '6e400003-b5a3-f393-e0a9-e50e24dcca9e', // notificaciones
+};
+
+// ------------------------------------------------------------------ transporte
+class SerialTransport {
+  async open(onLine) {
+    this.port = await navigator.serial.requestPort();
+    await this.port.open({ baudRate: 115200 });
+    this.writer = this.port.writable.getWriter();
+    this.enc = new TextEncoder();
+    this.closed = false;
+    (async () => {
+      const dec = new TextDecoderStream();
+      this.pipe = this.port.readable.pipeTo(dec.writable).catch(() => {});
+      this.reader = dec.readable.getReader();
+      let buf = '';
+      try {
+        while (!this.closed) {
+          const { value, done } = await this.reader.read();
+          if (done) break;
+          buf += value;
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        }
+      } catch (e) { /* desconexión */ }
+      app.onDisconnected();
+    })();
+  }
+  async send(line) { await this.writer.write(this.enc.encode(line + '\n')); }
+  async close() {
+    this.closed = true;
+    try { await this.reader?.cancel(); } catch {}
+    try { this.writer.releaseLock(); } catch {}
+    try { await this.port.close(); } catch {}
+  }
+}
+
+class BleTransport {
+  async open(onLine) {
+    this.dev = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Chirptenna' }], optionalServices: [NUS.service],
+    });
+    this.dev.addEventListener('gattserverdisconnected', () => app.onDisconnected());
+    const gatt = await this.dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(NUS.service);
+    this.rx = await svc.getCharacteristic(NUS.rx);
+    const tx = await svc.getCharacteristic(NUS.tx);
+    const dec = new TextDecoder();
+    let buf = '';
+    tx.addEventListener('characteristicvaluechanged', (e) => {
+      buf += dec.decode(e.target.value);
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    });
+    await tx.startNotifications();
+    this.enc = new TextEncoder();
+  }
+  async send(line) {
+    const data = this.enc.encode(line + '\n');
+    for (let i = 0; i < data.length; i += 20) await this.rx.writeValueWithoutResponse(data.slice(i, i + 20));
+  }
+  async close() { this.dev?.gatt?.disconnect(); }
+}
+
+// ------------------------------------------------------------------ app
+const app = {
+  t: null,
+  config: null,
+  hello: null,
+
+  async connect(kind) {
+    if (kind === 'serial' && !('serial' in navigator)) return alert('Tu navegador no soporta Web Serial. Usa Chrome o Edge en escritorio.');
+    if (kind === 'ble' && !('bluetooth' in navigator)) return alert('Tu navegador no soporta Web Bluetooth. Usa Chrome (también en Android).');
+    try {
+      this.t = kind === 'serial' ? new SerialTransport() : new BleTransport();
+      await this.t.open((l) => this.onLine(l));
+      this.setConn(true, kind === 'serial' ? 'USB' : 'Bluetooth');
+      await this.cmd({ cmd: 'hello' });
+      await this.cmd({ cmd: 'get' });
+      await this.cmd({ cmd: 'status' });
+    } catch (e) {
+      this.t = null;
+      if (e.name !== 'NotFoundError') alert('No se pudo conectar: ' + e.message);
+    }
+  },
+
+  async disconnect() { await this.t?.close(); this.onDisconnected(); },
+
+  onDisconnected() {
+    if (!this.t) return;
+    this.t = null;
+    this.setConn(false);
+  },
+
+  setConn(on, how) {
+    const s = $('#connState');
+    s.textContent = on ? `Conectado (${how})` : 'Desconectado';
+    s.className = 'pill ' + (on ? 'on' : 'off');
+    $('#btnSerial').hidden = on; $('#btnBle').hidden = on; $('#btnDisconnect').hidden = !on;
+    $('#btnDfu').disabled = !on;
+    $('#cfgForm').classList.toggle('disabled', !on);
+    $('#needConn').hidden = on;
+  },
+
+  async cmd(obj) {
+    if (!this.t) return;
+    await this.t.send(JSON.stringify(obj));
+  },
+
+  onLine(line) {
+    line = line.trim();
+    if (!line.startsWith('{')) return;
+    let m;
+    try { m = JSON.parse(line); } catch { return; }
+    switch (m.evt) {
+      case 'hello':
+        this.hello = m;
+        $('#devInfo').textContent = `${m.board} · radio ${m.radio} · fw ${m.version}`;
+        updateBand();
+        updateGps();
+        selectBoardFromDevice(m.board);
+        break;
+      case 'config': this.config = m.config; form.fill(m.config); break;
+      case 'status': monitor.status(m); break;
+      case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
+      case 'tx': monitor.add('tx', m.pkt, m.kind); break;
+      case 'log': monitor.add('log', m.msg); break;
+      case 'ok': toast('✔ ' + (m.msg || 'hecho')); break;
+      case 'error': toast('✖ ' + (m.msg || 'error'), true); break;
+    }
+  },
+};
+
+// ------------------------------------------------------------------ formulario
+const form = {
+  el: $('#cfgForm'),
+
+  init() {
+    const ssid = $('[name="ssid"]');
+    const ssidHelp = { 0: '(ninguno)', 5: 'otras redes', 7: 'portátil', 9: 'coche', 10: 'internet/digi', 13: 'meteo', 14: 'camión' };
+    for (let i = 0; i <= 15; i++) ssid.add(new Option(`-${i} ${ssidHelp[i] || ''}`, i));
+    const sf = $('[name="radio.sf"]');
+    for (let i = 7; i <= 12; i++) sf.add(new Option(i, i));
+    for (const sel of $$('[data-symbol]'))
+      for (const [t, s, n] of SYMBOLS) sel.add(new Option(`${n}  (${t}${s})`, t + s));
+
+    $('#preset').addEventListener('change', (e) => {
+      const p = PRESETS[e.target.value];
+      if (p) for (const k in p) this.set('radio.' + k, p[k]);
+      document.body.classList.toggle('custom-radio', e.target.value === 'custom');
+      updateBand();
+    });
+    $('[name="radio.freq"]').addEventListener('input', updateBand);
+    $('[name="radio.pa24"]').addEventListener('change', updateBand);
+    $('[name="gps.mode"]').addEventListener('change', updateGps);
+    updateGps();
+    $('[name="radio.power"]').addEventListener('input', (e) => ($('#powerOut').textContent = e.target.value + ' dBm'));
+    $$('[name="opmode"]').forEach((r) => r.addEventListener('change', () => this.updateVisibility()));
+    $('[name="callsign"]').addEventListener('input', () => this.updateVisibility());
+    $('[name="tracker.smart"]').addEventListener('change', () => this.updateVisibility());
+    $('[name="tracker.autoSymbol"]').addEventListener('change', () => this.updateVisibility());
+    $('#advanced').addEventListener('change', (e) => document.body.classList.toggle('advanced', e.target.checked));
+    $('#btnGeo').addEventListener('click', () => {
+      navigator.geolocation.getCurrentPosition((p) => {
+        this.set('digi.lat', p.coords.latitude.toFixed(5));
+        this.set('digi.lon', p.coords.longitude.toFixed(5));
+        if (p.coords.altitude) this.set('digi.alt', Math.round(p.coords.altitude));
+      }, (e) => alert('No se pudo obtener la ubicación: ' + e.message));
+    });
+    this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
+  },
+
+  input(name) { return this.el.querySelector(`[name="${name}"]`); },
+
+  set(name, v) {
+    const el = this.input(name);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.dataset.hex !== undefined) el.value = Number(v).toString(16).toUpperCase();
+    else el.value = v;
+    el.dispatchEvent(new Event('input'));
+  },
+
+  fill(c) {
+    const walk = (obj, prefix) => {
+      for (const [k, v] of Object.entries(obj)) {
+        const name = prefix + k;
+        if (v && typeof v === 'object') walk(v, name + '.');
+        else this.set(name, v);
+      }
+    };
+    walk(c, '');
+    const mode = c.tx ? c.mode : 'rx';
+    $(`[name="opmode"][value="${mode}"]`).checked = true;
+    $('#trkSymbol').value = c.tracker.table + c.tracker.symbol;
+    $('#digiSymbol').value = c.digi.table + c.digi.symbol;
+    const r = c.radio;
+    const preset = Object.entries(PRESETS).find(([, p]) =>
+      Math.abs(p.freq - r.freq) < 1e-4 && p.bw === r.bw && p.sf === r.sf && p.cr === r.cr);
+    $('#preset').value = preset ? preset[0] : 'custom';
+    updateBand();  // con todos los campos ya puestos (pa24 llega después que freq)
+    updateGps();
+    this.updateVisibility();
+  },
+
+  callsignOk() {
+    const c = this.input('callsign').value.toUpperCase();
+    return /^[A-Z0-9]{3,6}$/.test(c) && /\d/.test(c) && /[A-Z]/.test(c) && c !== 'NOCALL' && c !== 'N0CALL';
+  },
+
+  mode() { return $('[name="opmode"]:checked')?.value || 'tracker'; },
+
+  updateVisibility() {
+    // Sin indicativo válido sólo se puede elegir "Solo escucha"
+    const ok = this.callsignOk();
+    for (const r of $$('[name="opmode"]')) {
+      if (r.value === 'rx') continue;
+      r.disabled = !ok;
+      r.closest('.mode').classList.toggle('locked', !ok);
+      if (!ok && r.checked) $('[name="opmode"][value="rx"]').checked = true;
+    }
+    const m = this.mode();
+    for (const el of $$('[data-show]')) el.hidden = !el.dataset.show.split(' ').includes(m);
+    $('#licWarn').hidden = ok;
+    // data-when="campo" o "!campo": mostrar según una casilla
+    for (const el of $$('[data-when]')) {
+      const w = el.dataset.when, neg = w.startsWith('!');
+      const on = !!this.input(neg ? w.slice(1) : w)?.checked;
+      el.hidden = neg ? on : !on;
+    }
+  },
+
+  collect() {
+    const out = {};
+    for (const el of $$('[name]', this.el)) {
+      if (!el.name.includes('.') && !['callsign', 'ssid', 'path'].includes(el.name)) continue;
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.dataset.hex !== undefined) v = parseInt(el.value, 16) || 0x12;
+      else if (el.dataset.symbol !== undefined) v = el.value;  // "/[" etc.
+      else if (el.type === 'number' || el.type === 'range' || el.tagName === 'SELECT') v = el.value === '' ? 0 : Number(el.value);
+      else v = el.value;
+      if (el.name === 'callsign') v = v.toUpperCase().trim();
+      const parts = el.name.split('.');
+      let o = out;
+      while (parts.length > 1) { const p = parts.shift(); o = o[p] ??= {}; }
+      o[parts[0]] = v;
+    }
+    const m = this.mode();
+    out.tx = m !== 'rx' && this.callsignOk();
+    if (m !== 'rx') out.mode = m;
+    const ts = $('#trkSymbol').value, ds = $('#digiSymbol').value;
+    out.tracker.table = ts[0]; out.tracker.symbol = ts[1];
+    out.digi.table = ds[0]; out.digi.symbol = ds[1];
+    return out;
+  },
+
+  async save() {
+    if (!app.t) return;
+    const c = this.collect();
+    if (this.mode() === 'digi' && !c.digi.useGps && !c.digi.lat && !c.digi.lon)
+      return alert('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).');
+    await app.cmd({ cmd: 'set', config: c });
+    toast('Configuración guardada');
+  },
+};
+
+// ------------------------------------------------------------------ monitor
+const monitor = {
+  add(kind, text, meta = '') {
+    const log = $('#log');
+    const row = document.createElement('div');
+    row.className = 'row ' + kind;
+    const time = new Date().toLocaleTimeString();
+    row.innerHTML = `<span class="t">${time}</span><span class="k">${kind.toUpperCase()}</span><span class="p"></span><span class="m"></span>`;
+    row.querySelector('.p').textContent = text;
+    row.querySelector('.m').textContent = meta;
+    log.prepend(row);
+    while (log.children.length > 300) log.lastChild.remove();
+  },
+  status(s) {
+    const g = s.gps, b = s.battery, sen = s.sensor, c = s.counters;
+    const tiles = [
+      ['Indicativo', s.call], ['Modo', s.tx ? s.mode : 'solo RX'], ['Radio', s.radio],
+      ['GPS', !g.on ? 'apagado' : g.fix ? `${g.sats} sat · ${g.speed?.toFixed(0) ?? 0} km/h` : `buscando (${g.sats})`],
+      ['Batería', b.pct >= 0 ? `${b.v.toFixed(2)} V · ${b.pct}%` : '—'],
+      ['Sensor', sen.type === 'none' ? '—' : `${sen.type} ${sen.t?.toFixed(1) ?? ''}°C ${sen.h != null ? sen.h.toFixed(0) + '%' : ''} ${sen.p?.toFixed(1) ?? ''} hPa`],
+      ['RX / TX / Digi', `${c.rx} / ${c.tx} / ${c.digi}`], ['En marcha', fmtUptime(s.uptime)],
+    ];
+    $('#stats').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b></b></div>`).join('');
+    $$('#stats .tile b').forEach((el, i) => (el.textContent = tiles[i][1]));
+  },
+};
+
+function fmtUptime(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+
+function toast(msg, bad) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.textContent = msg;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ------------------------------------------------------------------ instalar
+let manifest = null;
+
+function selectedBoard() {
+  return manifest?.boards.find((b) => b.name === $('#boardSelect').value);
+}
+
+async function loadBoards() {
+  const sel = $('#boardSelect');
+  try {
+    manifest = await (await fetch('firmware/manifest.json', { cache: 'no-store' })).json();
+    sel.innerHTML = '';
+    for (const b of manifest.boards) sel.add(new Option(b.label || b.name, b.name));
+    const upd = () => {
+      const b = selectedBoard();
+      $('#dlLink').href = 'firmware/' + b.file;
+      $('#dlLink').textContent = `Descargar ${b.file} (v${manifest.version})`;
+    };
+    sel.addEventListener('change', upd); upd();
+  } catch {
+    sel.innerHTML = '<option>No hay firmware publicado todavía</option>';
+    $('#dlLink').removeAttribute('href');
+    $('#btnUpdate').disabled = true;
+  }
+}
+
+function selectBoardFromDevice(name) {
+  const sel = $('#boardSelect');
+  if ([...sel.options].some((o) => o.value === name)) { sel.value = name; sel.dispatchEvent(new Event('change')); }
+}
+
+const updater = {
+  firmware: null,
+  setMsg(p, msg) {
+    $('#updBox').hidden = false;
+    if (p != null) $('#updBar').value = p;
+    $('#updMsg').textContent = msg;
+  },
+  // Paso 1: descarga el firmware y reinicia la placa en el bootloader serie
+  async start() {
+    if (!('serial' in navigator)) return alert('Necesitas Chrome o Edge en escritorio (Web Serial).');
+    const b = selectedBoard();
+    if (!b?.bin || !b?.dat) return alert('No hay paquete de actualización para esta placa.');
+    try {
+      this.setMsg(0, 'Descargando firmware…');
+      const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
+        new Uint8Array(await (await fetch('firmware/' + f, { cache: 'no-store' })).arrayBuffer())));
+      this.firmware = { bin, dat };
+      if (app.t instanceof SerialTransport) {
+        this.setMsg(0, 'Reiniciando la placa en modo actualización…');
+        await NrfDfu.enterBootloader(null, app);
+      } else {
+        this.setMsg(0, 'Elige el puerto de la placa (el de Chirptenna APRS)…');
+        const port = await navigator.serial.requestPort();
+        await NrfDfu.enterBootloader(port);
+      }
+      this.setMsg(0, 'Listo. Pulsa «2 · Elegir el puerto del bootloader» y selecciona el puerto nuevo que aparece.');
+      $('#btnPickBoot').hidden = false;
+    } catch (e) {
+      if (e.name !== 'NotFoundError') this.setMsg(0, 'Error: ' + e.message);
+    }
+  },
+  // Paso 2: el bootloader aparece como otro puerto; el navegador exige elegirlo a mano
+  async flash() {
+    try {
+      const port = await navigator.serial.requestPort();
+      $('#btnPickBoot').hidden = true;
+      await NrfDfu.flash(port, this.firmware.bin, this.firmware.dat, (p, msg) => this.setMsg(p, msg));
+      toast('Firmware actualizado');
+    } catch (e) {
+      if (e.name === 'NotFoundError') return;
+      this.setMsg(null, 'Error: ' + e.message + '. Si la placa no arranca, usa la instalación por .uf2.');
+      $('#btnPickBoot').hidden = false;
+    }
+  },
+};
+
+// ------------------------------------------------------------------ arranque
+$$('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
+  $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+}));
+$('#btnSerial').onclick = () => app.connect('serial');
+$('#btnBle').onclick = () => app.connect('ble');
+$('#btnDisconnect').onclick = () => app.disconnect();
+$('#btnDfu').onclick = () => app.cmd({ cmd: 'dfu', mode: 'uf2' });
+$('#btnUpdate').onclick = () => updater.start();
+$('#btnPickBoot').onclick = () => updater.flash();
+$('#btnReload').onclick = () => app.cmd({ cmd: 'get' });
+$('#btnFactory').onclick = () => confirm('¿Borrar toda la configuración del equipo?') && app.cmd({ cmd: 'factory' });
+$('#btnBeacon').onclick = () => app.cmd({ cmd: 'beacon' });
+$('#btnStatus').onclick = () => app.cmd({ cmd: 'status' });
+$('#btnClear').onclick = () => ($('#log').innerHTML = '');
+$('#btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(form.collect(), null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'chirptenna-aprs-config.json' });
+  a.click();
+};
+$('#importFile').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (f) form.fill(JSON.parse(await f.text()));
+};
+$('#msgForm').onsubmit = (e) => {
+  e.preventDefault();
+  app.cmd({ cmd: 'msg', to: $('#msgTo').value.toUpperCase(), text: $('#msgText').value });
+  $('#msgText').value = '';
+};
+setInterval(() => app.t && $('#tab-monitor').classList.contains('active') && app.cmd({ cmd: 'status' }), 5000);
+
+form.init();
+loadBoards();
+// Tema claro / oscuro: sigue al sistema hasta que se pulsa ◐, entonces se guarda
+$('#btnTheme')?.addEventListener('click', () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('tema', root.dataset.theme); } catch {}
+});
+
+window.chirptenna = { app, form, monitor }; // para depurar desde la consola

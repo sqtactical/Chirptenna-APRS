@@ -1,0 +1,28 @@
+#pragma once
+#include <Arduino.h>
+
+// Interfaz en OLED 128x64 (0,96"). Pensada para leerse bien: barra de estado con
+// iconos, un dato grande por página y como mucho 3-4 líneas de texto 6x10.
+//
+// Botón (igual que Meshtastic):
+//   corta  = siguiente página (en el menú: siguiente opción)
+//   doble  = baliza ahora
+//   larga  = abrir menú (en el menú: elegir opción)
+namespace Display {
+void begin();
+bool present();
+void update();            // llamar en cada loop(): redibuja al instante tras una pulsación, si no a 1 Hz
+void wake();              // enciende y reinicia el temporizador de apagado
+void flash(const String& title, const String& line, uint16_t ms = 2500);  // aviso con marco
+void pressCount(uint8_t n);  // multipulsación en curso: n>=2 muestra qué va a hacer; 0 lo quita
+
+void onShortPress();
+void onDoublePress();
+void onLongPress();
+bool menuOpen();          // con el menú abierto la pulsación corta no espera a la doble
+
+void sosCountdown(int8_t secondsLeft);  // >0: pantalla SOS parpadeando; 0: quitarla
+void sosResult(bool ok);                 // "SOS ENVIADO" parpadeando 5 s
+
+void onRx(const String& call, float distKm);  // aviso breve en la parte inferior
+}

@@ -1,0 +1,697 @@
+#include "app.h"
+#include "aprs.h"
+#include "board.h"
+#include "comms.h"
+#include "digi.h"
+#include "display.h"
+#include "peripherals.h"
+#include "radio.h"
+#include "state.h"
+
+Status st;
+
+namespace App {
+
+// ------------------------------------------------------------ cola de digi
+struct Pending { String tnc2; uint32_t due; bool used; };
+static Pending queue[4];
+
+// GPS apagado a mano (3 pulsaciones): no se guarda; al reiniciar vuelve a lo configurado
+static bool gpsUserOff = false;
+
+static void enqueue(const String& tnc2, uint32_t delayMs) {
+  for (auto& q : queue)
+    if (!q.used) { q = {tnc2, millis() + delayMs, true}; return; }
+}
+
+static bool transmit(const String& tnc2, const char* kind) {
+  // bandOk: p.ej. 2,4 GHz configurado en un SX1262 -> sólo escucha en su banda
+  if (!ConfigStore::canTransmit() || !Radio::ready() || !Radio::bandOk()) return false;
+  Aprs::Packet p;
+  if (Aprs::parse(tnc2, p)) Digi::remember(Aprs::dupeHash(p));
+#ifdef PIN_LED1
+  digitalWrite(PIN_LED1, LED_STATE_ON);
+#endif
+  bool ok = Radio::send(tnc2);
+#ifdef PIN_LED1
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+  if (ok) {
+    st.tx++;
+    st.lastTx = tnc2;
+    Comms::emitTx(tnc2, kind);
+  }
+  return ok;
+}
+
+// ------------------------------------------------------------ posición del digi por GPS
+// Un digi fijo no debe "bailar" en el mapa: se promedian 2 min de fijaciones y la posición
+// se congela. Sólo se recalcula si el equipo se aleja más de 200 m durante 5 min seguidos.
+static const uint32_t DPOS_AVG_MS = 120000, DPOS_AWAY_MS = 300000;
+static const float DPOS_AWAY_M = 200;
+static struct {
+  bool locked = false;
+  double lat = 0, lon = 0, sLat = 0, sLon = 0;
+  float alt = 0, sAlt = 0;
+  uint16_t n = 0;
+  uint32_t startMs = 0, awaySince = 0, lastSample = 0;
+} dpos;
+
+static void digiPosReset() {
+  dpos.locked = false;
+  dpos.n = 0;
+  dpos.sLat = dpos.sLon = 0;
+  dpos.sAlt = 0;
+  dpos.startMs = dpos.awaySince = 0;
+}
+
+static void digiPosTick() {
+  if (cfg.mode != OpMode::Digi || !cfg.digi.useGps) return;
+  if (!Gps::hasFix() || Gps::sats() < 5) return;  // sólo fijaciones decentes
+  uint32_t now = millis();
+  if (now - dpos.lastSample < 1000) return;
+  dpos.lastSample = now;
+  if (!dpos.locked) {
+    if (!dpos.n) dpos.startMs = now;
+    dpos.sLat += Gps::lat();
+    dpos.sLon += Gps::lon();
+    dpos.sAlt += Gps::altM();
+    dpos.n++;
+    if (now - dpos.startMs >= DPOS_AVG_MS && dpos.n >= 30) {
+      dpos.lat = dpos.sLat / dpos.n;
+      dpos.lon = dpos.sLon / dpos.n;
+      dpos.alt = dpos.sAlt / dpos.n;
+      dpos.locked = true;
+      st.lastBeaconMs = 0;  // balizar enseguida con la posición nueva
+      Comms::log("Digi: posicion GPS fijada (" + String(dpos.n) + " muestras)");
+    }
+    return;
+  }
+  float m = Aprs::distanceKm(dpos.lat, dpos.lon, Gps::lat(), Gps::lon()) * 1000.0f;
+  if (m <= DPOS_AWAY_M) {
+    dpos.awaySince = 0;
+  } else if (!dpos.awaySince) {
+    dpos.awaySince = now;
+  } else if (now - dpos.awaySince >= DPOS_AWAY_MS) {
+    Comms::log("Digi: desplazado " + String((int)m) + " m, recalculando posicion");
+    digiPosReset();
+  }
+}
+
+// ------------------------------------------------------------ posición propia
+static bool myPosition(double& lat, double& lon, float& altM) {
+  if (cfg.mode == OpMode::Digi) {
+    if (cfg.digi.useGps && dpos.locked) {
+      lat = dpos.lat; lon = dpos.lon; altM = dpos.alt;
+      return true;
+    }
+    // sin GPS (o aún promediando): la posición fija de la configuración, si la hay
+  } else if (Gps::hasFix()) {
+    lat = Gps::lat(); lon = Gps::lon(); altM = Gps::altM();
+    return true;
+  }
+  if (cfg.digi.lat != 0 || cfg.digi.lon != 0) {
+    lat = cfg.digi.lat; lon = cfg.digi.lon; altM = cfg.digi.alt;
+    return true;
+  }
+  return false;
+}
+
+static String header() {
+  String h = ConfigStore::myCall() + ">" CHIRP_TOCALL;
+  if (cfg.path[0]) h += String(",") + cfg.path;
+  return h + ":";
+}
+
+static String telemetryComment(bool alt, float altM) {
+  String c;
+  char b[24];
+  if (alt) { snprintf(b, sizeof(b), "/A=%06ld", lround(altM * 3.28084f)); c += b; }
+  if (cfg.tracker.battery && Battery::volts() > 1) {
+    snprintf(b, sizeof(b), " Bat=%.2fV", Battery::volts()); c += b;
+  }
+  if (cfg.tracker.sensors) {
+    if (Sensors::hasTemp()) { snprintf(b, sizeof(b), " T=%.1fC", Sensors::tempC()); c += b; }
+    if (Sensors::hasHum()) { snprintf(b, sizeof(b), " H=%.0f%%", Sensors::hum()); c += b; }
+    if (Sensors::hasPress()) { snprintf(b, sizeof(b), " P=%.1fhPa", Sensors::hPa()); c += b; }
+  }
+  return c;
+}
+
+// ------------------------------------------------------------ símbolo según velocidad
+// Andando / bici / coche. Sólo cambia tras 60 s seguidos en la nueva franja, para que un
+// semáforo o una cuesta no hagan saltar el icono. El SSID no se toca.
+enum : uint8_t { BAND_NONE = 255 };
+static uint8_t symBand = BAND_NONE, symCand = BAND_NONE;
+static uint32_t symCandSince = 0, symLastCheck = 0;
+static const uint32_t SYM_HOLD_MS = 60000;
+
+static void symbolTick() {
+  if (!cfg.tracker.autoSymbol || !Gps::hasFix()) return;
+  uint32_t now = millis();
+  if (now - symLastCheck < 1000) return;
+  symLastCheck = now;
+  float v = Gps::speedKmh();
+  uint8_t target = v < cfg.tracker.bikeKmh ? 0 : v < cfg.tracker.carKmh ? 1 : 2;
+  if (symBand == BAND_NONE) { symBand = target; return; }
+  if (target == symBand) { symCand = BAND_NONE; return; }
+  if (target != symCand) { symCand = target; symCandSince = now; return; }
+  if (now - symCandSince >= SYM_HOLD_MS) {
+    symBand = target;
+    symCand = BAND_NONE;
+    static const char* const N[] = {"andando", "bici", "coche"};
+    Comms::log(String("Simbolo automatico: ") + N[target]);
+  }
+}
+
+static void mySymbol(char& table, char& sym) {
+  table = cfg.tracker.table;
+  sym = cfg.tracker.symbol;
+  if (!cfg.tracker.autoSymbol || symBand == BAND_NONE) return;
+  const char* s = symBand == 0 ? cfg.tracker.symWalk : symBand == 1 ? cfg.tracker.symBike : cfg.tracker.symCar;
+  if (strlen(s) == 2) { table = s[0]; sym = s[1]; }
+}
+
+static bool trackerBeacon() {
+  if (!Gps::hasFix()) return false;
+  double lat = Gps::lat(), lon = Gps::lon();
+  float spd = Gps::speedKmh(), crs = Gps::course();
+  char table, sym;
+  mySymbol(table, sym);
+  String body;
+  if (cfg.tracker.compressed) {
+    body = Aprs::compressedPosition(lat, lon, table, sym, (int)crs, spd, spd > 2);
+  } else {
+    body = Aprs::uncompressedPosition(lat, lon, table, sym);
+    char cs[10];
+    snprintf(cs, sizeof(cs), "%03d/%03d", ((int)crs) % 360, (int)lround(spd / 1.852f));
+    body += cs;
+  }
+  body += cfg.tracker.comment;
+  body += telemetryComment(cfg.tracker.altitude, Gps::altM());
+  return transmit(header() + body, "beacon");
+}
+
+static bool digiBeacon() {
+  double lat, lon;
+  float alt;
+  if (!myPosition(lat, lon, alt)) return false;
+  String body;
+  if (cfg.digi.wx && (Sensors::hasTemp() || Sensors::hasPress())) {
+    body = Aprs::weather(lat, lon, Sensors::hasTemp(), Sensors::tempC(), Sensors::hasHum(),
+                         Sensors::hum(), Sensors::hasPress(), Sensors::hPa());
+    body += cfg.digi.comment;
+  } else {
+    body = Aprs::uncompressedPosition(lat, lon, cfg.digi.table, cfg.digi.symbol);
+    body += cfg.digi.comment;
+    if (alt) {
+      char b[16];
+      snprintf(b, sizeof(b), " /A=%06ld", lround(alt * 3.28084f));
+      body += b;
+    }
+  }
+  // El digi baliza sin path para no inundar la red
+  return transmit(ConfigStore::myCall() + ">" CHIRP_TOCALL ":" + body, "beacon");
+}
+
+bool beaconNow() {
+  bool ok = (cfg.mode == OpMode::Digi) ? digiBeacon() : trackerBeacon();
+  if (ok) st.lastBeaconMs = millis();
+  return ok;
+}
+
+// ------------------------------------------------------------ SmartBeaconing
+static float lastCourse = 0;
+static uint32_t lastTurnMs = 0;
+
+static bool smartBeaconDue() {
+  uint32_t since = (millis() - st.lastBeaconMs) / 1000;
+  if (!Gps::hasFix()) return false;
+  if (st.lastBeaconMs == 0) return true;
+  float spd = Gps::speedKmh();
+  auto& t = cfg.tracker;
+  uint32_t rate;
+  if (spd < t.lowSpeed) rate = t.slowRate;
+  else if (spd > t.highSpeed) rate = t.fastRate;
+  else rate = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
+  if (since >= rate) return true;
+
+  if (spd > t.lowSpeed) {
+    float turn = fabs(Gps::course() - lastCourse);
+    if (turn > 180) turn = 360 - turn;
+    float threshold = t.turnMin + t.turnSlope / spd;
+    if (turn > threshold && since >= t.minTurnTime && millis() - lastTurnMs > t.minTurnTime * 1000UL) {
+      lastTurnMs = millis();
+      return true;
+    }
+  }
+  return false;
+}
+
+// GPS que no se apaga nunca: modo «siempre encendido», o una placa sin pin para cortarlo
+// (entonces «encendido» y «ahorro» no pueden apagarlo de verdad)
+static bool gpsAlwaysOn() {
+  return cfg.gps.mode == 3 || (cfg.gps.mode != 0 && !Gps::canSwitch());
+}
+
+// GPS en ahorro (sólo con intervalo fijo > 3 min; el smart necesita el GPS siempre encendido)
+static bool gpsSaver() {
+  return cfg.gps.mode == 2 && !gpsAlwaysOn() && !cfg.tracker.smart && cfg.tracker.interval > 180 &&
+         !gpsUserOff && cfg.mode != OpMode::Digi;
+}
+
+static uint32_t gpsOnSince = 0;
+static const uint32_t GPS_LEAD_MS = 90000;  // se enciende 90 s antes de la baliza
+
+static void trackerTick() {
+  bool due;
+  if (cfg.tracker.smart) {
+    due = smartBeaconDue();
+  } else {
+    uint32_t interval = cfg.tracker.interval * 1000UL;
+    uint32_t elapsed = millis() - st.lastBeaconMs;
+    bool timeDue = st.lastBeaconMs == 0 || elapsed >= interval;
+    due = timeDue && Gps::hasFix();
+    if (gpsSaver()) {
+      bool needGps = st.lastBeaconMs == 0 || elapsed + GPS_LEAD_MS >= interval;
+      if (needGps && !Gps::powered()) { Gps::setPower(true); gpsOnSince = millis(); }
+      if (!needGps && Gps::powered()) Gps::setPower(false);
+      // Como Meshtastic: si no fija a tiempo, se apaga y esta baliza se omite (no se envía
+      // una posición vieja). En el primer arranque se da el doble de margen (arranque en frío).
+      uint32_t limit = GPS_LEAD_MS + cfg.gps.fixTimeout * 1000UL * (st.lastBeaconMs == 0 ? 2 : 1);
+      if (timeDue && !due && Gps::powered() && millis() - gpsOnSince >= limit) {
+        Gps::setPower(false);
+        st.lastBeaconMs = millis();  // siguiente intento en el próximo intervalo
+        st.gpsSkipped++;
+        Comms::log("GPS sin fijar a tiempo: baliza omitida");
+        return;
+      }
+    }
+  }
+  if (due && beaconNow()) {
+    lastCourse = Gps::course();
+    if (gpsSaver()) Gps::setPower(false);
+  }
+}
+
+int secondsToBeacon() {
+  if (!ConfigStore::canTransmit()) return -1;
+  uint32_t rate;
+  if (cfg.mode == OpMode::Digi) {
+    rate = cfg.digi.interval;
+    if (!st.lastBeaconMs) return millis() > 30000 ? 0 : (30000 - millis()) / 1000;
+  } else {
+    // en ahorro el GPS está apagado entre balizas: la cuenta atrás sigue igualmente
+    if (!Gps::hasFix() && !(gpsSaver() && st.lastBeaconMs)) return -1;
+    if (!st.lastBeaconMs) return 0;
+    if (!cfg.tracker.smart) {
+      rate = cfg.tracker.interval;
+    } else {
+      auto& t = cfg.tracker;
+      float spd = Gps::speedKmh();
+      if (spd < t.lowSpeed) rate = t.slowRate;
+      else if (spd > t.highSpeed) rate = t.fastRate;
+      else rate = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
+    }
+  }
+  uint32_t since = (millis() - st.lastBeaconMs) / 1000;
+  return since >= rate ? 0 : (int)(rate - since);
+}
+
+static void digiTick() {
+  uint32_t interval = cfg.digi.interval * 1000UL;
+  bool first = st.lastBeaconMs == 0 && millis() > 30000;
+  if (first || (st.lastBeaconMs && millis() - st.lastBeaconMs >= interval)) {
+    if (!beaconNow()) st.lastBeaconMs = millis();  // reintenta en el próximo intervalo
+  }
+}
+
+// ------------------------------------------------------------ recepción
+static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
+  Heard h{};
+  strlcpy(h.call, p.src.c_str(), sizeof(h.call));
+  h.rssi = rssi;
+  h.snr = snr;
+  h.ms = millis();
+  h.viaDigi = p.path.indexOf('*') >= 0;
+  h.distKm = -1;
+  h.bearing = -1;
+  double la, lo, mla, mlo;
+  float malt;
+  if (Aprs::decodePosition(p.info, la, lo) && myPosition(mla, mlo, malt)) {
+    h.distKm = Aprs::distanceKm(mla, mlo, la, lo);
+    h.bearing = Aprs::bearingDeg(mla, mlo, la, lo);
+  }
+  // quitar entrada previa del mismo indicativo
+  int n = st.heardN;
+  for (int i = 0; i < n; ++i) {
+    if (!strcmp(st.heard[i].call, h.call)) {
+      for (int j = i; j < n - 1; ++j) st.heard[j] = st.heard[j + 1];
+      n--;
+      break;
+    }
+  }
+  const int cap = sizeof(st.heard) / sizeof(st.heard[0]);
+  if (n == cap) n--;
+  for (int j = n; j > 0; --j) st.heard[j] = st.heard[j - 1];
+  st.heard[0] = h;
+  st.heardN = n + 1;
+}
+
+static void handleRx() {
+  String raw;
+  float rssi, snr;
+  if (!Radio::receive(raw, rssi, snr)) return;
+  Aprs::Packet p;
+  if (!Aprs::parse(raw, p)) {
+    Comms::log("RX no APRS (" + String(raw.length()) + " bytes)");
+    return;
+  }
+  st.rx++;
+  st.lastRx = Aprs::toTnc2(p);
+  st.lastRssi = rssi;
+  st.lastSnr = snr;
+  addHeard(p, rssi, snr);
+  Comms::emitRx(st.lastRx, rssi, snr);
+#ifdef PIN_LED1
+  digitalWrite(PIN_LED1, LED_STATE_ON);
+  delay(20);
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+
+  uint32_t h = Aprs::dupeHash(p);
+  bool dupe = Digi::isDupe(h, cfg.digi.dupeSec * 1000UL);
+  Digi::remember(h);
+  bool digiOn = cfg.mode == OpMode::Digi || cfg.mode == OpMode::TrackerDigi;
+  if (digiOn && dupe) st.dupes++;
+  Display::onRx(p.src, st.heard[0].distKm);
+  if (!digiOn || dupe || !ConfigStore::canTransmit()) return;
+
+  Aprs::Packet out;
+  if (Digi::process(p, ConfigStore::myCall(), out)) {
+    enqueue(Aprs::toTnc2(out), cfg.digi.delayMs + random(cfg.digi.delayMs / 2 + 1));
+  }
+}
+
+static void handleQueue() {
+  for (auto& q : queue) {
+    if (q.used && (int32_t)(millis() - q.due) >= 0) {
+      if (transmit(q.tnc2, "digi")) {
+        st.digi++;
+        st.lastDigiMs = millis();
+        int gt = q.tnc2.indexOf('>');
+        strlcpy(st.lastDigi, q.tnc2.substring(0, gt > 0 ? gt : 0).c_str(), sizeof(st.lastDigi));
+      }
+      q.used = false;
+    }
+  }
+}
+
+// ------------------------------------------------------------ modos
+static void applyGpsPolicy() {
+  if (gpsAlwaysOn()) {  // ni el digi sin GPS ni el botón lo apagan
+    gpsUserOff = false;
+    Gps::setPower(true);
+    return;
+  }
+  bool want = cfg.gps.mode != 0 && !gpsUserOff;
+  if (cfg.mode == OpMode::Digi && !cfg.digi.useGps) want = false;
+  Gps::setPower(want);
+}
+
+void setMode(OpMode m, bool persist) {
+  if (m != cfg.mode) digiPosReset();
+  cfg.mode = m;
+  st.lastBeaconMs = 0;
+  applyGpsPolicy();
+  if (persist) ConfigStore::save();
+  const char* name = m == OpMode::Digi ? "Digi" : m == OpMode::TrackerDigi ? "Tracker + Digi" : "Tracker";
+  Display::flash("MODO", ConfigStore::canTransmit() ? name : "Solo RX");
+  Comms::emitStatus();
+}
+
+void cycleMode() {
+  if (!ConfigStore::canTransmit()) {
+    if (!Aprs::callsignValid(cfg.callsign)) {
+      Display::flash("MODO", "Sin indicativo: ponlo en la web");
+      return;
+    }
+    cfg.txEnabled = true;
+    setMode(OpMode::Tracker);
+    return;
+  }
+  switch (cfg.mode) {
+    case OpMode::Tracker: setMode(OpMode::Digi); break;
+    case OpMode::Digi: setMode(OpMode::TrackerDigi); break;
+    default:
+      cfg.txEnabled = false;  // -> solo RX
+      setMode(cfg.mode);
+      break;
+  }
+}
+
+void onConfigChanged(bool radioChanged) {
+  if (radioChanged) Radio::reconfigure();
+  applyGpsPolicy();
+  st.lastBeaconMs = 0;
+}
+
+bool sendMessage(const String& to, const String& text) {
+  static uint16_t id = 1;
+  return transmit(header() + Aprs::message(to, text, id++), "msg");
+}
+
+bool sendRaw(const String& tnc2) {
+  Aprs::Packet p;
+  if (!Aprs::parse(tnc2, p)) return false;
+  return transmit(Aprs::toTnc2(p), "raw");
+}
+
+// ------------------------------------------------------------ GPS manual
+void toggleGps() {
+  if (cfg.gps.mode == 0) {
+    Display::flash("GPS", "Desactivado en config");
+    return;
+  }
+  if (gpsAlwaysOn()) {
+    Display::flash("GPS", "Siempre encendido");
+    return;
+  }
+  gpsUserOff = !gpsUserOff;
+  applyGpsPolicy();
+  Display::flash("GPS", gpsUserOff ? "Apagado" : "Encendido");
+  Comms::emitStatus();
+}
+
+// ------------------------------------------------------------ SOS
+// Baliza de emergencia en Mic-E (mensaje "Emergency", bits A/B/C = 0), que es la
+// forma estándar en APRS: aprs.fi y los clientes la resaltan como emergencia.
+static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
+  char dest[7];
+  double alat = fabs(lat), alon = fabs(lon);
+  int latD = (int)alat;
+  int latM100 = (int)lround((alat - latD) * 6000.0);  // minutos * 100
+  if (latM100 >= 6000) { latD++; latM100 -= 6000; }
+  char ld[7];
+  snprintf(ld, sizeof(ld), "%02d%04d", latD, latM100);
+  int lonD = (int)alon;
+  int lonM100 = (int)lround((alon - lonD) * 6000.0);
+  if (lonM100 >= 6000) { lonD++; lonM100 -= 6000; }
+  bool lonOffset = lonD < 10 || lonD >= 100;
+  // A, B, C = 0 -> dígitos tal cual (Emergency); 4: N/S; 5: +100 lon; 6: W/E
+  dest[0] = ld[0];
+  dest[1] = ld[1];
+  dest[2] = ld[2];
+  dest[3] = lat >= 0 ? ld[3] - '0' + 'P' : ld[3];
+  dest[4] = lonOffset ? ld[4] - '0' + 'P' : ld[4];
+  dest[5] = lon < 0 ? ld[5] - '0' + 'P' : ld[5];
+  dest[6] = 0;
+
+  String info = "`";
+  int d;
+  if (lonD < 10) d = lonD + 118;
+  else if (lonD < 100) d = lonD + 28;
+  else if (lonD < 110) d = lonD + 8;
+  else d = lonD - 72;
+  info += (char)d;
+  int lm = lonM100 / 100, lh = lonM100 % 100;
+  info += (char)(lm < 10 ? lm + 88 : lm + 28);
+  info += (char)(lh + 28);
+  int kn = constrain((int)lround(spdKmh / 1.852f), 0, 799);
+  int c = constrain((int)lround(crs), 0, 360);
+  int sp = kn / 10;
+  info += (char)(sp < 20 ? sp + 108 : sp + 28);
+  info += (char)((kn % 10) * 10 + c / 100 + 32);
+  info += (char)(c % 100 + 28);
+  char table, sym;
+  mySymbol(table, sym);
+  info += sym;
+  info += table;
+  info += " SOS " CHIRP_NAME_SHORT;
+
+  String h = ConfigStore::myCall() + ">" + dest;
+  if (cfg.path[0]) h += String(",") + cfg.path;
+  return h + ":" + info;
+}
+
+static uint32_t sosAt = 0;  // 0 = sin cuenta atrás
+
+void sosArm() {
+  if (!ConfigStore::canTransmit()) {
+    Display::flash("SOS", "Sin TX: solo escucha");
+    return;
+  }
+  sosAt = millis() + 5000;
+}
+
+static void sosCancel() {
+  sosAt = 0;
+  Display::sosCountdown(0);
+  Display::flash("SOS", "Cancelado", 1500);
+}
+
+static void sosTick() {
+  if (!sosAt) return;
+  int32_t left = (int32_t)(sosAt - millis());
+  if (left > 0) {
+    Display::sosCountdown((int8_t)((left + 999) / 1000));
+#ifdef PIN_LED1
+    digitalWrite(PIN_LED1, (millis() / 200) % 2 ? LED_STATE_ON : !LED_STATE_ON);
+#endif
+    return;
+  }
+#ifdef PIN_LED1
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+  sosAt = 0;
+  double lat, lon;
+  float alt;
+  bool ok;
+  if (myPosition(lat, lon, alt)) {
+    float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
+    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos");
+  } else {
+    ok = transmit(header() + ">EMERGENCY SOS sin posicion", "sos");
+  }
+  Display::sosResult(ok);
+}
+
+// ------------------------------------------------------------ botón
+// corta: pantalla | larga: menú | 2: baliza | 3: GPS on/off | 4: modo | 5: SOS
+#if defined(BUTTON_PIN)
+#ifndef BUTTON_ACTIVE_LOW
+#define BUTTON_ACTIVE_LOW true
+#endif
+static const uint16_t LONG_MS = 1000, MULTI_GAP_MS = 350, DEBOUNCE_MS = 30;
+static bool btnDown = false, longFired = false, swallow = false;
+static uint32_t btnSince = 0, lastClick = 0;
+static uint8_t clicks = 0;
+
+// LED: parpadea tantas veces como pulsaciones se han reconocido (2-4), para
+// confirmar la orden también sin mirar la pantalla o en placas sin OLED
+static uint8_t ledBlinks = 0;  // cambios de estado pendientes (2 por parpadeo)
+static uint32_t ledNext = 0;
+
+static void ledConfirm(uint8_t n) {
+#ifdef PIN_LED1
+  ledBlinks = n * 2;
+  ledNext = millis() + 150;  // pequeña pausa para no confundirlo con el LED de TX/RX
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+}
+
+static void ledTick() {
+#ifdef PIN_LED1
+  if (!ledBlinks || sosAt || (int32_t)(millis() - ledNext) < 0) return;
+  ledBlinks--;
+  bool on = ledBlinks % 2;  // impar = encendido
+  digitalWrite(PIN_LED1, on ? LED_STATE_ON : !LED_STATE_ON);
+  ledNext = millis() + (on ? 150 : 250);
+#endif
+}
+
+static void dispatchClicks(uint8_t n) {
+  if (n == 1) { Display::onShortPress(); return; }
+  Display::wake();
+  switch (n) {
+    case 2: Display::onDoublePress(); break;
+    case 3: toggleGps(); break;
+    case 4: cycleMode(); break;
+    default: sosArm(); break;  // 5 o más: el SOS ya hace parpadear el LED
+  }
+  Display::pressCount(0);
+  if (n <= 4) ledConfirm(n);
+}
+
+static void handleButton() {
+  bool pressed = digitalRead(BUTTON_PIN) == (BUTTON_ACTIVE_LOW ? LOW : HIGH);
+  uint32_t now = millis();
+  if (pressed && !btnDown) {
+    btnDown = true;
+    btnSince = now;
+    longFired = false;
+    if (sosAt) {  // cualquier pulsación cancela el SOS y no cuenta para nada más
+      sosCancel();
+      swallow = true;
+      clicks = 0;
+    }
+  }
+  if (pressed && btnDown && !swallow && !longFired && now - btnSince >= LONG_MS) {
+    longFired = true;  // se dispara mientras se mantiene, como en Meshtastic
+    clicks = 0;
+    Display::onLongPress();
+  }
+  if (!pressed && btnDown) {
+    btnDown = false;
+    if (swallow) { swallow = false; return; }
+    if (!longFired && now - btnSince > DEBOUNCE_MS) {
+      if (Display::menuOpen()) {  // en el menú no hay multipulsación: respuesta inmediata
+        Display::onShortPress();
+      } else {
+        clicks++;
+        lastClick = now;
+        Display::pressCount(clicks);  // desde 2: aviso con un punto por pulsación
+      }
+    }
+  }
+  if (clicks && !btnDown && now - lastClick > MULTI_GAP_MS) {
+    dispatchClicks(clicks);
+    clicks = 0;
+  }
+}
+#endif
+
+void begin() {
+#ifdef PIN_LED1
+  pinMode(PIN_LED1, OUTPUT);
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+#if defined(BUTTON_PIN)
+  pinMode(BUTTON_PIN, BUTTON_ACTIVE_LOW ? INPUT_PULLUP : INPUT_PULLDOWN);
+#endif
+  applyGpsPolicy();
+  randomSeed(NRF_FICR->DEVICEADDR[0]);
+}
+
+void loop() {
+  static uint32_t tBat = 0, tSens = 0;
+  handleRx();
+  handleQueue();
+#if defined(BUTTON_PIN)
+  handleButton();
+  ledTick();
+#endif
+  sosTick();
+  digiPosTick();
+  symbolTick();
+  if (ConfigStore::canTransmit()) {
+    if (cfg.mode == OpMode::Digi) digiTick();
+    else trackerTick();
+  }
+  uint32_t now = millis();
+  if (now - tBat > 10000) { tBat = now; Battery::update(); }
+  if (now - tSens > 30000) { tSens = now; Sensors::update(); }
+  Display::update();  // se autolimita: inmediato tras pulsar, 1 Hz en reposo, 5 Hz en SOS
+}
+
+}  // namespace App

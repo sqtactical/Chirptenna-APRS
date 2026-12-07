@@ -1,0 +1,133 @@
+/* Chirptenna APRS — colores de la familia Chirptenna.
+   Claro: el de Chirptenna Wire (cobre de la PCB). Oscuro: el de Chirptenna (generador de PCB, azul noche y oro).
+   Sigue el tema del sistema; el botón ◐ lo fija (data-theme en <html>). */
+:root {
+  --brand: #c8892b; --brand-ink: #ffffff;          /* cobre */
+  --bg: #f6f7f5; --card: #ffffff; --ink: #1f2a24; --muted: #5f6b62; --line: #dfe3dc;
+  --input: #fbfcfa;
+  --ok: #1f9d55; --bad: #c62828; --rx: #1565c0;
+  --warn-bg: #fff4dc; --warn-ink: #7a4e00;
+  --logo-chirp: #1f2a24; --logo-tenna: #c8892b; --logo-prod: #2f6b3a;
+  --radius: 12px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --brand: #e0b84f; --brand-ink: #2b2200;          /* oro */
+    --bg: #0e1022; --card: #171a33; --ink: #e9ebfa; --muted: #a2a8cc; --line: #2c3157;
+    --input: #12152b;
+    --ok: #66bb6a; --bad: #ef6f6f; --rx: #8ab4ff;
+    --warn-bg: #262a5c; --warn-ink: #f5de94;
+    --logo-chirp: #f1efe6; --logo-tenna: #e0a040; --logo-prod: #7cc489;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --brand: #e0b84f; --brand-ink: #2b2200;
+  --bg: #0e1022; --card: #171a33; --ink: #e9ebfa; --muted: #a2a8cc; --line: #2c3157;
+  --input: #12152b;
+  --ok: #66bb6a; --bad: #ef6f6f; --rx: #8ab4ff;
+  --warn-bg: #262a5c; --warn-ink: #f5de94;
+  --logo-chirp: #f1efe6; --logo-tenna: #e0a040; --logo-prod: #7cc489;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
+[hidden] { display: none !important; }
+
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+/* Marca: grillo + «Chirp» (oscuro) «tenna» (cobre) «APRS» (verde), como los logos de la familia */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { height: 38px; width: auto; }
+.marca { display: flex; flex-direction: column; line-height: 1.15; }
+.marca b { font-size: 1.2rem; font-weight: 800; color: var(--logo-chirp); }
+.marca b .t { color: var(--logo-tenna); }
+.marca b .p { color: var(--logo-prod); }
+.marca small { font-size: .75rem; color: var(--muted); }
+.icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.conn { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { font-size: .8rem; padding: 3px 10px; border-radius: 99px; }
+.pill.on { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.pill.off { background: var(--line); color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; padding: 12px 20px 0; max-width: 980px; margin: 0 auto; }
+.tabs button { border: 0; background: transparent; padding: 10px 14px; border-radius: 8px 8px 0 0; font-weight: 600; color: var(--muted); }
+.tabs button.active { background: var(--card); color: var(--ink); box-shadow: inset 0 -3px 0 var(--brand); }
+
+main { max-width: 980px; margin: 0 auto; padding: 0 20px 40px; }
+.tab { display: none; }
+.tab.active { display: block; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin: 14px 0; }
+.card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.card h3 { margin: 18px 0 8px; font-size: .95rem; color: var(--muted); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 16px; align-items: end; }
+.grid + .grid { margin-top: 14px; }
+.grid .wide { grid-column: span 2; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+input, select, button, .button { font: inherit; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]), select {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--ink); }
+input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+
+button, .button { cursor: pointer; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); text-decoration: none; display: inline-block; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
+.danger { color: var(--bad); border-color: var(--bad); }
+
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.mode { border: 1.5px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; color: var(--ink); position: relative; }
+.mode input { position: absolute; opacity: 0; }
+.mode b { font-size: 1rem; }
+.mode span { color: var(--muted); font-size: .82rem; }
+.mode:has(input:checked) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.mode.locked { opacity: .4; cursor: not-allowed; }
+.mode.locked b::after { content: " 🔒"; }
+progress { width: 100%; height: 14px; accent-color: var(--brand); margin-top: 10px; }
+
+.adv { display: none !important; }
+body.advanced .adv { display: grid !important; }
+body.advanced .card.adv { display: block !important; }
+body.advanced button.adv { display: inline-block !important; }
+body.custom-radio #radioAdv { display: grid !important; }
+
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 0; }
+.switch { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; }
+.muted { color: var(--muted); font-size: .85rem; }
+.hint { color: var(--muted); font-size: .85rem; }
+.warn { background: var(--warn-bg); color: var(--warn-ink); padding: 10px 12px; border-radius: 8px; font-size: .9rem; }
+.notice { margin-top: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); text-align: center; }
+form.disabled { opacity: .45; pointer-events: none; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); }
+
+.steps li { margin: 10px 0; }
+.steps select { margin-left: 6px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tile span { display: block; font-size: .75rem; color: var(--muted); }
+.tile b { font-size: .95rem; }
+
+.log { margin-top: 12px; height: 420px; overflow: auto; font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.row { display: grid; grid-template-columns: 70px 34px 1fr auto; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.row .t, .row .m { color: var(--muted); }
+.row .p { word-break: break-all; }
+.row.rx .k { color: var(--rx); }
+.row.tx .k { color: var(--brand); }
+.row.log .k { color: var(--muted); }
+.msg { display: flex; gap: 8px; margin-top: 10px; }
+.msg input:last-of-type { flex: 1; }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 10px 16px; border-radius: 8px; z-index: 10; }
+.toast.bad { background: var(--bad); color: #fff; }
+footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20px; }
+
+.inline { display: flex; gap: 6px; align-items: center; }
+.inline select { flex: 1; min-width: 0; }

@@ -1,0 +1,17 @@
+#pragma once
+#include <Arduino.h>
+#include "config.h"
+
+namespace App {
+void begin();
+void loop();
+void setMode(OpMode m, bool persist = true);   // cambio al vuelo
+void cycleMode();                              // Tracker -> Digi -> Tracker+Digi -> Solo RX
+bool beaconNow();
+bool sendMessage(const String& to, const String& text);
+bool sendRaw(const String& tnc2);
+void onConfigChanged(bool radioChanged);
+void toggleGps();        // 3 pulsaciones: GPS on/off (solo si está activado en la config)
+void sosArm();           // 5 pulsaciones: cuenta atrás de 5 s y baliza de emergencia Mic-E
+int secondsToBeacon();   // -1 si no hay baliza prevista (RX, sin GPS)
+}

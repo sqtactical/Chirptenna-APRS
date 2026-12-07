@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+# Generados por tools/fetch_meshtastic_variant.py
+variants/
+boards/
+docs/firmware/

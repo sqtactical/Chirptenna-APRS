@@ -1,0 +1,19 @@
+#pragma once
+#include <Arduino.h>
+
+// Protocolo de configuración: una línea JSON por mensaje, igual por USB (Web Serial)
+// y por BLE (Nordic UART Service, Web Bluetooth).
+//   -> {"cmd":"hello"} | {"cmd":"get"} | {"cmd":"set","config":{...}} | {"cmd":"status"}
+//      {"cmd":"mode","mode":"digi"|"tracker"|"tracker_digi","tx":true}
+//      {"cmd":"beacon"} | {"cmd":"msg","to":"EA1ABC-7","text":"hola"} | {"cmd":"raw","tnc2":"..."}
+//      {"cmd":"reboot"} | {"cmd":"dfu"} | {"cmd":"factory"}
+//   <- {"evt":"hello"|"config"|"status"|"rx"|"tx"|"log"|"ok"|"error", ...}
+namespace Comms {
+void begin();
+void poll();
+void emitRx(const String& tnc2, float rssi, float snr);
+void emitTx(const String& tnc2, const char* kind);
+void emitStatus();
+void log(const String& msg);
+bool bleConnected();
+}

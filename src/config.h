@@ -1,0 +1,101 @@
+#pragma once
+#include <Arduino.h>
+#include <ArduinoJson.h>
+
+enum class OpMode : uint8_t { Tracker = 0, Digi = 1, TrackerDigi = 2 };
+
+struct Config {
+  char callsign[10] = "NOCALL";
+  uint8_t ssid = 7;
+  OpMode mode = OpMode::Tracker;
+  bool txEnabled = false;  // false = sólo RX (por defecto hasta poner indicativo)
+
+  struct {
+    float freq = 433.775f;
+    float bw = 125.0f;
+    uint8_t sf = 12;
+    uint8_t cr = 5;
+    int8_t power = 17;
+    uint16_t preamble = 8;
+    uint8_t sync = 0x12;
+    bool boostedRx = true;
+    // SX1280 con amplificador externo (E28-2G4M27S): limita el chip a 1 dBm. Marcado por
+    // defecto: si el módulo no lo lleva sólo se pierde potencia; al revés, se funde el PA.
+    bool pa24 = true;
+  } radio;
+
+  char path[32] = "WIDE1-1";
+
+  struct {
+    char table = '/';
+    char symbol = '[';
+    char comment[48] = "Chirptenna APRS";
+    bool smart = true;
+    uint16_t interval = 120;   // s, si smart=false
+    uint16_t slowRate = 900;   // s
+    uint16_t fastRate = 60;    // s
+    uint8_t lowSpeed = 5;      // km/h
+    uint8_t highSpeed = 90;    // km/h
+    uint8_t turnMin = 25;      // grados
+    uint16_t turnSlope = 240;  // grados*km/h
+    uint16_t minTurnTime = 15; // s
+    bool compressed = true;
+    bool altitude = true;
+    bool battery = true;
+    bool sensors = true;
+    // Símbolo automático según la velocidad (el SSID no cambia nunca)
+    bool autoSymbol = false;
+    char symWalk[3] = "/[";    // persona
+    char symBike[3] = "/b";    // bicicleta
+    char symCar[3] = "/>";     // coche
+    uint8_t bikeKmh = 7;       // a partir de aquí, bici
+    uint8_t carKmh = 30;       // a partir de aquí, coche
+  } tracker;
+
+  struct {
+    char table = 'L';
+    char symbol = '#';
+    char comment[48] = "Chirptenna APRS Digi";
+    uint16_t interval = 1800;  // s
+    double lat = 0, lon = 0;
+    int32_t alt = 0;           // m
+    bool useGps = false;       // tomar la posición del GPS en vez de la fija
+    bool wide1 = true;         // fill-in WIDE1-1
+    bool wideN = false;        // WIDE2-N, etc.
+    uint8_t maxHops = 2;
+    uint16_t dupeSec = 30;
+    uint16_t delayMs = 400;
+    char alias[10] = "";
+    bool wx = true;            // baliza meteo si hay sensor
+  } digi;
+
+  struct {
+    uint8_t mode = 1;          // 0=sin GPS 1=encendido (apagable) 2=ahorro 3=siempre encendido
+    uint32_t baud = 9600;
+    uint16_t fixTimeout = 120; // s: en ahorro, si no fija en este tiempo se omite la baliza
+  } gps;
+
+  struct { float multiplier = 0; } battery;  // 0 = el de la variante
+  struct {
+    uint8_t type = 0;          // 0=auto 1=ssd1306 2=sh1106 3=ninguna
+    uint16_t timeout = 60;     // s, 0 = siempre encendida
+    bool flip = false;
+    uint8_t contrast = 255;    // brillo OLED 0-255
+  } display;
+  struct { bool enabled = true; } ble;
+};
+
+extern Config cfg;
+
+namespace ConfigStore {
+bool begin();          // monta InternalFS y carga
+bool save();
+void factoryReset();
+void toJson(JsonObject o);
+// Mezcla parcial: sólo cambia las claves presentes. Devuelve true si cambió radio.
+bool fromJson(JsonObjectConst o);
+const char* modeName(OpMode m);
+bool parseMode(const char* s, OpMode& m);
+String myCall();       // "EA1ABC-7"
+bool canTransmit();    // indicativo válido + txEnabled
+}

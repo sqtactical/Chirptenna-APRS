@@ -1,0 +1,108 @@
+name: Build & Pages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  boards:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.b.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: b
+        run: echo "list=$(jq -c '[.[].name]' tools/boards.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: boards
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJson(needs.boards.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - name: Instalar PlatformIO
+        run: pip install -U platformio
+      - name: Descargar variantes de Meshtastic
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: python tools/fetch_meshtastic_variant.py --all
+      - name: Instalar dependencias (el parche DIO7 de Jentastic necesita RadioLib ya descargado)
+        run: pio pkg install -e ${{ matrix.board }}
+      - name: Compilar
+        run: pio run -e ${{ matrix.board }}
+      - name: UF2 (primera instalación) y bin/dat (actualización por USB desde la web)
+        run: |
+          UF2=https://raw.githubusercontent.com/microsoft/uf2/70fdee51cf15a487526e88ada2d52346596f80af/utils
+          curl -fsSLo uf2conv.py $UF2/uf2conv.py
+          curl -fsSLo uf2families.json $UF2/uf2families.json
+          mkdir -p out
+          B=.pio/build/${{ matrix.board }}
+          python uf2conv.py $B/firmware.hex -c -f 0xADA52840 -o out/chirptenna-aprs-${{ matrix.board }}.uf2
+          python3 - "$B/firmware.zip" "out/chirptenna-aprs-${{ matrix.board }}" <<'EOF'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          for n in z.namelist():
+              for ext in (".bin", ".dat"):
+                  if n.endswith(ext):
+                      open(sys.argv[2] + ext, "wb").write(z.read(n))
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fw-${{ matrix.board }}
+          path: out/*
+
+  pages:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: fw, merge-multiple: true }
+      - name: Montar web + manifest
+        run: |
+          mkdir -p docs/firmware
+          cp fw/* docs/firmware/
+          VERSION=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
+          python3 - "$VERSION" <<'EOF'
+          import json, os, sys
+          d = "docs/firmware"
+          boards = []
+          for f in sorted(x for x in os.listdir(d) if x.endswith(".uf2")):
+              stem = f[:-4]
+              b = {"name": stem[len("chirptenna-aprs-"):], "file": f}
+              if os.path.exists(f"{d}/{stem}.bin") and os.path.exists(f"{d}/{stem}.dat"):
+                  b["bin"], b["dat"] = stem + ".bin", stem + ".dat"
+              boards.append(b)
+          json.dump({"version": sys.argv[1], "boards": boards},
+                    open(f"{d}/manifest.json", "w"), indent=2)
+          EOF
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: docs }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Publicar release (en tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: docs/firmware/*.uf2
