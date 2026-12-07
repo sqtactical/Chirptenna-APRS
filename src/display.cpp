@@ -723,9 +723,10 @@ void update() {
     }
     if (now < rxUntil) {
       oled->setFont(F_BODY);
-      oled->drawBox(0, 52, W, 12);
+      // tapa entera la última línea de la página (las hay en y=47..52), no a medias
+      oled->drawBox(0, 47, W, 17);
       oled->setDrawColor(0);
-      text(2, 53, rxText.c_str());
+      text(2, 51, rxText.c_str());
       oled->setDrawColor(1);
     }
   }

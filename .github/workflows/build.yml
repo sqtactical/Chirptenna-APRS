@@ -99,11 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: fw, merge-multiple: true }
+        with: { path: fw, pattern: fw-*, merge-multiple: true }
       - name: Montar web + manifest
         run: |
           mkdir -p docs/firmware
           cp fw/* docs/firmware/
+          cp manual/manual.pdf docs/manual.pdf
           VERSION=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
           python3 - "$VERSION" <<'EOF'
           import json, os, sys
@@ -146,4 +147,8 @@ jobs:
             | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (sin pantalla: no maneja TFT) |
 
             Sin indicativo configurado el equipo solo escucha: ponlo desde la web.
-          files: docs/firmware/*.uf2
+
+            El manual de usuario (`manual.pdf`) explica la instalación, el botón y cada pantalla.
+          files: |
+            docs/firmware/*.uf2
+            manual/manual.pdf

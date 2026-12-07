@@ -115,7 +115,7 @@ form.disabled { opacity: .45; pointer-events: none; }
 .tile span { display: block; font-size: .75rem; color: var(--muted); }
 .tile b { font-size: .95rem; }
 
-.log { margin-top: 12px; height: 420px; overflow: auto; font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
+#log { margin-top: 12px; height: 420px; overflow: auto; font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .row { display: grid; grid-template-columns: 70px 34px 1fr auto; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .row .t, .row .m { color: var(--muted); }
@@ -133,3 +133,4 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20p
 
 .inline { display: flex; gap: 6px; align-items: center; }
 .inline select { flex: 1; min-width: 0; }
+footer a { color: inherit; }

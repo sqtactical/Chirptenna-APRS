@@ -6,6 +6,9 @@ Firmware LoRa APRS para placas nRF52840, con el **mismo pinout que Meshtastic**.
 Funciona como **tracker**, **digipeater**, **tracker + digi** o **solo escucha**, y el modo se
 cambia al vuelo. Se configura desde una web (GitHub Pages) por USB o Bluetooth.
 
+**Manual de usuario:** [`manual/manual.pdf`](manual/manual.pdf) (también en la web). Cubre la
+instalación, la configuración, el botón y cada elemento de la pantalla.
+
 ## Funciones
 
 | Función | Detalle |
@@ -77,6 +80,12 @@ el build. Para probar la última versión: `MESHTASTIC_REF=master` o `JENTASTIC_
 
 El logo y los iconos de la web se generan con `python tools/generar_logo_aprs.py` (numpy y
 matplotlib), que escribe en `docs/img/`.
+
+El manual se compila con [Tectonic](https://tectonic-typesetting.github.io/): `tectonic manual/manual.tex`.
+Sus imágenes se generan con `python tools/manual/pantallas_oled.py` (las pantallas OLED, píxel a píxel
+con las fuentes de U8g2; si cambias `src/display.cpp`, cámbialo también ahí) y
+`python tools/manual/grillos.py` (los grillos). El PDF va en el repositorio y la CI lo publica en la
+web y en las releases.
 
 ## Web (GitHub Pages)
 

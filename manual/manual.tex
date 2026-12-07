@@ -1,0 +1,854 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+% Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+%
+% Manual de usuario de Chirptenna LoRa APRS.
+% Compilar con Tectonic (XeTeX):   tectonic manual/manual.tex
+% Las pantallas OLED salen de tools/manual/pantallas_oled.py y los grillos de tools/manual/grillos.py.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,top=24mm,bottom=22mm,left=20mm,right=20mm,headsep=8mm]{geometry}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{array,tabularx,booktabs,colortbl}
+\usepackage{multicol}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\graphicspath{{img/}}
+
+% ------------------------------------------------------------------ fuentes
+\setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Light, BoldFont=*-SemiBold,
+  ItalicFont=*-LightItalic, BoldItalicFont=*-SemiBoldItalic]
+\setsansfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\setmonofont{FiraMono}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, Scale=0.92]
+\newfontfamily\gorda{FiraSans}[Extension=.otf, UprightFont=*-ExtraBold]
+
+% ------------------------------------------------------------------ colores (los del logo)
+\definecolor{crema}{HTML}{FBF6EA}
+\definecolor{verde}{HTML}{2F6B3A}
+\definecolor{verdeosc}{HTML}{1F4A28}
+\definecolor{verdeaprs}{HTML}{7CC489}
+\definecolor{cobre}{HTML}{C8892B}
+\definecolor{tinta}{HTML}{2A2A2A}
+\definecolor{gris}{HTML}{6B6B6B}
+\definecolor{rojo}{HTML}{C62828}
+\definecolor{ambar}{HTML}{E0A100}
+\definecolor{azul}{HTML}{2E6DB4}
+\definecolor{verdeok}{HTML}{3D8B40}
+
+\pagecolor{crema}
+\color{tinta}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\linespread{1.08}
+
+% ------------------------------------------------------------------ títulos «01 / SECCIÓN»
+\titleformat{\section}[display]
+  {\sffamily}
+  {\tikz[baseline=(n.base)]\node[fill=cobre,text=white,rounded corners=3pt,inner xsep=6pt,inner ysep=3pt]
+     (n){\gorda\Large\dosdig{\value{section}}};%
+   \hspace{6pt}{\color{cobre}\gorda\Large/}\hspace{6pt}{\color{verdeosc}\gorda\Large\MakeUppercase{\seccioncorta}}}
+  {6pt}
+  {\color{verdeosc}\gorda\huge}
+  [{\color{verdeaprs}\titlerule[1.2pt]}]
+\titlespacing*{\section}{0pt}{0pt}{14pt}
+\titleformat{\subsection}{\sffamily\bfseries\Large\color{verde}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{14pt}{4pt}
+\titleformat{\subsubsection}{\sffamily\bfseries\large\color{cobre}}{}{0pt}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{2pt}
+\newcommand{\dosdig}[1]{\ifnum#1<10 0\fi\number#1}
+\newcommand{\seccioncorta}{}
+% \capitulo{Título largo}{CORTO}: empieza página nueva, con el rótulo «NN / CORTO» encima
+\newcommand{\capitulo}[2]{\clearpage\renewcommand{\seccioncorta}{#2}\section{#1}}
+
+% ------------------------------------------------------------------ cabecera y pie
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\sffamily\small\color{verde}\textbf{Chirptenna} {\color{cobre}APRS}}
+\fancyhead[R]{\sffamily\small\color{gris}\leftmark}
+\fancyfoot[C]{\sffamily\small\color{gris}\thepage}
+\renewcommand{\sectionmark}[1]{\markboth{\dosdig{\value{section}}\ / \seccioncorta}{}}
+
+% ------------------------------------------------------------------ cajas peligro / aviso / nota / consejo
+\newcommand{\cajagrillo}[4]{% nombre, color, título, imagen
+  \newtcolorbox{#1}[1][]{enhanced, breakable=false,
+    colback=white, colframe=#2, boxrule=1.2pt, arc=3mm,
+    left=26mm, right=4mm, top=3mm, bottom=3mm,
+    fonttitle=\sffamily\bfseries, coltitle=white, colbacktitle=#2,
+    title={#3}, attach boxed title to top left={xshift=24mm,yshift=-2.2mm},
+    boxed title style={arc=2mm, boxrule=0pt},
+    overlay={\node at ([xshift=13mm]frame.west) {\includegraphics[width=19mm]{grillos/#4}};},
+    before skip=8pt, after skip=8pt, ##1}}
+\cajagrillo{peligro}{rojo}{PELIGRO}{cara-peligro}
+\cajagrillo{aviso}{ambar}{ATENCIÓN}{cara-aviso}
+\cajagrillo{nota}{azul}{NOTA}{cara-nota}
+\cajagrillo{consejo}{verdeok}{CONSEJO}{cara-consejo}
+
+% Caja sencilla de «chuleta»
+\newtcolorbox{chuleta}[1]{enhanced, colback=white, colframe=verde, boxrule=0.8pt, arc=2mm,
+  fonttitle=\sffamily\bfseries, coltitle=white, colbacktitle=verde, title={#1},
+  left=3mm, right=3mm, top=2mm, bottom=2mm, before skip=4pt, after skip=6pt}
+
+% ------------------------------------------------------------------ números rojos (llamadas)
+\NewDocumentCommand{\num}{m}{\tikz[baseline=(c.base)]\node[circle,fill=rojo,text=white,inner sep=0pt,
+  minimum size=4.6mm,font=\sffamily\bfseries\footnotesize](c){#1};}
+\newlist{leyenda}{enumerate}{1}
+\setlist[leyenda]{label=\num{\arabic*}, leftmargin=8mm, labelsep=2.5mm, itemsep=3pt, topsep=2pt, parsep=0pt}
+
+% \oled[ancho]{fichero}{llamadas}: pantalla OLED en coordenadas de píxel (128x64), con
+% \llamada{n}{x}{y}{xl}{yl}: punto en (x,y) y círculo numerado en (xl,yl)
+\newlength{\oledu}
+\newcommand{\oled}[3][0.48\linewidth]{%
+  \setlength{\oledu}{#1}\divide\oledu by 140\relax
+  \begin{tikzpicture}[x=\oledu, y=-\oledu]
+    \node[anchor=north west, inner sep=0] at (-6,-6) {\includegraphics[width=#1]{oled/#2}};
+    #3
+  \end{tikzpicture}}
+\newcommand{\llamada}[5]{%
+  \draw[rojo, line width=0.9pt] (#2,#3) -- (#4,#5);
+  \fill[rojo] (#2,#3) circle[radius=1.6];
+  \node[circle,fill=rojo,draw=white,line width=0.8pt,text=white,inner sep=0pt,minimum size=5mm,
+        font=\sffamily\bfseries\footnotesize] at (#4,#5) {#1};}
+
+% Pantalla a la izquierda, explicación a la derecha
+\newenvironment{pantalla}[2]{%
+  \par\noindent\begin{minipage}[t]{0.52\linewidth}\vspace{0pt}\centering\oled[0.78\linewidth]{#1}{#2}\end{minipage}%
+  \hfill\begin{minipage}[t]{0.46\linewidth}\vspace{2mm}\small}
+  {\end{minipage}\par\medskip}
+
+\newcommand{\boton}[1]{\tikz[baseline=(b.base)]\node[draw=verdeosc,fill=verdeaprs!35,rounded corners=2pt,
+  inner xsep=4pt,inner ysep=1.5pt,font=\sffamily\bfseries\small](b){#1};}
+\newcommand{\web}[1]{{\sffamily\bfseries\color{verdeosc}«#1»}}
+\newcommand{\grillo}[2][0.3\linewidth]{\includegraphics[width=#1]{grillos/#2}}
+\newcommand{\dice}[2]{% grillo pequeño que comenta algo, a la derecha del texto
+  \par\noindent\begin{minipage}[c]{0.76\linewidth}#2\end{minipage}\hfill
+  \begin{minipage}[c]{0.2\linewidth}\centering\includegraphics[width=\linewidth]{grillos/#1}\end{minipage}\par}
+
+\setlist[itemize]{label={\color{cobre}\textbullet}, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{label={\color{cobre}\bfseries\arabic*.}, itemsep=3pt, topsep=3pt}
+\renewcommand{\arraystretch}{1.3}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\hypersetup{pdftitle={Chirptenna LoRa APRS · Manual de usuario}, pdfauthor={Chirptenna APRS}}
+
+% ================================================================== documento
+\begin{document}
+
+% ------------------------------------------------------------------ portada
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[verdeosc] (current page.north west) rectangle ([yshift=-95mm]current page.north east);
+  \fill[cobre] ([yshift=-95mm]current page.north west) rectangle ([yshift=-98mm]current page.north east);
+  \node[anchor=north west, text=white, font=\gorda\fontsize{46}{50}\selectfont]
+    at ([xshift=20mm,yshift=-30mm]current page.north west) {Chirp\textcolor{cobre}{tenna}};
+  \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
+    at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
+  \node[anchor=north west, text=white, font=\sffamily\Large]
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.1.0 (beta)};
+  \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
+  \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
+    at ([yshift=42mm]current page.south)
+    {Tracker, digipeater y receptor APRS para placas nRF52840\\con el mismo pinout que Meshtastic};
+  \node[anchor=south, text width=150mm, align=center, font=\sffamily\small, text=gris]
+    at ([yshift=22mm]current page.south)
+    {Firmware compilado pero \textbf{aún no probado en hardware real}. Si algo falla, cuéntalo en\\
+     \texttt{github.com/sqtactical/Chirptenna-APRS/issues}};
+\end{tikzpicture}
+\end{titlepage}
+
+% ------------------------------------------------------------------ índice
+\setcounter{page}{2}
+{\sffamily
+\renewcommand{\contentsname}{Qué hay dentro}
+\setcounter{tocdepth}{1}
+\tableofcontents}
+\vfill
+\dice{lupa}{\textbf{¡Hola! Soy el grillo de Chirptenna.} Los grillos hacemos \emph{cri-cri} para que nos
+oigan desde lejos, y este equipo hace lo mismo con tu posición: la canta por radio cada cierto
+tiempo para que otros te encuentren en el mapa. Te acompaño por el manual: donde veas una cara mía
+en una caja de color, léela, que suele ser importante.}
+
+% ==================================================================
+\capitulo{Empieza aquí}{EMPIEZA AQUÍ}
+
+\subsection{¿Qué es esto?}
+\textbf{Chirptenna LoRa APRS} es un firmware para placas con el microcontrolador \textbf{nRF52840}
+(RAK4631, Pro Micro DIY, RAK3401…) y una radio LoRa. Las mismas placas que se usan con Meshtastic,
+con \textbf{el mismo pinout}: si tu placa funciona con Meshtastic, eliges la misma aquí.
+
+Con él la placa habla \textbf{APRS por LoRa}, la red de radioaficionados en la que cada estación
+envía su posición, su estado o mensajes, y otras estaciones los repiten y los suben a internet
+(por ejemplo, a \texttt{aprs.fi}). Puede hacer cuatro cosas:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\leavevmode\bfseries\color{verde}}p{3.2cm} L}
+Tracker & Envía tu posición GPS mientras te mueves. Lo normal para llevar encima o en el coche. \\
+Digipeater & Desde un sitio fijo, repite los paquetes de los demás para que lleguen más lejos. \\
+Tracker + Digi & Las dos cosas a la vez: te sigue y además repite a los de alrededor. \\
+Solo escucha & Nunca transmite. Para monitorizar la red o si aún no tienes licencia. \\
+\end{tabularx}
+\end{center}
+
+Todo se configura desde una página web, con el navegador, por \textbf{USB o Bluetooth}. No hay que
+instalar nada en el ordenador.
+
+\begin{aviso}
+APRS va por bandas de radioaficionado: \textbf{para transmitir necesitas licencia e indicativo}.
+Sin indicativo el equipo \textbf{solo escucha} y no deja pasar a ningún modo que transmita. Así viene de
+fábrica.
+\end{aviso}
+
+\subsection{Qué necesitas}
+\begin{itemize}
+  \item Una placa nRF52840 con radio LoRa (ver la tabla del capítulo~\ref{sec:flasheo}).
+  \item \textbf{Una antena para la banda que uses}, bien enroscada \emph{antes} de encender.
+  \item Un cable USB \emph{de datos} (los de solo carga no sirven).
+  \item Chrome o Edge en un ordenador, o Chrome en Android para conectar por Bluetooth.
+  \item Opcional: GPS (para tracker), pantalla OLED I2C de 0,96'' o 1,3'', batería LiPo, sensor
+        BME280, BMP280 o BME680 para meteo.
+\end{itemize}
+
+\begin{peligro}
+\textbf{No transmitas nunca sin antena.} La potencia que no sale por la antena vuelve al chip de
+radio y lo puede romper. Antena primero, USB después.
+\end{peligro}
+
+\subsection{En cinco pasos}
+\begin{enumerate}
+  \item Instala el firmware (capítulo~\ref{sec:flasheo}).
+  \item Abre la web \texttt{sqtactical.github.io/Chirptenna-APRS} y pulsa \boton{Conectar USB}.
+  \item Pon tu indicativo, elige el modo y la región, y pulsa \boton{Guardar en el equipo}.
+  \item Sal a la calle con cielo despejado para que el GPS coja posición.
+  \item Busca tu indicativo en \texttt{aprs.fi} cuando pase cerca un iGate. ¡Cri-cri!
+\end{enumerate}
+
+% ==================================================================
+\capitulo{Instalar el firmware}{FLASHEO}
+\label{sec:flasheo}
+
+\dice{flasheo}{Instalar el firmware se llama \emph{flashear}. Las placas nRF52840 lo ponen fácil: al pulsar
+dos veces seguidas el botón RESET aparece una unidad USB, como un pendrive, y basta con arrastrar
+un fichero \texttt{.uf2} dentro. La primera vez se hace así; las siguientes, la web lo hace sola.}
+
+\subsection{Elige tu placa}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{>{\ttfamily\footnotesize}p{6.6cm} L}
+\toprule
+\normalfont\bfseries Fichero (\texttt{chirptenna-aprs-…}) & \bfseries Placa \\
+\midrule
+…rak4631.uf2 & RAK4631 WisBlock (SX1262) \\
+…rak3401\_lr2021.uf2 & RAK3401 con LR2021 (variante de Jentastic) \\
+…nrf52\_promicro\_diy\_tcxo.uf2 & Pro Micro DIY con SX1262, LR1121 o SX1280 (TCXO) \\
+…nrf52\_promicro\_diy\_nicerf\_lr2021.uf2 & Pro Micro DIY con NiceRF LR2021 \\
+…t-echo.uf2 & LilyGO T-Echo (la e-ink no se usa) \\
+…heltec\_mesh\_node\_t114.uf2 & Heltec Mesh Node T114 (la TFT no se usa) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Los ficheros están en la web, en las \emph{releases} de GitHub y en la carpeta \texttt{firmware/} del
+repositorio.
+
+\subsection{Primera instalación (por .uf2)}
+\begin{center}\includegraphics[width=0.88\linewidth]{web/web-flash}\end{center}
+\begin{enumerate}
+  \item En la pestaña \web{1 · Instalar}, elige tu placa y pulsa \boton{Descargar chirptenna-aprs-….uf2}.
+  \item Conecta la placa por USB y pulsa \textbf{dos veces rápido el botón RESET}. Aparece una unidad
+        USB nueva (en el RAK4631 se llama \texttt{RAK4631}, en el Pro Micro \texttt{NICENANO} o parecido).
+  \item Arrastra el \texttt{.uf2} a esa unidad. La placa se reinicia sola y la unidad desaparece.
+  \item Ve a \web{2 · Configurar}.
+\end{enumerate}
+
+\begin{nota}
+Si Windows dice que «hubo un error al copiar» justo al final, no pasa nada: es la placa
+reiniciándose antes de que Windows termine de mirar. Si la pantalla muestra \emph{Chirptenna} al
+arrancar, ya está.
+\end{nota}
+
+\begin{consejo}
+Si la placa ya está conectada a la web, no hace falta buscar el botón RESET: en el paso 2 pulsa
+\boton{Entrar en bootloader UF2} y aparece la unidad igual.
+\end{consejo}
+
+\subsection{Actualizar (cuando ya lleva Chirptenna)}
+\begin{enumerate}
+  \item Conecta la placa por USB y abre la pestaña \web{1 · Instalar}.
+  \item Pulsa \boton{Actualizar firmware}. La web descarga la versión nueva y reinicia la placa en
+        modo actualización.
+  \item El navegador te pide elegir un puerto: pulsa \boton{2 · Elegir el puerto del bootloader} y
+        escoge el puerto \emph{nuevo} que aparece. Chrome obliga a ese clic, no se puede saltar.
+  \item Espera a que la barra llegue al final. \textbf{La configuración se conserva.}
+\end{enumerate}
+
+\begin{aviso}
+No desconectes el USB mientras la barra avanza. Si algo sale mal, no te preocupes: el bootloader no
+se toca, así que siempre puedes volver a la instalación por \texttt{.uf2}.
+\end{aviso}
+
+\subsection{¿Vienes de Meshtastic?}
+Elige \textbf{la misma placa} que en Meshtastic: el pinout es idéntico. Instala por \texttt{.uf2}
+como arriba. La configuración de Meshtastic no se conserva, y para volver a Meshtastic basta con
+flashear su \texttt{.uf2} de la misma forma.
+
+% ==================================================================
+\capitulo{Primera configuración}{CONFIGURAR}
+
+\dice{portatil}{Conecta la placa por USB, abre la web y pulsa \boton{Conectar USB} (o
+\boton{Conectar Bluetooth}: el equipo se anuncia como \emph{Chirptenna…}). Arriba a la derecha pasará a
+poner \emph{Conectado}, y la web lee la configuración del equipo.}
+
+\begin{center}\includegraphics[width=0.6\linewidth]{web/web-config}\end{center}
+
+\subsection{Tu estación}
+\begin{itemize}
+  \item \textbf{Indicativo}: el tuyo, sin SSID (por ejemplo \texttt{EA1ABC}). Sin él, solo escucha.
+  \item \textbf{SSID}: el número tras el guion, que dice qué tipo de estación es. La lista lleva una
+        pista: \texttt{-7} portátil, \texttt{-9} coche, \texttt{-10} digi, \texttt{-13} meteo…
+  \item \textbf{¿Qué quieres que haga?}: Tracker, Digipeater, Tracker + Digi o Solo escucha
+        (capítulo~\ref{sec:modos}).
+\end{itemize}
+
+\subsection{Región y frecuencia}
+Elige el \emph{preset} de tu zona y todos los oyentes de alrededor te entenderán:
+\begin{center}\small
+\begin{tabularx}{0.9\linewidth}{>{\bfseries}l l L}
+\toprule
+Preset & Frecuencia & Uso \\ \midrule
+Europa & 433,775 MHz · SF12 & El habitual en España y casi toda Europa \\
+Polonia & 434,855 MHz · SF9 & Red polaca, más rápida \\
+Reino Unido & 439,9125 MHz · SF12 & Red británica \\
+2,4 GHz & 2427 MHz · SF12 & Experimental, solo con radios de 2,4 GHz \\
+Personalizado & a mano & Para pruebas (modo avanzado) \\ \bottomrule
+\end{tabularx}
+\end{center}
+La \textbf{potencia} se ajusta con la barra. Más potencia es más alcance… y más batería gastada.
+
+\subsection{Tracker, digipeater y GPS}
+Según el modo aparecen sus apartados: símbolo y comentario del tracker, SmartBeaconing (envía más a
+menudo cuando vas rápido o giras, y menos cuando estás parado), la posición fija del digipeater
+(\web{Usar mi ubicación} la rellena con la del navegador) y el modo del GPS:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.4cm} L}
+\toprule
+Modo GPS & Qué hace \\ \midrule
+Encendido & Encendido normal; se apaga y enciende con 3 pulsaciones o desde el menú. \\
+Ahorro & Lo enciende solo un rato antes de cada baliza. Solo con intervalo fijo de más de 3 min. \\
+Siempre encendido & Para placas o módulos sin forma de apagarlo. \textbf{Solo se elige en la web}; en el
+  menú del equipo aparece como «On». \\
+Sin GPS & Para digis fijos o placas sin GPS. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+Cuando esté todo, pulsa \boton{Guardar en el equipo}. Se guarda en la placa y \textbf{sobrevive a las
+actualizaciones}. Con \boton{Exportar JSON} te llevas una copia; con \boton{Importar JSON} la cargas en
+otro equipo.
+
+\subsection{Modo avanzado}
+La casilla \web{Modo avanzado} muestra todo lo demás: ancho de banda, SF y CR a mano, parámetros del
+SmartBeaconing, ruta, alias del digi, pines y tipo de pantalla, etc. Si no sabes qué es algo, déjalo
+como está: los valores de fábrica funcionan.
+
+\begin{peligro}
+\textbf{SX1280 con amplificador (E28-2G4M27S y parecidos)}: el chip no debe pasar de \textbf{1~dBm} o se
+quema el amplificador. La casilla «el módulo lleva amplificador» viene marcada de fábrica y lo
+limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ejemplo E28-2G4M12S).
+\end{peligro}
+
+% ==================================================================
+\capitulo{El botón}{EL BOTÓN}
+\label{sec:boton}
+
+\dice{boton}{Casi todo se hace con un solo botón (el de usuario, no el de RESET). Cuenta las pulsaciones
+seguidas: cuando paras un tercio de segundo, hace lo que toca.}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\centering\arraybackslash\bfseries}p{2.4cm} L}
+\toprule
+Pulsaciones & Qué hace \\ \midrule
+1 & Siguiente página de la pantalla. Si estaba apagada, solo la enciende. \\
+2 & \textbf{Baliza ahora}: envía tu posición en ese momento. \\
+3 & \textbf{GPS} encendido / apagado (no hace nada en «siempre encendido»). \\
+4 & \textbf{Siguiente modo}: Tracker → Digi → Tracker + Digi → Solo RX. \\
+5 o más & \textbf{SOS}: cuenta atrás de 5 s y baliza de emergencia (capítulo~\ref{sec:sos}). \\
+Larga (1 s) & Abre el \textbf{menú}. Dentro: corta = siguiente opción, larga = cambiar o elegir. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{nota}
+Mientras el menú está abierto no hay multipulsación: cada pulsación corta pasa a la siguiente opción
+al momento. En placas \textbf{sin pantalla}, la pulsación larga cambia de modo.
+\end{nota}
+
+\subsection{¿Cómo sé que las ha contado bien?}
+Desde la segunda pulsación sale un aviso con \textbf{un punto por pulsación} y lo que va a hacer.
+Si te pasas, sigue pulsando hasta 5 o espera y vuelve a empezar con calma. Al soltar, el aviso
+cambia al resultado, y el \textbf{LED parpadea tantas veces como pulsaciones} ha contado: así
+también se usa sin pantalla (en el Pro Micro es el LED rojo).
+
+\begin{center}
+\begin{tabular}{ccc}
+\includegraphics[width=0.23\linewidth]{oled/aviso-baliza-pulsando} &
+\includegraphics[width=0.23\linewidth]{oled/aviso-gps-pulsando} &
+\includegraphics[width=0.23\linewidth]{oled/aviso-modo-pulsando} \\[-1mm]
+{\small 2 pulsaciones} & {\small 3 pulsaciones} & {\small 4 pulsaciones} \\[2mm]
+\includegraphics[width=0.23\linewidth]{oled/aviso-baliza} &
+\includegraphics[width=0.23\linewidth]{oled/aviso-gps} &
+\includegraphics[width=0.23\linewidth]{oled/aviso-modo} \\[-1mm]
+{\small resultado} & {\small resultado} & {\small resultado} \\
+\end{tabular}
+\end{center}
+
+
+% ==================================================================
+\capitulo{La pantalla, punto por punto}{PANTALLA}
+\label{sec:oled}
+
+\dice{lupa}{Con una OLED de 0,96'' o 1,3'' el equipo enseña varias páginas; pasas de una a otra con una
+pulsación. Vamos a mirarlas con lupa: cada número rojo señala una cosa y abajo o al lado se explica.}
+
+\subsection{La barra de arriba (sale en todas las páginas)}
+\begin{center}
+\oled[0.62\linewidth]{inicio-bt}{%
+  \llamada{1}{10}{-1}{10}{-15}
+  \llamada{2}{30}{-1}{28}{-15}
+  \llamada{3}{38}{-1}{38}{-15}
+  \llamada{4}{48}{-1}{48}{-15}
+  \llamada{5}{102}{-1}{102}{-15}
+  \llamada{6}{120}{-1}{120}{-15}
+  \llamada{7}{128}{11}{146}{11}
+  \llamada{8}{128}{63}{146}{63}}
+\end{center}
+\begin{leyenda}
+  \item \textbf{Modo}, en una etiqueta negra: \texttt{TRK} tracker, \texttt{DIGI} digipeater,
+        \texttt{T+D} tracker + digi, \texttt{RX} solo escucha (también si no hay indicativo).
+  \item \textbf{GPS}. Fijo: tiene posición. \textbf{Parpadeando}: está buscando satélites. Si no
+        sale, el GPS está apagado.
+  \item \textbf{Satélites} que ve el GPS ahora mismo.
+  \item \textbf{Bluetooth}: solo aparece cuando hay un móvil u ordenador conectado.
+  \item \textbf{Batería} en porcentaje (no sale si la placa no puede medirla).
+  \item \textbf{Icono de batería}: la barra interior se vacía según se gasta.
+  \item Línea que separa la barra del contenido de la página.
+  \item \textbf{Puntos de página}: uno por página; el más ancho es la que ves. Hay más o menos
+        según el modo, el GPS y si hay sensor.
+\end{leyenda}
+
+\subsection{Inicio}
+\begin{pantalla}{inicio}{%
+  \llamada{1}{18}{22}{-16}{22}
+  \llamada{2}{13}{39}{-16}{39}
+  \llamada{3}{20}{52}{-16}{52}}
+\begin{leyenda}
+  \item Tu \textbf{indicativo} con SSID.
+  \item \textbf{Frecuencia} y SF en uso.
+  \item \textbf{Próxima baliza}: cuenta atrás. Puede poner \emph{Esperando GPS} (aún sin posición),
+        \emph{Baliza ahora} o \emph{Solo escucha}.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{inicio-oido}{%
+  \llamada{1}{-1}{58}{-16}{58}}
+\begin{leyenda}
+  \item Cada vez que \textbf{oye una estación}, sale abajo durante 2 segundos su indicativo y
+        la distancia, en cualquier página. No enciende la pantalla si estaba apagada.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Movimiento (tracker con GPS)}
+\begin{pantalla}{movimiento}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{30}{146}{30}
+  \llamada{3}{-1}{43}{-16}{43}
+  \llamada{4}{-1}{56}{-16}{57}}
+\begin{leyenda}
+  \item \textbf{Velocidad} en km/h, en grande.
+  \item \textbf{Brújula}: la flecha apunta hacia donde te mueves (norte arriba).
+  \item \textbf{Altitud} del GPS y \textbf{rumbo} en grados.
+  \item Tu \textbf{latitud y longitud}.
+\end{leyenda}
+Sin posición pone \emph{Sin posición} y los satélites que ve.
+\end{pantalla}
+
+\subsection{Último oído}
+\begin{pantalla}{ultimo}{%
+  \llamada{1}{-1}{18}{-16}{16}
+  \llamada{2}{128}{18}{146}{18}
+  \llamada{3}{-1}{31}{-16}{30}
+  \llamada{4}{128}{42}{146}{42}
+  \llamada{5}{-1}{46}{-16}{44}
+  \llamada{6}{-1}{57}{-16}{58}}
+\begin{leyenda}
+  \item Nombre de la página.
+  \item \textbf{Hace cuánto} se oyó.
+  \item \textbf{Indicativo} de la última estación oída.
+  \item \textbf{Brújula}: hacia dónde está esa estación (si envía posición).
+  \item \textbf{Distancia} y \textbf{señal} (RSSI en dBm: cuanto más cerca de 0, más fuerte).
+  \item \textbf{SNR} y si llegó \emph{directo} o \emph{vía digi} (repetida por otro).
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Lista de oídos}
+\begin{pantalla}{lista}{%
+  \llamada{1}{-1}{18}{-16}{18}
+  \llamada{2}{90}{65}{90}{80}
+  \llamada{3}{128}{18}{146}{18}}
+\begin{leyenda}
+  \item Las \textbf{cuatro últimas estaciones} oídas, la más reciente arriba.
+  \item \textbf{Distancia} (\texttt{--} si no envió posición o tú no tienes).
+  \item \textbf{Hace cuánto}: \texttt{2m} minutos, \texttt{1h} horas.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Digipeater (modos Digi y Tracker + Digi)}
+\begin{pantalla}{digi}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{30}{146}{30}
+  \llamada{3}{-1}{51}{-16}{51}}
+\begin{leyenda}
+  \item Paquetes \textbf{repetidos} desde que arrancó.
+  \item \textbf{Duplicados} descartados: llegaron repetidos por otros y no hacía falta volver a enviarlos.
+  \item El \textbf{último repetido} y hace cuánto.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Meteo (con sensor BME/BMP)}
+\begin{pantalla}{meteo}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{24}{146}{24}
+  \llamada{3}{-1}{44}{-16}{43}
+  \llamada{4}{-1}{56}{-16}{57}}
+\begin{leyenda}
+  \item \textbf{Temperatura}.
+  \item \textbf{Humedad} relativa (BME280 y BME680).
+  \item \textbf{Presión}.
+  \item \textbf{Tendencia} de la presión en 3 horas: \emph{sube}, \emph{baja} o \emph{estable}.
+        La primera hora pone \emph{midiendo}.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Sistema}
+\begin{pantalla}{sistema}{%
+  \llamada{1}{-1}{18}{-16}{17}
+  \llamada{2}{-1}{30}{-16}{30}
+  \llamada{3}{-1}{42}{-16}{43}
+  \llamada{4}{-1}{54}{-16}{56}}
+\begin{leyenda}
+  \item \textbf{Batería}: tensión y porcentaje.
+  \item \textbf{Chip de radio} y potencia real (recortada a lo que admite el chip en esa banda).
+        Si pone \emph{sin 2,4G} o \emph{sin subGHz}, el chip no tiene la banda elegida y solo escucha.
+  \item Estado del \textbf{Bluetooth}: apagado, visible o conectado.
+  \item Tiempo encendido (días, horas, minutos) y \textbf{versión} del firmware.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{El menú (pulsación larga)}
+\begin{pantalla}{menu}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{44}{-16}{44}
+  \llamada{4}{128}{44}{146}{44}}
+\begin{leyenda}
+  \item Estás en el menú.
+  \item Opción actual / total.
+  \item La \textbf{opción marcada}, en negro. Pulsación corta: siguiente.
+  \item Su \textbf{valor}. Pulsación larga: lo cambia al siguiente.
+\end{leyenda}
+\end{pantalla}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.2cm} L}
+\toprule
+Opción & Valores (la pulsación larga pasa al siguiente) \\ \midrule
+Baliza ahora & Envía la baliza y cierra el menú. \\
+Modo & Tracker → Digi → Trk+Digi → Solo RX (sin indicativo, no pasa de Solo RX). \\
+Potencia & −9, −5, 0, 1, 5, 10, 14, 17, 20, 22 dBm, recortado a lo que admite tu chip. \\
+Baliza cada & Smart (SmartBeaconing), 1, 2, 5, 10 y 30 min. \\
+Ruta & WIDE1-1, WIDE1+2 (WIDE1-1,WIDE2-1) o Ninguna. \\
+GPS & Off, On, Ahorro. \\
+Pantalla & Se apaga a los 30 s, 1 min, 5 min o Siempre encendida. \\
+Brillo & Bajo, Medio, Alto. \\
+Girar pantalla & La pone del revés, para cajas montadas al revés. \\
+Bluetooth & On / Off. Se aplica al reiniciar. \\
+Reiniciar & Reinicia el equipo. \\
+Salir & Cierra el menú (también se cierra solo a los 20 s). \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Los avisos}
+\begin{pantalla}{aviso-modo-pulsando}{%
+  \llamada{1}{-1}{8}{-16}{8}
+  \llamada{2}{128}{8}{146}{8}
+  \llamada{3}{-1}{40}{-16}{40}}
+\begin{leyenda}
+  \item \textbf{Qué parte} del equipo habla: BALIZA, GPS, MODO, SOS…
+  \item Un \textbf{punto por pulsación} contada (solo en las órdenes del botón).
+  \item Lo que \textbf{va a hacer} mientras pulsas, o \textbf{lo que ha hecho} después.
+        Si no cabe, va en dos líneas.
+\end{leyenda}
+\end{pantalla}
+
+Algunos avisos que puedes ver: \emph{Sin posición o TX} (no hay GPS ni posición fija, o estás en
+solo escucha), \emph{Sin indicativo: ponlo en la web} (al intentar cambiar a un modo que transmite),
+\emph{Siempre encendido} (el GPS no se puede apagar en esta placa), \emph{Al reiniciar} (el
+Bluetooth cambiará tras reiniciar).
+
+% ==================================================================
+\capitulo{Los cuatro modos}{MODOS}
+\label{sec:modos}
+
+\subsection{Tracker}
+\dice{tracker}{Envía tu posición. Con \textbf{SmartBeaconing} (recomendado) decide solo: cada 30 min si
+estás quieto, cada minuto si vas rápido, y además cuando giras. Con intervalo fijo, cada X minutos.
+Si activas \web{Cambiar el símbolo según la velocidad}, pasa de caminante a bici o coche según vas.}
+
+\subsection{Digipeater}
+\dice{digi}{Desde un sitio alto y fijo, repite lo que oye para que llegue más lejos. Por defecto es un
+digi \emph{fill-in}: repite \texttt{WIDE1-1}, que es lo que piden los trackers. Descarta duplicados para
+no saturar el canal. Necesita una posición: la del GPS, o latitud y longitud puestas a mano.}
+
+\begin{consejo}
+Un digi rinde más con la antena en alto y despejada que con más potencia. Un tejado con una vertical
+sencilla gana a 22~dBm en una ventana.
+\end{consejo}
+
+\subsection{Tracker + Digi}
+Las dos cosas: te sigue y repite. Útil en una ruta de montaña o en el coche, donde los demás no
+tienen cobertura y tú haces de puente.
+
+\subsection{Solo escucha}
+\dice{rx}{No transmite nunca. Oyes la red, ves estaciones en la pantalla y en el monitor de la web.
+Es el modo de fábrica y el único posible sin indicativo.}
+
+\subsection{Cambiar de modo}
+Desde la web, con \textbf{4 pulsaciones} del botón o en el menú \textbf{Modo}. El cambio es al momento y
+se guarda.
+
+% ==================================================================
+\capitulo{SOS}{SOS}
+\label{sec:sos}
+
+\dice{sos}{Con \textbf{5 pulsaciones o más} el equipo prepara una baliza de emergencia. Úsalo solo si de
+verdad hay una emergencia.}
+
+\begin{enumerate}
+  \item Al llegar a 5 pulsaciones sale el aviso \emph{SOS · Emergencia}.
+  \item Al soltar empieza una \textbf{cuenta atrás de 5 segundos} con la pantalla entera parpadeando
+        y el LED destellando rápido.
+  \item \textbf{Cualquier pulsación la cancela} (sale \emph{Cancelado}).
+  \item Al llegar a cero envía una baliza Mic-E con el estado \emph{Emergency}, que los mapas APRS
+        destacan, con tu posición y el texto \texttt{SOS}. Si no hay posición, envía un aviso
+        \texttt{EMERGENCY SOS sin posicion}.
+  \item La pantalla dice \emph{ENVIADO} (o \emph{FALLO}) durante 5 segundos.
+\end{enumerate}
+
+\begin{center}
+\begin{tabular}{ccc}
+\includegraphics[width=0.27\linewidth]{oled/aviso-sos-pulsando} &
+\includegraphics[width=0.3\linewidth]{oled/sos} &
+\includegraphics[width=0.3\linewidth]{oled/sos-enviado} \\[-1mm]
+{\small 5 pulsaciones} & {\small cuenta atrás (parpadea)} & {\small enviado} \\
+\end{tabular}
+\end{center}
+
+\begin{peligro}
+APRS \textbf{no es un servicio de emergencias}: nadie está obligado a estar escuchando. Si hay peligro
+para alguien, llama al \textbf{112}. El SOS es una ayuda más, no la única.
+\end{peligro}
+
+\begin{aviso}
+En \emph{Solo escucha} el SOS no se envía (sale \emph{Sin TX: solo escucha}). Si lo quieres tener a
+mano, configura el indicativo y un modo con transmisión.
+\end{aviso}
+
+% ==================================================================
+\capitulo{Monitor y mensajes}{MONITOR}
+
+\begin{center}\includegraphics[width=0.85\linewidth]{web/web-monitor}\end{center}
+
+La pestaña \web{3 · Monitor} enseña el estado del equipo (indicativo, modo, radio, GPS, batería, sensor,
+contadores y tiempo encendido) y un registro en vivo:
+\begin{itemize}
+  \item \textbf{TX}: lo que envía el equipo, y de qué tipo (baliza, digi, mensaje, sos).
+  \item \textbf{RX}: lo que oye, con la señal (dBm) y el SNR.
+  \item \textbf{LOG}: avisos internos (GPS, radio…).
+\end{itemize}
+\boton{Enviar baliza ahora} hace lo mismo que 2 pulsaciones. Abajo puedes escribir un
+\textbf{mensaje APRS} a otro indicativo (hasta 67 caracteres).
+
+\begin{consejo}
+El monitor funciona también por Bluetooth desde Chrome en Android: el móvil en el bolsillo hace de
+pantalla grande.
+\end{consejo}
+
+% ==================================================================
+\capitulo{2,4 GHz (experimental)}{2,4 GHz}
+
+\dice{frito}{Con un LR1121, LR2021 o SX1280 el equipo también funciona en 2,4 GHz. No hay un estándar
+APRS en esa banda: solo te oirán equipos con el mismo ajuste (por defecto 2427 MHz, 812,5 kHz, SF12).}
+
+\begin{itemize}
+  \item Sin licencia, la banda ISM permite \textbf{100 mW PIRE} (20 dBm contando la antena).
+        Con licencia, la banda de 13 cm.
+  \item Evita \textbf{2400–2410 MHz}: es la subida del satélite QO-100.
+  \item Si el chip no tiene la banda elegida, escucha en la suya y \textbf{no transmite}; la página
+        Sistema lo indica.
+\end{itemize}
+
+\begin{peligro}
+\textbf{SX1280 con amplificador (E28-2G4M27S y parecidos): máximo 1~dBm en el chip.} Más potencia
+quema el amplificador al momento (el grillo de arriba lo sabe bien). Deja marcada la casilla «el módulo
+lleva amplificador».
+\end{peligro}
+
+% ==================================================================
+\capitulo{Si algo no va}{PROBLEMAS}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.6cm} L}
+\toprule
+Qué pasa & Prueba esto \\ \midrule
+No aparece la unidad USB & Cable de datos, no de carga. Las dos pulsaciones de RESET, rápidas. Otro puerto USB. \\
+La web no encuentra el puerto & Chrome o Edge en escritorio. Cierra otros programas que usen el puerto (Arduino, Meshtastic…). \\
+Bluetooth no aparece & Chrome (en iPhone no hay Web Bluetooth). Comprueba que Bluetooth está On en el menú y reinicia. \\
+La pantalla pone \texttt{RX} y no transmite & Falta indicativo válido, o el modo es Solo escucha. \\
+\emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. \\
+\emph{Sin posición o TX} al pulsar 2 veces & No hay posición (GPS ni fija) o estás en solo escucha. \\
+No me ve nadie en aprs.fi & Hace falta un iGate cerca que te oiga. Comprueba frecuencia y preset con los de tu zona. \\
+LLCC68 no transmite con el preset europeo & El LLCC68 no admite SF12 a 125 kHz. Usa un SX1262. \\
+La pantalla no enciende & Solo OLED I2C SSD1306/SH1106 en 0x3C o 0x3D. Mira el tipo en el modo avanzado. \\
+Se queda colgado tras actualizar & Instala por \texttt{.uf2} (capítulo~\ref{sec:flasheo}). La configuración se conserva. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{nota}
+Este firmware es \textbf{beta} y aún no se ha probado en hardware real. Si encuentras un fallo, abre
+un \emph{issue} en GitHub contando la placa, la radio y qué ha pasado. ¡Gracias!
+\end{nota}
+
+% ==================================================================
+\capitulo{Chuleta}{CHULETA}
+
+\begin{multicols}{2}
+\begin{chuleta}{Botón}
+\begin{tabular}{@{}>{\bfseries}l l@{}}
+1 & siguiente página \\
+2 & baliza ahora \\
+3 & GPS on / off \\
+4 & siguiente modo \\
+5+ & SOS (5 s para cancelar) \\
+larga & menú \\
+\end{tabular}
+\end{chuleta}
+
+\begin{chuleta}{Barra de estado}
+\begin{tabular}{@{}>{\bfseries\ttfamily}l l@{}}
+TRK & tracker \\
+DIGI & digipeater \\
+T+D & tracker + digi \\
+RX & solo escucha \\
+\end{tabular}\\[2pt]
+Icono GPS parpadeando: buscando.\\
+Icono Bluetooth: hay algo conectado.
+\end{chuleta}
+
+\begin{chuleta}{En el menú}
+Corta: siguiente opción.\\
+Larga: cambiar el valor.\\
+Se cierra solo a los 20 s.
+\end{chuleta}
+
+\columnbreak
+
+\begin{chuleta}{Instalar}
+\textbf{1.ª vez}: doble RESET → arrastrar el \texttt{.uf2}.\\
+\textbf{Después}: web → \web{Actualizar firmware}.\\
+La configuración se conserva.
+\end{chuleta}
+
+\begin{chuleta}{Europa}
+433,775 MHz · 125 kHz · SF12 · CR 4/5\\
+Ruta \texttt{WIDE1-1}
+\end{chuleta}
+
+\begin{chuleta}{LED}
+Parpadea tantas veces como pulsaciones ha contado (2–4).\\
+Destellos rápidos: cuenta atrás de SOS.
+\end{chuleta}
+
+\begin{chuleta}{Recuerda}
+Antena antes de encender.\\
+Sin indicativo, solo escucha.\\
+SX1280 con PA: 1 dBm.\\
+Emergencia de verdad: \textbf{112}.
+\end{chuleta}
+\end{multicols}
+
+\vfill
+\begin{center}\includegraphics[width=0.32\linewidth]{grillos/portatil}\end{center}
+
+% ==================================================================
+\capitulo{Anexos}{ANEXOS}
+
+\subsection{Órdenes por USB o Bluetooth}
+La web habla con el equipo con una línea JSON por mensaje, por USB (115200 baudios) o por Bluetooth
+(Nordic UART). Sirve para automatizar o para depurar con un terminal serie:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\ttfamily\footnotesize}p{7.2cm} L}
+\toprule
+\normalfont\bfseries Orden & \bfseries Qué hace \\ \midrule
+\{"cmd":"hello"\} & Placa, radio y versión \\
+\{"cmd":"get"\} & Devuelve la configuración \\
+\{"cmd":"set","config":\{…\}\} & Cambia la configuración (solo los campos enviados) \\
+\{"cmd":"status"\} & Estado: GPS, batería, contadores… \\
+\{"cmd":"mode","mode":"digi"\} & Cambia de modo (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}) \\
+\{"cmd":"beacon"\} & Baliza ahora \\
+\{"cmd":"msg","to":"EA1ABC","text":"hola"\} & Mensaje APRS \\
+\{"cmd":"reboot"\} & Reinicia \\
+\{"cmd":"dfu"\} & Entra en el bootloader \\
+\{"cmd":"factory"\} & Borra la configuración \\ \bottomrule
+\end{tabularx}
+\end{center}
+El equipo responde con \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
+\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} o \texttt{error}.
+
+\subsection{Licencia y créditos}
+Chirptenna LoRa APRS es software libre bajo la licencia \textbf{AGPL-3.0-or-later}. Se apoya en el
+trabajo de otros proyectos, y lo dice:
+\begin{itemize}
+  \item \textbf{Meshtastic} (GPL-3.0): pinout de las placas (\texttt{variant.h}), curva de batería y
+        detección del chip de radio.
+  \item \textbf{Jentastic} (AGPL-3.0): variantes LR2021, su RadioLib con el parche DIO7 y los
+        ajustes de 2,4 GHz.
+  \item \textbf{LoRa APRS Tracker / iGate de CA2RXU} y \textbf{APRS LoRa+ de EA7JRS} (GPL-3.0):
+        ideas y convenciones de LoRa APRS; no se ha copiado su código.
+  \item Bibliotecas: RadioLib (MIT), U8g2 (BSD-2), TinyGPSPlus (LGPL-2.1), ArduinoJson (MIT) y
+        las de Adafruit.
+\end{itemize}
+El detalle completo está en \texttt{CREDITOS.md} del repositorio. Gracias a todos ellos.
+
+Este manual se genera desde el propio repositorio: las pantallas OLED se dibujan píxel a píxel con las
+fuentes reales del firmware, y los grillos también salen de un programa; los dos están en
+\texttt{tools/manual/}.
+
+\subsection{Historial del manual}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}l l L}
+\toprule
+Versión & Fecha & Cambios \\ \midrule
+0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
