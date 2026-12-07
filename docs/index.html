@@ -100,6 +100,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <p class="warn" id="licWarn" hidden>Transmitir en APRS requiere licencia de radioaficionado.
         Escribe un indicativo válido para poder elegir un modo con transmisión; sin él el equipo solo escucha
         (y el propio equipo también lo impide).</p>
+      <label class="check"><input type="checkbox" name="sos.noCall" checked>
+        <span><b>SOS también sin indicativo</b>: con 5 pulsaciones envía una baliza de emergencia aunque
+        no haya indicativo (sale como <code>SOSxxx</code>, con 10 s para cancelar). Solo para emergencias
+        reales: primero, el 112.</span></label>
       <p class="hint">El modo también se cambia en el equipo con 4 pulsaciones del botón o desde su menú.</p>
     </div>
 

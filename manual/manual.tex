@@ -316,6 +316,8 @@ poner \emph{Conectado}, y la web lee la configuración del equipo.}
         pista: \texttt{-7} portátil, \texttt{-9} coche, \texttt{-10} digi, \texttt{-13} meteo…
   \item \textbf{¿Qué quieres que haga?}: Tracker, Digipeater, Tracker + Digi o Solo escucha
         (capítulo~\ref{sec:modos}).
+  \item \textbf{SOS también sin indicativo}: marcado de fábrica. Deja enviar la baliza de emergencia
+        aunque no haya indicativo (capítulo~\ref{sec:sos}).
 \end{itemize}
 
 \subsection{Región y frecuencia}
@@ -643,8 +645,8 @@ verdad hay una emergencia.}
 
 \begin{enumerate}
   \item Al llegar a 5 pulsaciones sale el aviso \emph{SOS · Emergencia}.
-  \item Al soltar empieza una \textbf{cuenta atrás de 5 segundos} con la pantalla entera parpadeando
-        y el LED destellando rápido.
+  \item Al soltar empieza una \textbf{cuenta atrás de 5 segundos} (10 sin indicativo) con la pantalla
+        entera parpadeando y el LED destellando rápido.
   \item \textbf{Cualquier pulsación la cancela} (sale \emph{Cancelado}).
   \item Al llegar a cero envía una baliza Mic-E con el estado \emph{Emergency}, que los mapas APRS
         destacan, con tu posición y el texto \texttt{SOS}. Si no hay posición, envía un aviso
@@ -666,10 +668,71 @@ APRS \textbf{no es un servicio de emergencias}: nadie está obligado a estar esc
 para alguien, llama al \textbf{112}. El SOS es una ayuda más, no la única.
 \end{peligro}
 
+\subsection{SOS sin indicativo}
+En una emergencia cualquiera puede pedir ayuda con los medios que tenga, tenga licencia o no
+(Reglamento de Radiocomunicaciones de la UIT, art.~4.9). Por eso el SOS funciona \textbf{siempre},
+también en \emph{Solo escucha} y sin indicativo:
+\begin{itemize}
+  \item Con indicativo, sale con el tuyo, aunque el equipo esté en solo escucha.
+  \item Sin indicativo, sale como \texttt{SOS} más tres cifras propias de tu placa (por ejemplo
+        \texttt{SOS3F2}) y con el texto \emph{SOS sin indicativo}, para que en el mapa se entienda qué es.
+        No se usa \texttt{NOCALL} porque los servidores de APRS lo descartan.
+  \item Sin indicativo, la cuenta atrás es de \textbf{10 segundos}, por si fue sin querer.
+  \item \textbf{Solo transmite el SOS}: balizas, digi y mensajes siguen bloqueados sin indicativo.
+\end{itemize}
+Si no lo quieres, desmarca \web{SOS también sin indicativo} en la web; entonces el aviso dice
+\emph{Sin indicativo: activa SOS en la web}.
+
 \begin{aviso}
-En \emph{Solo escucha} el SOS no se envía (sale \emph{Sin TX: solo escucha}). Si lo quieres tener a
-mano, configura el indicativo y un modo con transmisión.
+Transmitir sin licencia solo está justificado en una \textbf{emergencia real}. Una prueba o una broma
+con el SOS no lo es.
 \end{aviso}
+
+\subsection{Si oyes un SOS}
+\dice{rx}{Cuando el equipo oye una baliza de emergencia de otra estación (Mic-E \emph{Emergency}, o un
+aviso \texttt{EMERGENCY}), en cualquier modo, la pantalla se pone a \textbf{parpadear} con todo lo que
+hace falta para avisar al 112, y el LED da un \textbf{doble destello} cada segundo.}
+
+\begin{pantalla}{sosrx}{%
+  \llamada{1}{-1}{6}{-16}{6}
+  \llamada{2}{-1}{21}{-16}{21}
+  \llamada{3}{128}{36}{146}{36}
+  \llamada{4}{-1}{47}{-16}{47}
+  \llamada{5}{128}{58}{146}{58}}
+\begin{leyenda}
+  \item Aviso de \textbf{SOS recibido}. Se invierte cada medio segundo.
+  \item \textbf{Indicativo} de quien pide ayuda.
+  \item \textbf{Distancia} y \textbf{rumbo} hacia él desde donde estás (con GPS se actualiza al moverte).
+  \item Su \textbf{latitud y longitud}, en grados decimales: dáselas tal cual al 112.
+  \item \textbf{Una pulsación} lo da por visto: deja de parpadear.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{sosrx-pagina}{%
+  \llamada{1}{-1}{18}{-16}{16}
+  \llamada{2}{-1}{31}{-16}{30}
+  \llamada{3}{128}{40}{146}{40}
+  \llamada{4}{-1}{46}{-16}{45}
+  \llamada{5}{-1}{57}{-16}{58}}
+\begin{leyenda}
+  \item \textbf{SOS oído} y hace cuánto se oyó por última vez.
+  \item Su indicativo.
+  \item \textbf{Brújula} hacia el SOS.
+  \item Distancia y rumbo.
+  \item Posición.
+\end{leyenda}
+Una vez visto, queda como \textbf{la primera página} de la rotación hasta que reinicies, por si
+necesitas volver a los datos.
+\end{pantalla}
+
+Si el mismo SOS se vuelve a oír, los datos se actualizan sin volver a parpadear; solo vuelve a
+avisar si pasan más de 10 minutos desde que lo diste por visto, o si llega el SOS de otra estación.
+El monitor de la web también lo apunta (\emph{SOS RECIBIDO de…}).
+
+\begin{consejo}
+Al llamar al 112, di que es una \textbf{baliza de emergencia por radio}, el indicativo, las
+coordenadas tal como salen en pantalla y la hora a la que lo oíste. No hace falta saber de APRS.
+\end{consejo}
 
 % ==================================================================
 \capitulo{Monitor y mensajes}{MONITOR}
@@ -747,6 +810,7 @@ un \emph{issue} en GitHub contando la placa, la radio y qué ha pasado. ¡Gracia
 3 & GPS on / off \\
 4 & siguiente modo \\
 5+ & SOS (5 s para cancelar) \\
+pulsar & SOS oído: visto \\
 larga & menú \\
 \end{tabular}
 \end{chuleta}
@@ -788,7 +852,7 @@ Destellos rápidos: cuenta atrás de SOS.
 
 \begin{chuleta}{Recuerda}
 Antena antes de encender.\\
-Sin indicativo, solo escucha.\\
+Sin indicativo, solo escucha (salvo el SOS).\\
 SX1280 con PA: 1 dBm.\\
 Emergencia de verdad: \textbf{112}.
 \end{chuleta}
@@ -847,7 +911,8 @@ fuentes reales del firmware, y los grillos también salen de un programa; los do
 \begin{tabularx}{\linewidth}{>{\bfseries}l l L}
 \toprule
 Versión & Fecha & Cambios \\ \midrule
-0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\ \bottomrule
+0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\
+0.1.1 & diciembre 2026 & SOS sin indicativo y aviso de SOS recibido. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

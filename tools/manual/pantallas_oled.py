@@ -450,7 +450,45 @@ def sos(o, invertida=True, cuenta=4):
     o.color = 1
 
 
+def cardinal(deg):
+    return ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][int((deg + 22.5) / 45) % 8]
+
+
+SOSRX = dict(call="EA4XYZ-9", km=3.2, brg=225, lat=40.38512, lon=-3.74120)
+
+
+def sos_rx(o, invertida=True, s=SOSRX):
+    """Aviso de SOS recibido (display.cpp, drawSosRx)."""
+    if invertida:
+        o.box(0, 0, W, 64)
+        o.color = 0
+    o.setFont("POPT")
+    o.textCenter(0, "SOS RECIBIDO")
+    o.titleCenter(13, s["call"], "BIG")
+    o.setFont("BODY")
+    o.textCenter(31, f"{s['km']:.1f}km {s['brg']:03.0f}° {cardinal(s['brg'])}")
+    o.textCenter(42, f"{s['lat']:.5f} {s['lon']:.5f}")
+    o.textCenter(53, "Pulsa: visto")
+    o.color = 1
+
+
+def p_sos_rx(o, s=SOSRX):
+    """Página del SOS oído, ya visto (display.cpp, pageSosRx)."""
+    barra(o)
+    label(o, "SOS oído", "hace 4m")
+    o.setFont("BIG")
+    o.text(0, 24, s["call"])
+    compass(o, 117, 40, 10, s["brg"])
+    o.setFont("BODY")
+    o.text(0, 41, f"{s['km']:.1f}km {s['brg']:03.0f}° {cardinal(s['brg'])}")
+    o.text(0, 52, f"{s['lat']:.5f} {s['lon']:.5f}")
+    puntos(o, 6, 0)
+
+
 PANTALLAS = {
+    "sosrx": sos_rx,
+    "sosrx-normal": lambda o: sos_rx(o, invertida=False),
+    "sosrx-pagina": p_sos_rx,
     "inicio": p_inicio,
     "inicio-rx": lambda o: p_inicio(o, "EA1ABC-7", "Solo escucha"),
     "inicio-bt": lambda o: p_inicio(o, bt=True),

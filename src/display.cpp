@@ -3,6 +3,7 @@
 // Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2
 #include "display.h"
 #include "app.h"
+#include "aprs.h"
 #include "board.h"
 #include "comms.h"
 #include "config.h"
@@ -127,13 +128,14 @@ static void statusBar() {
 }
 
 // ---------------------------------------------------------------- páginas
-enum Page : uint8_t { P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_SYS };
+enum Page : uint8_t { P_SOSRX, P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_SYS };
 static uint8_t pageIdx = 0;
 
 static uint8_t pages(Page* out) {
   uint8_t n = 0;
   bool digi = cfg.mode != OpMode::Tracker;
   bool trk = cfg.mode != OpMode::Digi;
+  if (st.sosRx.valid) out[n++] = P_SOSRX;  // el último SOS oído, la primera
   out[n++] = P_HOME;
   if (trk && Gps::powered()) out[n++] = P_MOVE;
   out[n++] = P_LAST;
@@ -278,6 +280,86 @@ static void pageWx() {
   if (isnan(tr)) snprintf(b, sizeof(b), "Tendencia: midiendo");
   else snprintf(b, sizeof(b), "3h %+.1f %s", tr, tr > 1 ? "sube" : tr < -1 ? "baja" : "estable");
   text(0, 51, b);
+}
+
+// ---------------------------------------------------------------- SOS recibido
+static const char* cardinal(float deg) {
+  static const char* const N[] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+  return N[(int)((deg + 22.5f) / 45.0f) % 8];
+}
+
+// Distancia y rumbo hasta el SOS: con GPS, desde donde estamos ahora (sirve para ir hacia
+// él); si no, los calculados al recibirlo con la posición fija.
+static bool sosGeo(float& km, float& brg) {
+  const SosHeard& s = st.sosRx;
+  if (!s.hasPos) return false;
+  if (Gps::hasFix()) {
+    km = Aprs::distanceKm(Gps::lat(), Gps::lon(), s.lat, s.lon);
+    brg = Aprs::bearingDeg(Gps::lat(), Gps::lon(), s.lat, s.lon);
+    return true;
+  }
+  km = s.distKm;
+  brg = s.bearing;
+  return km >= 0;
+}
+
+// Aviso a pantalla completa, invirtiéndose cada 500 ms, hasta que se pulse el botón:
+// todo lo que hace falta para dar el aviso al 112.
+static void drawSosRx(uint32_t now) {
+  const SosHeard& s = st.sosRx;
+  if ((now / 500) % 2) {
+    oled->drawBox(0, 0, W, 64);
+    oled->setDrawColor(0);
+  }
+  oled->setFont(F_POPT);
+  textCenter(0, "SOS RECIBIDO");
+  titleCenter(13, s.call, F_BIG);
+  oled->setFont(F_BODY);
+  char b[28], d[10];
+  float km, brg;
+  if (!s.hasPos) {
+    textCenter(36, "Sin posición");
+  } else {
+    if (sosGeo(km, brg)) {
+      fmtDist(d, sizeof(d), km);
+      snprintf(b, sizeof(b), "%s %03.0f° %s", d, brg, cardinal(brg));
+    } else {
+      snprintf(b, sizeof(b), "Tu posición: --");
+    }
+    textCenter(31, b);
+    snprintf(b, sizeof(b), "%.5f %.5f", s.lat, s.lon);
+    textCenter(42, b);
+  }
+  textCenter(53, "Pulsa: visto");
+  oled->setDrawColor(1);
+}
+
+// Ya visto: una página más, con brújula hacia el SOS
+static void pageSosRx() {
+  const SosHeard& s = st.sosRx;
+  char b[28], d[10], a[8];
+  fmtAgo(a, sizeof(a), s.ms);
+  snprintf(b, sizeof(b), "hace %s", a);
+  label("SOS oído", b);
+  oled->setFont(F_BIG);
+  if (textW(s.call) > 104) oled->setFont(F_BODY);
+  text(0, 24, s.call);
+  oled->setFont(F_BODY);
+  if (!s.hasPos) {
+    text(0, 41, "Sin posición");
+    return;
+  }
+  float km, brg;
+  if (sosGeo(km, brg)) {
+    compass(117, 40, 10, brg);
+    fmtDist(d, sizeof(d), km);
+    snprintf(b, sizeof(b), "%s %03.0f° %s", d, brg, cardinal(brg));
+  } else {
+    snprintf(b, sizeof(b), "Tu posición: --");
+  }
+  text(0, 41, b);
+  snprintf(b, sizeof(b), "%.5f %.5f", s.lat, s.lon);
+  text(0, 52, b);
 }
 
 // Potencia que de verdad se usa: la configurada, recortada a los límites del chip en la
@@ -629,6 +711,16 @@ void sosResult(bool ok) {
   wake();
 }
 
+void sosRxAlert() {
+  inMenu = false;
+  wake();
+}
+
+void sosRxAck() {
+  pageIdx = 0;  // su página es la primera
+  wake();
+}
+
 void onRx(const String& call, float distKm) {
   char d[10];
   fmtDist(d, sizeof(d), distKm);
@@ -677,7 +769,7 @@ void onLongPress() {
 void update() {
   if (!oled) return;
   uint32_t now = millis();
-  bool sos = sosLeft > 0 || now < sosResultUntil;
+  bool sos = sosLeft > 0 || now < sosResultUntil || st.sosRx.alert;
   if (!dirty && now - lastDraw < (sos ? 200u : 1000u)) return;
   dirty = false;
   lastDraw = now;
@@ -691,8 +783,10 @@ void update() {
   if (asleep) return;
 
   oled->clearBuffer();
-  if (sos) {
+  if (sosLeft > 0 || now < sosResultUntil) {
     drawSos(now);
+  } else if (st.sosRx.alert) {
+    drawSosRx(now);
   } else if (pressDots && !inMenu) {
     const char *t, *l;
     pressPreview(pressDots, t, l);
@@ -707,6 +801,7 @@ void update() {
     if (pageIdx >= n) pageIdx = 0;
     statusBar();
     switch (p[pageIdx]) {
+      case P_SOSRX: pageSosRx(); break;
       case P_HOME: pageHome(); break;
       case P_MOVE: pageMove(); break;
       case P_LAST: pageLast(); break;

@@ -161,6 +161,64 @@ bool decodePosition(const String& info, double& lat, double& lon) {
   return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
+// Mic-E (APRS 1.0.1, cap. 10). Cada carácter del destino da un dígito de la latitud y,
+// los tres primeros, un bit del mensaje: '0'-'9' y 'L' = 0; 'A'-'K' y 'P'-'Z' = 1.
+bool decodeMicE(const String& dest, const String& info, MicE& m) {
+  if (info.length() < 9) return false;
+  char t = info[0];
+  if (t != '`' && t != '\'' && t != 0x1c && t != 0x1d) return false;
+  int dl = dest.indexOf('-');
+  String d = dl >= 0 ? dest.substring(0, dl) : dest;
+  if (d.length() != 6) return false;
+  int dig[6];
+  bool bit[6];
+  for (int i = 0; i < 6; ++i) {
+    char c = d[i];
+    if (c >= '0' && c <= '9') { dig[i] = c - '0'; bit[i] = false; }
+    else if (c >= 'A' && c <= 'J') { dig[i] = c - 'A'; bit[i] = true; }
+    else if (c == 'K' || c == 'Z') { dig[i] = 0; bit[i] = true; }   // espacio (ambigüedad)
+    else if (c == 'L') { dig[i] = 0; bit[i] = false; }
+    else if (c >= 'P' && c <= 'Y') { dig[i] = c - 'P'; bit[i] = true; }
+    else return false;
+  }
+  m.lat = dig[0] * 10 + dig[1] + (dig[2] * 10 + dig[3] + (dig[4] * 10 + dig[5]) / 100.0) / 60.0;
+  if (!bit[3]) m.lat = -m.lat;  // 3: N si 'P'-'Z'
+  const uint8_t* s = (const uint8_t*)info.c_str();
+  int lonD = s[1] - 28;
+  if (bit[4]) lonD += 100;      // 4: +100 grados
+  if (lonD >= 180 && lonD <= 189) lonD -= 80;
+  else if (lonD >= 190 && lonD <= 199) lonD -= 190;
+  int lonM = s[2] - 28;
+  if (lonM >= 60) lonM -= 60;
+  int lonH = s[3] - 28;
+  m.lon = lonD + (lonM + lonH / 100.0) / 60.0;
+  if (bit[5]) m.lon = -m.lon;   // 5: W si 'P'-'Z'
+  int sp = s[4] - 28, dc = s[5] - 28, se = s[6] - 28;
+  int kn = sp * 10 + dc / 10;
+  if (kn >= 800) kn -= 800;
+  int crs = (dc % 10) * 100 + se;
+  if (crs >= 400) crs -= 400;
+  m.kmh = kn * 1.852f;
+  m.course = crs;
+  m.emergency = !bit[0] && !bit[1] && !bit[2];
+  return m.lat >= -90 && m.lat <= 90 && m.lon >= -180 && m.lon <= 180;
+}
+
+bool positionOf(const Packet& p, double& lat, double& lon) {
+  if (decodePosition(p.info, lat, lon)) return true;
+  MicE m;
+  if (!decodeMicE(p.dest, p.info, m)) return false;
+  lat = m.lat;
+  lon = m.lon;
+  return true;
+}
+
+bool isEmergency(const Packet& p) {
+  if (p.info.startsWith(">EMERGENCY")) return true;
+  MicE m;
+  return decodeMicE(p.dest, p.info, m) && m.emergency;
+}
+
 double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   const double R = 6371.0, d2r = M_PI / 180.0;
   double dlat = (lat2 - lat1) * d2r, dlon = (lon2 - lon1) * d2r;

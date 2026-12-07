@@ -25,6 +25,8 @@ bool menuOpen();          // con el menú abierto la pulsación corta no espera 
 
 void sosCountdown(int8_t secondsLeft);  // >0: pantalla SOS parpadeando; 0: quitarla
 void sosResult(bool ok);                 // "SOS ENVIADO" parpadeando 5 s
+void sosRxAlert();  // SOS de otra estación (st.sosRx): pantalla parpadeando hasta pulsar
+void sosRxAck();    // visto: deja de parpadear y enseña su página (que se queda en la rotación)
 
 void onRx(const String& call, float distKm);  // aviso breve en la parte inferior
 }

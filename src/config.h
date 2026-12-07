@@ -85,6 +85,9 @@ struct Config {
     uint8_t contrast = 255;    // brillo OLED 0-255
   } display;
   struct { bool enabled = true; } ble;
+  // SOS sin indicativo: en una emergencia cualquiera puede pedir ayuda con lo que tenga
+  // (RR UIT 4.9). Sólo el SOS transmite; el origen es "SOS" + 3 cifras hex del chip.
+  struct { bool noCall = true; } sos;
 };
 
 extern Config cfg;

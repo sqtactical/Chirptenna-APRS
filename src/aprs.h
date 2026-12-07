@@ -31,6 +31,19 @@ String weather(double lat, double lon, bool hasT, float tC, bool hasH, float hum
 String message(const String& to, const String& text, uint16_t id);
 
 bool decodePosition(const String& info, double& lat, double& lon);
+
+// Mic-E: la latitud y el mensaje van en el destino, la longitud y velocidad en el info
+struct MicE {
+  double lat = 0, lon = 0;
+  float kmh = 0;
+  int course = 0;
+  bool emergency = false;  // mensaje "Emergency" (bits A, B y C a 0)
+};
+bool decodeMicE(const String& dest, const String& info, MicE& m);
+// Posición de cualquier formato (normal, comprimida o Mic-E)
+bool positionOf(const Packet& p, double& lat, double& lon);
+// SOS: Mic-E "Emergency" o estado que empieza por ">EMERGENCY"
+bool isEmergency(const Packet& p);
 double distanceKm(double lat1, double lon1, double lat2, double lon2);
 float bearingDeg(double lat1, double lon1, double lat2, double lon2);  // 0..360, 0 = norte
 bool callsignValid(const char* call);

@@ -26,9 +26,10 @@ static void enqueue(const String& tnc2, uint32_t delayMs) {
     if (!q.used) { q = {tnc2, millis() + delayMs, true}; return; }
 }
 
-static bool transmit(const String& tnc2, const char* kind) {
+// sos = true: el SOS puede salir aunque el equipo esté en solo escucha (ver sosAllowed)
+static bool transmit(const String& tnc2, const char* kind, bool sos = false) {
   // bandOk: p.ej. 2,4 GHz configurado en un SX1262 -> sólo escucha en su banda
-  if (!ConfigStore::canTransmit() || !Radio::ready() || !Radio::bandOk()) return false;
+  if ((!sos && !ConfigStore::canTransmit()) || !Radio::ready() || !Radio::bandOk()) return false;
   Aprs::Packet p;
   if (Aprs::parse(tnc2, p)) Digi::remember(Aprs::dupeHash(p));
 #ifdef PIN_LED1
@@ -340,7 +341,7 @@ static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
   h.bearing = -1;
   double la, lo, mla, mlo;
   float malt;
-  if (Aprs::decodePosition(p.info, la, lo) && myPosition(mla, mlo, malt)) {
+  if (Aprs::positionOf(p, la, lo) && myPosition(mla, mlo, malt)) {
     h.distKm = Aprs::distanceKm(mla, mlo, la, lo);
     h.bearing = Aprs::bearingDeg(mla, mlo, la, lo);
   }
@@ -358,6 +359,59 @@ static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
   for (int j = n; j > 0; --j) st.heard[j] = st.heard[j - 1];
   st.heard[0] = h;
   st.heardN = n + 1;
+}
+
+// ------------------------------------------------------------ SOS de otros
+static String sosCall();
+static const uint32_t SOS_REALERT_MS = 10UL * 60 * 1000;  // el mismo, tras darlo por visto
+
+static void checkSosRx(const Aprs::Packet& p, float rssi) {
+  if (!Aprs::isEmergency(p)) return;
+  if (p.src.equalsIgnoreCase(ConfigStore::myCall()) || p.src.equalsIgnoreCase(sosCall())) return;
+  SosHeard& s = st.sosRx;
+  uint32_t now = millis();
+  bool same = s.valid && p.src.equalsIgnoreCase(s.call);
+  // Uno nuevo avisa siempre; el mismo (repetido por digis o balizas seguidas) sólo vuelve a
+  // avisar si ya se había visto hace más de 10 min.
+  bool alert = !same || s.alert || (now - s.ackMs > SOS_REALERT_MS);
+  strlcpy(s.call, p.src.c_str(), sizeof(s.call));
+  s.valid = true;
+  s.ms = now;
+  s.rssi = rssi;
+  double la, lo, mla, mlo;
+  float malt;
+  if (Aprs::positionOf(p, la, lo)) {
+    s.hasPos = true;
+    s.lat = la;
+    s.lon = lo;
+  } else if (!same) {
+    s.hasPos = false;
+  }
+  s.distKm = s.bearing = -1;
+  if (s.hasPos && myPosition(mla, mlo, malt)) {
+    s.distKm = Aprs::distanceKm(mla, mlo, s.lat, s.lon);
+    s.bearing = Aprs::bearingDeg(mla, mlo, s.lat, s.lon);
+  }
+  char b[64];
+  if (s.hasPos)
+    snprintf(b, sizeof(b), "SOS RECIBIDO de %s en %.5f %.5f", s.call, s.lat, s.lon);
+  else
+    snprintf(b, sizeof(b), "SOS RECIBIDO de %s (sin posicion)", s.call);
+  Comms::log(b);
+  if (alert && !s.alert) {
+    s.alert = true;
+    s.alertMs = now;
+    Display::sosRxAlert();
+  }
+}
+
+static void sosRxAck() {
+  st.sosRx.alert = false;
+  st.sosRx.ackMs = millis();
+#ifdef PIN_LED1
+  digitalWrite(PIN_LED1, !LED_STATE_ON);
+#endif
+  Display::sosRxAck();
 }
 
 static void handleRx() {
@@ -387,6 +441,7 @@ static void handleRx() {
   bool digiOn = cfg.mode == OpMode::Digi || cfg.mode == OpMode::TrackerDigi;
   if (digiOn && dupe) st.dupes++;
   Display::onRx(p.src, st.heard[0].distKm);
+  checkSosRx(p, rssi);
   if (!digiOn || dupe || !ConfigStore::canTransmit()) return;
 
   Aprs::Packet out;
@@ -529,21 +584,35 @@ static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
   mySymbol(table, sym);
   info += sym;
   info += table;
-  info += " SOS " CHIRP_NAME_SHORT;
+  // Sin indicativo, que en el mapa se entienda qué es y por qué no lleva indicativo
+  info += Aprs::callsignValid(cfg.callsign) ? " SOS " CHIRP_NAME_SHORT : " SOS sin indicativo";
 
-  String h = ConfigStore::myCall() + ">" + dest;
+  String h = sosCall() + ">" + dest;
   if (cfg.path[0]) h += String(",") + cfg.path;
   return h + ":" + info;
 }
 
 static uint32_t sosAt = 0;  // 0 = sin cuenta atrás
 
+// Con indicativo, el SOS sale con él aunque el equipo esté en solo escucha. Sin indicativo,
+// sólo si sos.noCall (de fábrica sí): origen "SOS" + 3 cifras hex del chip, p.ej. SOS3F2. No
+// vale NOCALL: los servidores APRS-IS (aprsc) y muchos iGates lo descartan.
+static String sosCall() {
+  if (Aprs::callsignValid(cfg.callsign)) return ConfigStore::myCall();
+  char b[8];
+  snprintf(b, sizeof(b), "SOS%03X", (unsigned)(NRF_FICR->DEVICEADDR[0] & 0xFFF));
+  return b;
+}
+
+static bool sosAllowed() { return Aprs::callsignValid(cfg.callsign) || cfg.sos.noCall; }
+
 void sosArm() {
-  if (!ConfigStore::canTransmit()) {
-    Display::flash("SOS", "Sin TX: solo escucha");
+  if (!sosAllowed()) {
+    Display::flash("SOS", "Sin indicativo: activa SOS en la web");
     return;
   }
-  sosAt = millis() + 5000;
+  // sin indicativo, más margen para cancelar una pulsación accidental
+  sosAt = millis() + (Aprs::callsignValid(cfg.callsign) ? 5000 : 10000);
 }
 
 static void sosCancel() {
@@ -571,9 +640,12 @@ static void sosTick() {
   bool ok;
   if (myPosition(lat, lon, alt)) {
     float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
-    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos");
+    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
   } else {
-    ok = transmit(header() + ">EMERGENCY SOS sin posicion", "sos");
+    String h = sosCall() + ">" CHIRP_TOCALL;
+    if (cfg.path[0]) h += String(",") + cfg.path;
+    ok = transmit(h + ":>EMERGENCY SOS sin posicion" +
+                  (Aprs::callsignValid(cfg.callsign) ? "" : " sin indicativo"), "sos", true);
   }
   Display::sosResult(ok);
 }
@@ -604,7 +676,7 @@ static void ledConfirm(uint8_t n) {
 
 static void ledTick() {
 #ifdef PIN_LED1
-  if (!ledBlinks || sosAt || (int32_t)(millis() - ledNext) < 0) return;
+  if (!ledBlinks || sosAt || st.sosRx.alert || (int32_t)(millis() - ledNext) < 0) return;
   ledBlinks--;
   bool on = ledBlinks % 2;  // impar = encendido
   digitalWrite(PIN_LED1, on ? LED_STATE_ON : !LED_STATE_ON);
@@ -632,8 +704,12 @@ static void handleButton() {
     btnDown = true;
     btnSince = now;
     longFired = false;
-    if (sosAt) {  // cualquier pulsación cancela el SOS y no cuenta para nada más
-      sosCancel();
+    // Cualquier pulsación cancela el SOS propio o da por visto el SOS recibido, y no
+    // cuenta para nada más
+    bool used = false;
+    if (sosAt) { sosCancel(); used = true; }
+    if (st.sosRx.alert) { sosRxAck(); used = true; }
+    if (used) {
       swallow = true;
       clicks = 0;
     }
@@ -675,6 +751,26 @@ void begin() {
   randomSeed(NRF_FICR->DEVICEADDR[0]);
 }
 
+// SOS recibido sin ver: el LED hace un doble destello cada segundo (también en placas sin
+// pantalla). Sin botón no hay forma de darlo por visto: se calla solo a los 30 min.
+static void sosRxTick() {
+  SosHeard& s = st.sosRx;
+  if (!s.alert) return;
+  uint32_t now = millis();
+#if !defined(BUTTON_PIN)
+  if (now - s.alertMs > 30UL * 60 * 1000) {
+    sosRxAck();
+    return;
+  }
+#endif
+#ifdef PIN_LED1
+  if (!sosAt) {
+    uint32_t ph = now % 1000;
+    digitalWrite(PIN_LED1, (ph < 100 || (ph >= 200 && ph < 300)) ? LED_STATE_ON : !LED_STATE_ON);
+  }
+#endif
+}
+
 void loop() {
   static uint32_t tBat = 0, tSens = 0;
   handleRx();
@@ -684,6 +780,7 @@ void loop() {
   ledTick();
 #endif
   sosTick();
+  sosRxTick();
   digiPosTick();
   symbolTick();
   if (ConfigStore::canTransmit()) {
