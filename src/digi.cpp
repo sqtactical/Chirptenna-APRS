@@ -81,4 +81,35 @@ bool process(const Aprs::Packet& in, const String& myCall, Aprs::Packet& out) {
   return true;
 }
 
+bool processSos(const Aprs::Packet& in, const String& myCall, Aprs::Packet& out) {
+  if (process(in, myCall, out)) return true;
+  if (in.src.equalsIgnoreCase(myCall)) return false;
+  String hops[MAX_HOPS];
+  int n = split(in.path, hops);
+  if (n + 1 > MAX_HOPS) return false;
+  int idx = 0;
+  for (int i = 0; i < n; ++i) {
+    String h = hops[i];
+    if (h.endsWith("*")) {
+      idx = i + 1;
+      h.remove(h.length() - 1);
+    }
+    if (h.equalsIgnoreCase(myCall)) return false;  // ya pasó por aquí
+  }
+  String path;
+  for (int i = 0; i <= n; ++i) {
+    String hop;
+    if (i == idx) hop = myCall + "*";
+    else {
+      hop = hops[i < idx ? i : i - 1];
+      if (hop.endsWith("*")) hop.remove(hop.length() - 1);  // un solo '*'
+    }
+    if (path.length()) path += ",";
+    path += hop;
+  }
+  out = in;
+  out.path = path;
+  return true;
+}
+
 }  // namespace Digi

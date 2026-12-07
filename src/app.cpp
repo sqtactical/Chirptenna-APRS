@@ -362,6 +362,9 @@ static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
 }
 
 // ------------------------------------------------------------ SOS de otros
+// Path del SOS propio, sea cual sea el configurado: el máximo recomendado en APRS
+#define SOS_PATH "WIDE1-1,WIDE2-2"
+
 static String sosCall();
 static const uint32_t SOS_REALERT_MS = 10UL * 60 * 1000;  // el mismo, tras darlo por visto
 
@@ -445,7 +448,12 @@ static void handleRx() {
   if (!digiOn || dupe || !ConfigStore::canTransmit()) return;
 
   Aprs::Packet out;
-  if (Digi::process(p, ConfigStore::myCall(), out)) {
+  if (Aprs::isEmergency(p)) {
+    // SOS: siempre una vez, y sin el retardo base (sólo un poco de azar para no pisarse con
+    // otros digis que lo oyeron a la vez)
+    if (Digi::processSos(p, ConfigStore::myCall(), out))
+      enqueue(Aprs::toTnc2(out), random(cfg.digi.delayMs / 2 + 1));
+  } else if (Digi::process(p, ConfigStore::myCall(), out)) {
     enqueue(Aprs::toTnc2(out), cfg.digi.delayMs + random(cfg.digi.delayMs / 2 + 1));
   }
 }
@@ -587,12 +595,16 @@ static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
   // Sin indicativo, que en el mapa se entienda qué es y por qué no lleva indicativo
   info += Aprs::callsignValid(cfg.callsign) ? " SOS " CHIRP_NAME_SHORT : " SOS sin indicativo";
 
-  String h = sosCall() + ">" + dest;
-  if (cfg.path[0]) h += String(",") + cfg.path;
-  return h + ":" + info;
+  return sosCall() + ">" + dest + "," SOS_PATH ":" + info;
 }
 
 static uint32_t sosAt = 0;  // 0 = sin cuenta atrás
+// Tras la cuenta atrás el SOS sale 3 veces (0, 45 y 90 s): contra los choques en el canal
+// ayuda más que pedir más saltos. 45 s > ventana de duplicados de los digis (30 s).
+static const uint8_t SOS_SENDS = 3;
+static const uint32_t SOS_GAP_MS = 45000;
+static uint8_t sosLeftToSend = 0;
+static uint32_t sosNextAt = 0;
 
 // Con indicativo, el SOS sale con él aunque el equipo esté en solo escucha. Sin indicativo,
 // sólo si sos.noCall (de fábrica sí): origen "SOS" + 3 cifras hex del chip, p.ej. SOS3F2. No
@@ -617,12 +629,38 @@ void sosArm() {
 
 static void sosCancel() {
   sosAt = 0;
+  sosLeftToSend = 0;
   Display::sosCountdown(0);
   Display::flash("SOS", "Cancelado", 1500);
 }
 
+// Una pulsación entre los envíos para las repeticiones que faltan
+__attribute__((unused)) static void sosStopRepeats() {
+  sosLeftToSend = 0;
+  Display::flash("SOS", "Sin más repeticiones", 2000);
+}
+
+static void sosSend() {
+  double lat, lon;
+  float alt;
+  bool ok;
+  if (myPosition(lat, lon, alt)) {
+    float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
+    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
+  } else {
+    ok = transmit(sosCall() + ">" CHIRP_TOCALL "," SOS_PATH ":>EMERGENCY SOS sin posicion" +
+                  (Aprs::callsignValid(cfg.callsign) ? "" : " sin indicativo"), "sos", true);
+  }
+  Display::sosResult(ok);
+  sosLeftToSend--;
+  sosNextAt = millis() + SOS_GAP_MS;
+}
+
 static void sosTick() {
-  if (!sosAt) return;
+  if (!sosAt) {
+    if (sosLeftToSend && (int32_t)(millis() - sosNextAt) >= 0) sosSend();
+    return;
+  }
   int32_t left = (int32_t)(sosAt - millis());
   if (left > 0) {
     Display::sosCountdown((int8_t)((left + 999) / 1000));
@@ -635,19 +673,8 @@ static void sosTick() {
   digitalWrite(PIN_LED1, !LED_STATE_ON);
 #endif
   sosAt = 0;
-  double lat, lon;
-  float alt;
-  bool ok;
-  if (myPosition(lat, lon, alt)) {
-    float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
-    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
-  } else {
-    String h = sosCall() + ">" CHIRP_TOCALL;
-    if (cfg.path[0]) h += String(",") + cfg.path;
-    ok = transmit(h + ":>EMERGENCY SOS sin posicion" +
-                  (Aprs::callsignValid(cfg.callsign) ? "" : " sin indicativo"), "sos", true);
-  }
-  Display::sosResult(ok);
+  sosLeftToSend = SOS_SENDS;
+  sosSend();
 }
 
 // ------------------------------------------------------------ botón
@@ -708,6 +735,7 @@ static void handleButton() {
     // cuenta para nada más
     bool used = false;
     if (sosAt) { sosCancel(); used = true; }
+    else if (sosLeftToSend) { sosStopRepeats(); used = true; }
     if (st.sosRx.alert) { sosRxAck(); used = true; }
     if (used) {
       swallow = true;

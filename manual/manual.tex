@@ -652,7 +652,16 @@ verdad hay una emergencia.}
         destacan, con tu posición y el texto \texttt{SOS}. Si no hay posición, envía un aviso
         \texttt{EMERGENCY SOS sin posicion}.
   \item La pantalla dice \emph{ENVIADO} (o \emph{FALLO}) durante 5 segundos.
+  \item Lo \textbf{repite dos veces más}, a los 45 y a los 90 segundos, con la posición del momento.
+        Una pulsación entre medias corta las repeticiones (\emph{Sin más repeticiones}).
 \end{enumerate}
+
+\begin{nota}
+El SOS sale siempre con el camino \texttt{WIDE1-1,WIDE2-2}, sea cual sea el configurado: dos saltos,
+lo máximo recomendado en APRS. Más saltos no lo harían llegar mejor: en LoRa los digis que lo oyen a
+la vez chocan entre sí. Por eso se envía tres veces, que es lo que de verdad ayuda contra los choques.
+\end{nota}
+
 
 \begin{center}
 \begin{tabular}{ccc}
@@ -724,6 +733,10 @@ hace falta para avisar al 112, y el LED da un \textbf{doble destello} cada segun
 Una vez visto, queda como \textbf{la primera página} de la rotación hasta que reinicies, por si
 necesitas volver a los datos.
 \end{pantalla}
+
+Si tu equipo hace de \textbf{digipeater}, repite \textbf{siempre una vez} cualquier SOS que oiga,
+aunque las reglas normales no lo repetirían (digi solo \emph{fill-in}, sin saltos libres o sin
+camino), y casi sin esperar. No le añade saltos: solo usa los que pidió quien lo envió.
 
 Si el mismo SOS se vuelve a oír, los datos se actualizan sin volver a parpadear; solo vuelve a
 avisar si pasan más de 10 minutos desde que lo diste por visto, o si llega el SOS de otra estación.
@@ -912,7 +925,8 @@ fuentes reales del firmware, y los grillos también salen de un programa; los do
 \toprule
 Versión & Fecha & Cambios \\ \midrule
 0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\
-0.1.1 & diciembre 2026 & SOS sin indicativo y aviso de SOS recibido. \\ \bottomrule
+0.1.1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
+  repite siempre los SOS. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
