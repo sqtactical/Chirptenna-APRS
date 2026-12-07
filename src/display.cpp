@@ -401,7 +401,10 @@ static const uint16_t TIMEOUTS[] = {30, 60, 300, 0};
 // (p.ej. SX1280 con PA externo: -9, -5, 0, 1).
 static const int8_t POWERS[] = {-9, -5, 0, 1, 5, 10, 14, 17, 20, 22};
 static const uint16_t RATES[] = {0, 60, 120, 300, 600, 1800};  // 0 = SmartBeaconing
-static const char* const PATHS[] = {"WIDE1-1", "WIDE1-1,WIDE2-1", ""};
+// Los mismos que el menú de la web (menos «Otro…»)
+static const char* const PATHS[] = {"WIDE1-1", "WIDE1-1,WIDE2-1", "WIDE1-1,WIDE2-2", ""};
+static const char* const PATH_LBL[] = {"1 salto", "2 saltos", "3 saltos", "Directo"};
+static constexpr uint8_t NPATHS = sizeof(PATHS) / sizeof(PATHS[0]);
 static const uint8_t BRIGHT[] = {40, 128, 255};
 
 static const char* itemLabel(uint8_t i) {
@@ -421,11 +424,13 @@ static void itemValue(uint8_t i, char* b, size_t n) {
       else if (cfg.tracker.interval < 60) snprintf(b, n, "%us", cfg.tracker.interval);
       else snprintf(b, n, "%umin", cfg.tracker.interval / 60);
       break;
-    case M_PATH:
-      if (!cfg.path[0]) snprintf(b, n, "Ninguna");
-      else if (!strcmp(cfg.path, PATHS[1])) snprintf(b, n, "WIDE1+2");
-      else snprintf(b, n, "%.9s", cfg.path);
+    case M_PATH: {
+      uint8_t k = 0;
+      while (k < NPATHS && strcmp(PATHS[k], cfg.path)) k++;
+      if (k < NPATHS) snprintf(b, n, "%s", PATH_LBL[k]);
+      else snprintf(b, n, "%.9s", cfg.path);  // uno a mano desde la web
       break;
+    }
     case M_GPS: {
       // «Siempre encendido» sólo se elige desde la web; en el equipo se ve como On
       static const char* const G[] = {"Off", "On", "Ahorro"};
@@ -508,8 +513,9 @@ static void menuSelect() {
     }
     case M_PATH: {
       uint8_t i = 0;
-      while (i < 2 && strcmp(PATHS[i], cfg.path)) i++;
-      strlcpy(cfg.path, PATHS[(i + 1) % 3], sizeof(cfg.path));
+      while (i < NPATHS && strcmp(PATHS[i], cfg.path)) i++;
+      // uno a mano (i == NPATHS) vuelve al primero
+      strlcpy(cfg.path, PATHS[i < NPATHS ? (i + 1) % NPATHS : 0], sizeof(cfg.path));
       ConfigStore::save();
       break;
     }

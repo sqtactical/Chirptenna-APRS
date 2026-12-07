@@ -309,6 +309,11 @@ poner \emph{Conectado}, y la web lee la configuración del equipo.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web/web-config}\end{center}
 
+\dice{portada}{Abajo a la derecha de la web vive \textbf{Cricky}, el grillo asistente. Cuando
+cambias algo te cuenta en una frase qué hace y si te conviene; si lo pinchas, te da un consejo de la
+pestaña en la que estás. Si te molesta, \web{No volver a mostrar}; lo recuperas con el enlace del pie
+de la página.}
+
 \subsection{Tu estación}
 \begin{itemize}
   \item \textbf{Indicativo}: el tuyo, sin SSID (por ejemplo \texttt{EA1ABC}). Sin él, solo escucha.
@@ -598,7 +603,8 @@ Baliza ahora & Envía la baliza y cierra el menú. \\
 Modo & Tracker → Digi → Trk+Digi → Solo RX (sin indicativo, no pasa de Solo RX). \\
 Potencia & −9, −5, 0, 1, 5, 10, 14, 17, 20, 22 dBm, recortado a lo que admite tu chip. \\
 Baliza cada & Smart (SmartBeaconing), 1, 2, 5, 10 y 30 min. \\
-Ruta & WIDE1-1, WIDE1+2 (WIDE1-1,WIDE2-1) o Ninguna. \\
+Ruta & El path: 1 salto (WIDE1-1), 2 saltos (WIDE1-1,WIDE2-1), 3 saltos (WIDE1-1,WIDE2-2) o
+  Directo. Los mismos que el menú de la web; uno escrito a mano sale tal cual. \\
 GPS & Off, On, Ahorro. \\
 Pantalla & Se apaga a los 30 s, 1 min, 5 min o Siempre encendida. \\
 Brillo & Bajo, Medio, Alto. \\
@@ -948,7 +954,7 @@ fuentes reales del firmware, y los grillos también salen de un programa; los do
 Versión & Fecha & Cambios \\ \midrule
 0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\
 0.1.1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
-  repite siempre los SOS. Menú de path en la web. \\ \bottomrule
+  repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

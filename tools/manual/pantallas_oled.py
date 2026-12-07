@@ -381,7 +381,7 @@ def p_sistema(o):
 
 def menu(o, sel=2):
     items = [("Baliza ahora", ""), ("Modo", "Tracker"), ("Potencia", "20dBm"), ("Baliza cada", "Smart"),
-             ("Ruta", "WIDE1-1"), ("GPS", "On"), ("Pantalla", "1min"), ("Brillo", "Medio"),
+             ("Ruta", "1 salto"), ("GPS", "On"), ("Pantalla", "1min"), ("Brillo", "Medio"),
              ("Girar pantalla", ""), ("Bluetooth", "On"), ("Reiniciar", ""), ("Salir", "")]
     o.setFont("BODY")
     o.box(0, 0, W, BAR)

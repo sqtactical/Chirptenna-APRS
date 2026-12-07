@@ -5,6 +5,8 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// Avisos para Cricky (grillo.js); si no está cargado no pasa nada
+const avisar = (tipo, d = {}) => document.dispatchEvent(new CustomEvent('chirp', { detail: { tipo, ...d } }));
 
 const PRESETS = {
   eu: { freq: 433.775, bw: 125, sf: 12, cr: 5 },
@@ -178,7 +180,9 @@ const app = {
   onDisconnected() {
     if (!this.t) return;
     this.t = null;
+    this.config = null;
     this.setConn(false);
+    avisar('desconectado');
   },
 
   setConn(on, how) {
@@ -209,13 +213,18 @@ const app = {
         updateGps();
         selectBoardFromDevice(m.board);
         break;
-      case 'config': this.config = m.config; form.fill(m.config); break;
+      case 'config': {
+        const first = !this.config;
+        this.config = m.config; form.fill(m.config);
+        if (first) avisar('conectado', { callOk: form.callsignOk() });
+        break;
+      }
       case 'status': monitor.status(m); break;
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
       case 'ok': toast('✔ ' + (m.msg || 'hecho')); break;
-      case 'error': toast('✖ ' + (m.msg || 'error'), true); break;
+      case 'error': toast('✖ ' + (m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
     }
   },
 };
@@ -367,6 +376,7 @@ const form = {
       return alert('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).');
     await app.cmd({ cmd: 'set', config: c });
     toast('Configuración guardada');
+    avisar('guardado');
   },
 };
 
@@ -491,6 +501,7 @@ const updater = {
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
   $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  avisar('pestana', { tab: b.dataset.tab, conectado: !!app.t });
 }));
 $('#btnSerial').onclick = () => app.connect('serial');
 $('#btnBle').onclick = () => app.connect('ble');

@@ -134,3 +134,25 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20p
 .inline { display: flex; gap: 6px; align-items: center; }
 .inline select { flex: 1; min-width: 0; }
 footer a { color: inherit; }
+
+/* Cricky, el grillo asistente (grillo.js): abajo a la derecha, sin tapar los botones de guardar */
+#grillo { position: fixed; right: 14px; bottom: 14px; z-index: 8; display: flex; flex-direction: column;
+  align-items: flex-end; gap: 6px; max-width: min(340px, calc(100vw - 28px)); pointer-events: none; }
+#grillo > * { pointer-events: auto; }
+#grillo-img { width: 96px; height: 96px; object-fit: contain; cursor: pointer;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
+#grillo-img:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 12px; }
+#grillo-burbuja { position: relative; background: var(--card); color: var(--ink); border: 1px solid var(--line);
+  border-left: 5px solid var(--brand); border-radius: 12px; padding: .6rem .8rem .5rem;
+  box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: .9rem; }
+#grillo-burbuja::after { content: ""; position: absolute; right: 36px; bottom: -8px; width: 14px; height: 14px;
+  background: var(--card); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+#grillo-burbuja p { margin: 0 0 .4rem; line-height: 1.35; }
+.grillo-botones { display: flex; gap: .4rem; justify-content: flex-end; align-items: center; }
+.grillo-botones button { padding: .2rem .7rem; font-size: .8rem; }
+.grillo-botones button.enlace { background: none; border-color: transparent; text-decoration: underline; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  #grillo-burbuja:not([hidden]) { animation: grillo-entra .25s ease-out; }
+  @keyframes grillo-entra { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+}
+@media (max-width: 560px) { #grillo-img { width: 60px; height: 60px; } #grillo-burbuja { font-size: .85rem; } }
