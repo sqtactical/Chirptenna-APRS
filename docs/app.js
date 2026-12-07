@@ -248,6 +248,22 @@ const form = {
     $('[name="callsign"]').addEventListener('input', () => this.updateVisibility());
     $('[name="tracker.smart"]').addEventListener('change', () => this.updateVisibility());
     $('[name="tracker.autoSymbol"]').addEventListener('change', () => this.updateVisibility());
+    // Path: menú con los habituales; «Otro…» muestra el campo libre
+    const pathIn = this.input('path'), pathSel = $('#pathPreset');
+    const syncPath = () => {
+      const v = pathIn.value.trim().toUpperCase().replace(/\s+/g, '');
+      const known = [...pathSel.options].some((o) => o.value === v && v !== 'custom');
+      if (known) pathSel.value = v;
+      else pathSel.value = 'custom';
+      $('#pathCustom').hidden = pathSel.value !== 'custom';
+    };
+    pathIn.addEventListener('input', syncPath);
+    pathSel.addEventListener('change', () => {
+      if (pathSel.value !== 'custom') pathIn.value = pathSel.value;
+      $('#pathCustom').hidden = pathSel.value !== 'custom';
+      if (pathSel.value === 'custom') pathIn.focus();
+    });
+    syncPath();
     $('#advanced').addEventListener('change', (e) => document.body.classList.toggle('advanced', e.target.checked));
     $('#btnGeo').addEventListener('click', () => {
       navigator.geolocation.getCurrentPosition((p) => {

@@ -316,9 +316,31 @@ poner \emph{Conectado}, y la web lee la configuración del equipo.}
         pista: \texttt{-7} portátil, \texttt{-9} coche, \texttt{-10} digi, \texttt{-13} meteo…
   \item \textbf{¿Qué quieres que haga?}: Tracker, Digipeater, Tracker + Digi o Solo escucha
         (capítulo~\ref{sec:modos}).
+  \item \textbf{Cuánto se repiten tus balizas (path)}: cuántos digis pueden repetir lo que envías
+        (justo debajo).
   \item \textbf{SOS también sin indicativo}: marcado de fábrica. Deja enviar la baliza de emergencia
         aunque no haya indicativo (capítulo~\ref{sec:sos}).
 \end{itemize}
+
+\subsection{El path: cuántas veces te repiten}
+Cada paquete lleva un \emph{path} que dice a los digis si deben repetirlo. \texttt{WIDE1-1} lo atienden
+los digis de relleno cercanos (casas, coches, el modo Tracker + Digi): un salto. \texttt{WIDE2-N} lo
+atienden los digis grandes, de monte: N saltos más; cada digi resta uno y al llegar a cero nadie lo
+repite.
+\begin{center}\small
+\begin{tabularx}{0.95\linewidth}{>{\bfseries}l l L}
+\toprule
+En el menú & Path & Para qué \\ \midrule
+1 salto & WIDE1-1 & Lo normal: llegas al digi o iGate más cercano. De fábrica. \\
+Normal & WIDE1-1,WIDE2-1 & Un salto más por la red grande. \\
+Zona aislada & WIDE1-1,WIDE2-2 & Monte o zonas sin cobertura. No pases de aquí: satura la red. \\
+Directo & (ninguno) & Nadie te repite; solo te oye quien te tenga a tiro. \\
+Otro… & a mano & Escribe el que quieras. \\ \bottomrule
+\end{tabularx}
+\end{center}
+El path es lo que \emph{pides} al enviar. Si tu equipo es digi, las casillas \web{Repetir WIDE1-1},
+\web{Repetir WIDEn-N} y \web{Máx. saltos n} dicen qué peticiones \emph{atiende} al repetir las de
+otros. Los SOS salen siempre con \texttt{WIDE1-1,WIDE2-2}, elijas lo que elijas.
 
 \subsection{Región y frecuencia}
 Elige el \emph{preset} de tu zona y todos los oyentes de alrededor te entenderán:
@@ -358,7 +380,7 @@ otro equipo.
 
 \subsection{Modo avanzado}
 La casilla \web{Modo avanzado} muestra todo lo demás: ancho de banda, SF y CR a mano, parámetros del
-SmartBeaconing, ruta, alias del digi, pines y tipo de pantalla, etc. Si no sabes qué es algo, déjalo
+SmartBeaconing, alias del digi, pines y tipo de pantalla, etc. Si no sabes qué es algo, déjalo
 como está: los valores de fábrica funcionan.
 
 \begin{peligro}
@@ -926,7 +948,7 @@ fuentes reales del firmware, y los grillos también salen de un programa; los do
 Versión & Fecha & Cambios \\ \midrule
 0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\
 0.1.1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
-  repite siempre los SOS. \\ \bottomrule
+  repite siempre los SOS. Menú de path en la web. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

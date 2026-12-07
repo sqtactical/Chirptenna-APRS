@@ -22,6 +22,7 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | Configuración persistente | Se guarda en la flash interna (LittleFS) y **sobrevive a las actualizaciones**. No hay imagen de sistema de ficheros que regrabar: todo se cambia en vivo por USB o Bluetooth |
 | Bloqueo de TX | Sin indicativo válido el equipo solo escucha y no se puede pasar a un modo con TX: lo impiden la web, el comando `mode`, `set` y el botón |
 | Modos | Tracker (SmartBeaconing o intervalo fijo), Digipeater (WIDE1-1 fill-in, WIDEn-N opcional, alias, control de duplicados), Tracker+Digi, Solo RX |
+| Path | Menú en la web: `WIDE1-1` (de fábrica), `WIDE1-1,WIDE2-1`, `WIDE1-1,WIDE2-2`, directo u otro a mano |
 | Cambio de modo | Web, comando `mode`, menú de la pantalla o **4 pulsaciones** del botón (Tracker → Digi → Tracker+Digi → Solo RX) |
 | GPS | TinyGPSPlus por `Serial1`, control del MOSFET/pin de alimentación (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Cuatro modos: encendido (apagable con 3 pulsaciones o el menú), ahorro (solo para cada baliza), **siempre encendido** (solo desde la web, para placas o módulos sin forma de apagarlo) y sin GPS. Las placas sin `PIN_GPS_EN` ni `PIN_GPS_STANDBY` lo tratan siempre como «siempre encendido» |
 | Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo |

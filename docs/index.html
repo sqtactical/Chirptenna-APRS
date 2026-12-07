@@ -100,6 +100,19 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <p class="warn" id="licWarn" hidden>Transmitir en APRS requiere licencia de radioaficionado.
         Escribe un indicativo válido para poder elegir un modo con transmisión; sin él el equipo solo escucha
         (y el propio equipo también lo impide).</p>
+      <div class="grid" data-show="tracker digi tracker_digi">
+        <label class="wide">Cuánto se repiten tus balizas (path)
+          <select id="pathPreset">
+            <option value="WIDE1-1">1 salto: WIDE1-1 (recomendado)</option>
+            <option value="WIDE1-1,WIDE2-1">Normal, 2 saltos: WIDE1-1,WIDE2-1</option>
+            <option value="WIDE1-1,WIDE2-2">Zona aislada, 3 saltos: WIDE1-1,WIDE2-2</option>
+            <option value="">Directo, sin repetir (llega solo a lo que te oye)</option>
+            <option value="custom">Otro…</option>
+          </select></label>
+        <label id="pathCustom" hidden>Path<input name="path" maxlength="31" placeholder="WIDE1-1" value="WIDE1-1"></label>
+        <p class="hint wide">WIDE1-1 lo repite un digi de relleno cercano; cada WIDE2-N, N digis grandes más.
+          Más de 3 saltos satura la red. Los SOS salen siempre con WIDE1-1,WIDE2-2.</p>
+      </div>
       <label class="check"><input type="checkbox" name="sos.noCall" checked>
         <span><b>SOS también sin indicativo</b>: con 5 pulsaciones envía una baliza de emergencia aunque
         no haya indicativo (sale como <code>SOSxxx</code>, con 10 s para cancelar). Solo para emergencias
@@ -170,7 +183,6 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label>Giro mín. (°)<input name="tracker.turnMin" type="number"></label>
         <label>Pendiente giro<input name="tracker.turnSlope" type="number"></label>
         <label>Tiempo mín. giro (s)<input name="tracker.minTurnTime" type="number"></label>
-        <label>Path<input name="path" maxlength="31" placeholder="WIDE1-1"></label>
         <label class="check"><input type="checkbox" name="tracker.compressed"> Posición comprimida</label>
         <label class="check"><input type="checkbox" name="tracker.altitude"> Enviar altitud</label>
         <label class="check"><input type="checkbox" name="tracker.battery"> Enviar batería</label>
