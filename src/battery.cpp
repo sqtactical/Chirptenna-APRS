@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+// Lógica de lectura y curva OCV LiPo tomadas de Meshtastic (GPL-3.0): ver CREDITOS.md
 // Lectura de batería con las mismas macros y lógica que Meshtastic
 // (BATTERY_PIN, ADC_MULTIPLIER, AREF_VOLTAGE, VBAT_AR_INTERNAL, ADC_CTRL).
 #include "board.h"

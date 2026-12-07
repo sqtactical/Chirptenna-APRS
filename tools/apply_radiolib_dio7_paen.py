@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# Copiado de Jentastic (https://github.com/derpyspike/jentastic, bin/apply_radiolib_dio7_paen.py), GPL-3.0
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copiado sin cambios de Jentastic (https://github.com/derpyspike/jentastic, bin/apply_radiolib_dio7_paen.py),
+# commit 68ffc0c9, licencia AGPL-3.0. Copyright de sus autores. Ver CREDITOS.md
 """Apply the NiceRF LR2021 DIO7 PA-enable patch to the env's RadioLib source.
 
 The vendor LoRa2021F33-2G4 demo drives DIO7 as a static high GPIO (2.4 GHz PA

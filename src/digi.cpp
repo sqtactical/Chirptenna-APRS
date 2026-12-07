@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "digi.h"
 #include "config.h"
 

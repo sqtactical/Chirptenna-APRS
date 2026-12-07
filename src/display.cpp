@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2
 #include "display.h"
 #include "app.h"

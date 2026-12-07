@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 """Logo de Chirptenna APRS: el grillo de la familia Chirptenna (visto desde arriba, mismo cuerpo que en Chirptenna
 y Chirptenna Wire) de radioaficionado: auriculares, un manipulador de CW delante y ondas saliendo de las antenas.
 El nombre lleva «APRS» en verde.

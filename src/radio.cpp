@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+// Arranque del LR2021/LR11x0/SX128x adaptado de Jentastic (AGPL-3.0): ver CREDITOS.md
 #include "radio.h"
 #include "aprs.h"
 #include "board.h"

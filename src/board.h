@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+// Nombres de macros de los variant.h de Meshtastic/Jentastic: ver CREDITOS.md
 // Capa de compatibilidad: traduce las macros de los variant.h de Meshtastic
 // a lo que usa Chirptenna, y pone valores por defecto razonables.
 #pragma once

@@ -85,6 +85,8 @@ genera los `.uf2`, crea `docs/firmware/manifest.json` y publica en Pages. Con un
 crea una release. En el repo: *Settings → Pages → Source: GitHub Actions*.
 
 - **Primera instalación:** descargar el `.uf2` → doble pulsación de RESET → arrastrar a la unidad USB.
+  Los `.uf2` están en la web, en las *releases* y, por si acaso, en la carpeta [`firmware/`](firmware/)
+  del repositorio (la CI la actualiza en cada versión).
 - **Actualizaciones:** pestaña *Instalar → Actualizar firmware*. La web pide a la placa que entre en
   el bootloader serie (`{"cmd":"dfu","mode":"serial"}`, o el reinicio a 1200 baudios si no responde).
   Después el navegador pide elegir el puerto nuevo del bootloader (Chrome obliga a ese clic) y graba
@@ -123,6 +125,11 @@ Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
 
 ## Licencia
 
-AGPL-3.0-or-later (ver [LICENSE](LICENSE)). Incluye ficheros de variantes de Meshtastic (GPL-3.0), compatibles con la
-AGPL-3.0 según la sección 13 de la GPLv3. Inspirado en LoRa_APRS_Tracker / iGate (CA2RXU),
-APRS-LoRa-Plus (EA7JRS), Meshtastic y Jentastic.
+AGPL-3.0-or-later (ver [LICENSE](LICENSE)).
+
+Este proyecto se apoya en el trabajo de otros, y lo dice: **[CREDITOS.md](CREDITOS.md)** detalla qué
+código se ha tomado o adaptado de [Meshtastic](https://github.com/meshtastic/firmware) (GPL-3.0) y
+[Jentastic](https://github.com/derpyspike/jentastic) (AGPL-3.0), qué ideas vienen de
+[LoRa APRS Tracker / iGate de CA2RXU](https://github.com/richonguzman/LoRa_APRS_Tracker) (GPL-3.0) y de
+[APRS LoRa+ de EA7JRS](https://github.com/EA7JRS/APRS-LoRa-Plus) (GPL-3.0), y la licencia de cada
+biblioteca. Gracias a todos ellos.

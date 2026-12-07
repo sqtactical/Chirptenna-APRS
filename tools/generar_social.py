@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 """Imagen para la vista previa en redes (GitHub «Social preview»): 1280 × 640 px, fondo oscuro, logo y lema.
 Mismo estilo que la de Chirptenna Wire.
 

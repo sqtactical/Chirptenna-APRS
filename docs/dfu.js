@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Actualización por USB con el bootloader Adafruit nRF52 (DFU "legacy" de Nordic por serie,
 // HCI + SLIP), el mismo protocolo que usa adafruit-nrfutil / `pio run -t upload`.
 // Necesita firmware.bin + firmware.dat (los genera la CI a partir del .zip de PlatformIO).

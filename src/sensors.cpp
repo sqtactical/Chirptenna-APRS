@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Autodetección de BME280 / BMP280 / BME680 en I2C (0x76 / 0x77)
 #include "peripherals.h"
 #include <Adafruit_BME280.h>

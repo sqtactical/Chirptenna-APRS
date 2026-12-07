@@ -1,5 +1,6 @@
 // Chirptenna LoRa APRS — tracker / digipeater / solo RX para nRF52840
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include <Adafruit_TinyUSB.h>
 #include <Arduino.h>
 #include <Wire.h>

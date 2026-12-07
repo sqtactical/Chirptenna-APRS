@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 """
 Descarga las variantes nRF52840 de Meshtastic para que Chirptenna use
 exactamente el mismo pinout.
