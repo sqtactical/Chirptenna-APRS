@@ -189,15 +189,18 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label class="wide">Comentario<input name="digi.comment" maxlength="47"></label>
         <label class="check"><input type="checkbox" name="digi.wx"> Baliza meteorológica si hay sensor</label>
       </div>
-      <div class="grid adv">
+      <div class="grid">
         <label class="check"><input type="checkbox" name="digi.wide1"> Repetir WIDE1-1 (fill-in)</label>
         <label class="check"><input type="checkbox" name="digi.wideN"> Repetir WIDEn-N</label>
         <label>Máx. saltos n<input name="digi.maxHops" type="number" min="1" max="7"></label>
+        <p class="hint wide">Los SOS se repiten siempre una vez, aunque el path venga agotado.</p>
+      </div>
+      <div class="grid adv">
         <label>Ventana duplicados (s)<input name="digi.dupeSec" type="number"></label>
         <label>Retardo (ms)<input name="digi.delayMs" type="number"></label>
         <label>Alias<input name="digi.alias" maxlength="9"></label>
-        <label>Intervalo baliza (s)<input name="digi.interval" type="number" min="600"></label>
-        <label class="check" title="Promedia 2 min y congela la posición; sólo la actualiza si el equipo se mueve más de 200 m durante 5 min"><input type="checkbox" name="digi.useGps"> Posición del GPS (promediada y fija)</label>
+        <label data-show="digi">Intervalo baliza (s)<input name="digi.interval" type="number" min="600"></label>
+        <label class="check" data-show="digi" title="Promedia 2 min y congela la posición; sólo la actualiza si el equipo se mueve más de 200 m durante 5 min"><input type="checkbox" name="digi.useGps"> Posición del GPS (promediada y fija)</label>
       </div>
     </div>
 
