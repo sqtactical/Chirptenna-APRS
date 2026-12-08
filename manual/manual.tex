@@ -599,6 +599,27 @@ Sin posición pone \emph{Sin posición} y los satélites que ve.
 \end{leyenda}
 \end{pantalla}
 
+\subsection{Canal}
+\begin{pantalla}{canal}{%
+  \llamada{1}{-1}{22}{-16}{22}
+  \llamada{2}{128}{29}{146}{29}
+  \llamada{3}{-1}{50}{-16}{50}
+  \llamada{4}{128}{46}{146}{46}}
+\begin{leyenda}
+  \item \textbf{Uso del canal} en la última hora: el tiempo que ha estado ocupado, contando lo que
+        oye el equipo y lo que envía. Como el \emph{ChUtil} de Meshtastic.
+  \item \textbf{Tu TX}: el tiempo que ha transmitido este equipo (balizas, digi, mensajes…). En
+        433~MHz, en Europa, el límite es el 10\,\%.
+  \item \textbf{Gráfica} de la última hora: una barra cada 72~s, la de la derecha es la actual.
+  \item Línea de puntos al \textbf{25\,\%}: por encima, el canal empieza a estar saturado y los
+        paquetes chocan.
+\end{leyenda}
+\end{pantalla}
+
+Se mide con el tiempo en el aire de cada paquete: a SF12, una baliza tarda unos 2,5~s en salir.
+Los paquetes que el equipo no llega a entender (choques, ruido) no cuentan, así que el uso real puede
+ser algo mayor. Recién encendido, la gráfica se va llenando por la derecha.
+
 \subsection{Sistema}
 \begin{pantalla}{sistema}{%
   \llamada{1}{-1}{18}{-16}{17}
@@ -990,7 +1011,8 @@ Versión & Fecha & Cambios \\ \midrule
 0.1.1 beta 1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
   repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\
 En desarrollo & diciembre 2026 & TNC KISS por Bluetooth LE (aprs.fi y otras apps BLE-KISS), protección de
-  batería baja con histéresis, web en inglés y firmware en español o en inglés. \\ \bottomrule
+  batería baja con histéresis, web en inglés, firmware en español o en inglés y página «Canal»
+  con el uso del canal. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

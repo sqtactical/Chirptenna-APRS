@@ -7,6 +7,7 @@
 #include "board.h"
 #include "config.h"
 #include "display.h"
+#include "airtime.h"
 #include "kiss.h"
 #include "peripherals.h"
 #include "radio.h"
@@ -137,6 +138,9 @@ void emitStatus() {
   b["v"] = Battery::volts();
   b["pct"] = Battery::percent();
   b["low"] = st.lowBat;
+  JsonObject air = d["air"].to<JsonObject>();  // % de la última hora
+  air["ch"] = roundf(Airtime::channelPct() * 10) / 10;
+  air["tx"] = roundf(Airtime::txPct() * 10) / 10;
   JsonObject s = d["sensor"].to<JsonObject>();
   s["type"] = Sensors::name();
   if (Sensors::hasTemp()) s["t"] = Sensors::tempC();

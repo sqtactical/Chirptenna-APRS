@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Arranque del LR2021/LR11x0/SX128x adaptado de Jentastic (AGPL-3.0): ver CREDITOS.md
 #include "radio.h"
+#include "airtime.h"
 #include "aprs.h"
 #include "board.h"
 #include "config.h"
@@ -565,7 +566,9 @@ bool send(const String& payload) {
     if (phy->scanChannel() == RADIOLIB_CHANNEL_FREE) break;
     delay(150 + random(150));
   }
+  uint32_t t0 = millis();
   int st = phy->transmit((uint8_t*)frame.c_str(), frame.length());
+  if (st == RADIOLIB_ERR_NONE) Airtime::addTx(millis() - t0);  // transmit() espera al final del envío
   startRx();
   return st == RADIOLIB_ERR_NONE;
 }
@@ -578,6 +581,7 @@ bool receive(String& out, float& rssi, float& snr) {
     startRx();
     return false;
   }
+  Airtime::addRx(Airtime::loraMs(len));  // ocupó el canal aunque luego falle el CRC
   uint8_t buf[256];
   int st = phy->readData(buf, len);
   rssi = phy->getRSSI();

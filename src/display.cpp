@@ -4,6 +4,7 @@
 #include "lang.h"
 #include "display.h"
 #include "app.h"
+#include "airtime.h"
 #include "aprs.h"
 #include "board.h"
 #include "comms.h"
@@ -130,7 +131,8 @@ static void statusBar() {
 }
 
 // ---------------------------------------------------------------- páginas
-enum Page : uint8_t { P_SOSRX, P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_SYS };
+enum Page : uint8_t { P_SOSRX, P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_CHAN, P_SYS };
+static const uint8_t MAX_PAGES = 9;
 static uint8_t pageIdx = 0;
 
 static uint8_t pages(Page* out) {
@@ -144,6 +146,7 @@ static uint8_t pages(Page* out) {
   out[n++] = P_LIST;
   if (digi && ConfigStore::canTransmit()) out[n++] = P_DIGI;
   if (Sensors::hasTemp() || Sensors::hasPress()) out[n++] = P_WX;
+  out[n++] = P_CHAN;
   out[n++] = P_SYS;
   return n;
 }
@@ -255,6 +258,38 @@ static void pageDigi() {
   text(0, 51, b);
 }
 
+// Uso del canal en la última hora (como el ChUtil / AirUtilTX de Meshtastic) y gráfica por tramos
+static void fmtPct(char* b, size_t n, const char* fmt1, const char* fmt0, float v) {
+  snprintf(b, n, v < 10 ? fmt1 : fmt0, v);
+}
+
+static void pageChannel() {
+  char b[24], t[24];
+  float ch = Airtime::channelPct(), tx = Airtime::txPct();
+  fmtPct(b, sizeof(b), "%.1f%%", "%.0f%%", ch);
+  fmtPct(t, sizeof(t), TR("tu TX %.1f%%", "your TX %.1f%%"), TR("tu TX %.0f%%", "your TX %.0f%%"), tx);
+  const char* lbl = TR("uso canal", "channel use");
+  oled->setFont(F_BODY);
+  int lw = max(textW(lbl), textW(t));
+  oled->setFont(F_HUGE);
+  if (textW(b) + 5 + lw > W) oled->setFont(F_BIG);
+  text(0, 13, b);
+  int x = textW(b) + 5;
+  oled->setFont(F_BODY);
+  text(x, 14, lbl);
+  text(x, 25, t);
+  // gráfica: un tramo de 72 s cada 2 px, de 0 a 40 %; línea de puntos al 25 % (canal saturado)
+  const int y0 = 59, h = 20;
+  for (uint8_t i = 0; i < Airtime::SLOTS; ++i) {
+    float v = Airtime::slotPct(i);
+    if (v < 0) continue;  // aún sin datos (recién encendido)
+    int bh = max(1, (int)lroundf(h * min(v, 40.0f) / 40));
+    oled->drawVLine(i * 2, y0 - bh + 1, bh);
+  }
+  for (int px = 0; px < Airtime::SLOTS * 2; px += 4) oled->drawPixel(px + 1, y0 - (h * 25 / 40) + 1);
+  textRight(W, 42, "25%");
+  textRight(W, 52, "1h");
+}
 static void pageWx() {
   char b[24], hb[8];
   // Temperatura y humedad, ambas en grande; si no caben, un tamaño menos
@@ -268,7 +303,7 @@ static void pageWx() {
     if (hb[0]) {
       textRight(W - 14, 13, hb);
       oled->setFont(F_BODY);
-      text(W - 12, 21, "HR");
+      text(W - 12, 21, TR("HR", "RH"));
     }
   } else {
     oled->setFont(F_HUGE);
@@ -287,7 +322,7 @@ static void pageWx() {
 
 // ---------------------------------------------------------------- SOS recibido
 static const char* cardinal(float deg) {
-  static const char* const N[] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+  static const char* const N[] = {"N", "NE", "E", "SE", "S", TR("SO", "SW"), TR("O", "W"), TR("NO", "NW")};
   return N[(int)((deg + 22.5f) / 45.0f) % 8];
 }
 
@@ -380,9 +415,9 @@ static void pageSys() {
   text(0, 13, b);
   bool g24 = cfg.radio.freq > 1000.0f;
   if (Radio::ready() && !Radio::bandOk())
-    snprintf(b, sizeof(b), TR("%s sin %s", "%s no %s"), Radio::chipName(), g24 ? "2,4G" : "subGHz");
+    snprintf(b, sizeof(b), TR("%s sin %s", "%s no %s"), Radio::chipName(), g24 ? TR("2,4G", "2.4G") : "subGHz");
   else
-    snprintf(b, sizeof(b), "%s %ddBm%s", Radio::chipName(), (int)effPower(), g24 ? " 2,4G" : "");
+    snprintf(b, sizeof(b), "%s %ddBm%s", Radio::chipName(), (int)effPower(), g24 ? TR(" 2,4G", " 2.4G") : "");
   text(0, 25, b);
   snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? TR("apagado", "off") : Comms::bleConnected() ? TR("conectado", "connected") : "visible");
   text(0, 37, b);
@@ -583,7 +618,7 @@ static void drawSos(uint32_t now) {
   textCenter(2, "SOS");
   char b[24];
   if (sosLeft > 0) {
-    snprintf(b, sizeof(b), "en %d s", sosLeft);
+    snprintf(b, sizeof(b), TR("en %d s", "in %d s"), sosLeft);
     oled->setFont(F_BIG);
     textCenter(26, b);
     oled->setFont(F_BODY);
@@ -752,7 +787,7 @@ void onShortPress() {
     menuSel = (menuSel + 1) % M_COUNT;
     return;
   }
-  Page p[8];
+  Page p[MAX_PAGES];
   pageIdx = (pageIdx + 1) % pages(p);
 }
 
@@ -805,7 +840,7 @@ void update() {
   } else if (inMenu) {
     drawMenu();
   } else {
-    Page p[8];
+    Page p[MAX_PAGES];
     uint8_t n = pages(p);
     if (pageIdx >= n) pageIdx = 0;
     statusBar();
@@ -817,6 +852,7 @@ void update() {
       case P_LIST: pageList(); break;
       case P_DIGI: pageDigi(); break;
       case P_WX: pageWx(); break;
+      case P_CHAN: pageChannel(); break;
       default: pageSys(); break;
     }
     // indicador de página: puntos en la esquina inferior derecha

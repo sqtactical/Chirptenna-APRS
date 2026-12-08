@@ -1,0 +1,1024 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+% Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+%
+% Chirptenna LoRa APRS user manual, English edition (the Spanish one is manual.tex: keep both in step).
+% Build with Tectonic (XeTeX):   tectonic manual/manual-en.tex
+% OLED screens: tools/manual/pantallas_oled.py --lang en (img/oled-en); crickets: tools/manual/grillos.py.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,top=24mm,bottom=22mm,left=20mm,right=20mm,headsep=8mm]{geometry}
+\usepackage[english]{babel}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{array,tabularx,booktabs,colortbl}
+\usepackage{multicol}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\graphicspath{{img/}}
+
+% ------------------------------------------------------------------ fonts
+\setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Light, BoldFont=*-SemiBold,
+  ItalicFont=*-LightItalic, BoldItalicFont=*-SemiBoldItalic]
+\setsansfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\setmonofont{FiraMono}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, Scale=0.92]
+\newfontfamily\gorda{FiraSans}[Extension=.otf, UprightFont=*-ExtraBold]
+
+% ------------------------------------------------------------------ colours (the logo's)
+\definecolor{crema}{HTML}{FBF6EA}
+\definecolor{verde}{HTML}{2F6B3A}
+\definecolor{verdeosc}{HTML}{1F4A28}
+\definecolor{verdeaprs}{HTML}{7CC489}
+\definecolor{cobre}{HTML}{C8892B}
+\definecolor{tinta}{HTML}{2A2A2A}
+\definecolor{gris}{HTML}{6B6B6B}
+\definecolor{rojo}{HTML}{C62828}
+\definecolor{ambar}{HTML}{E0A100}
+\definecolor{azul}{HTML}{2E6DB4}
+\definecolor{verdeok}{HTML}{3D8B40}
+
+\pagecolor{crema}
+\color{tinta}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\linespread{1.08}
+
+% ------------------------------------------------------------------ "01 / SECTION" titles
+\titleformat{\section}[display]
+  {\sffamily}
+  {\tikz[baseline=(n.base)]\node[fill=cobre,text=white,rounded corners=3pt,inner xsep=6pt,inner ysep=3pt]
+     (n){\gorda\Large\dosdig{\value{section}}};%
+   \hspace{6pt}{\color{cobre}\gorda\Large/}\hspace{6pt}{\color{verdeosc}\gorda\Large\MakeUppercase{\seccioncorta}}}
+  {6pt}
+  {\color{verdeosc}\gorda\huge}
+  [{\color{verdeaprs}\titlerule[1.2pt]}]
+\titlespacing*{\section}{0pt}{0pt}{14pt}
+\titleformat{\subsection}{\sffamily\bfseries\Large\color{verde}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{14pt}{4pt}
+\titleformat{\subsubsection}{\sffamily\bfseries\large\color{cobre}}{}{0pt}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{2pt}
+\newcommand{\dosdig}[1]{\ifnum#1<10 0\fi\number#1}
+\newcommand{\seccioncorta}{}
+\newcommand{\capitulo}[2]{\clearpage\renewcommand{\seccioncorta}{#2}\section{#1}}
+
+% ------------------------------------------------------------------ header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\sffamily\small\color{verde}\textbf{Chirptenna} {\color{cobre}APRS}}
+\fancyhead[R]{\sffamily\small\color{gris}\leftmark}
+\fancyfoot[C]{\sffamily\small\color{gris}\thepage}
+\renewcommand{\sectionmark}[1]{\markboth{\dosdig{\value{section}}\ / \seccioncorta}{}}
+
+% ------------------------------------------------------------------ danger / caution / note / tip boxes
+\newcommand{\cajagrillo}[4]{% name, colour, title, image
+  \newtcolorbox{#1}[1][]{enhanced, breakable=false,
+    colback=white, colframe=#2, boxrule=1.2pt, arc=3mm,
+    left=26mm, right=4mm, top=3mm, bottom=3mm,
+    fonttitle=\sffamily\bfseries, coltitle=white, colbacktitle=#2,
+    title={#3}, attach boxed title to top left={xshift=24mm,yshift=-2.2mm},
+    boxed title style={arc=2mm, boxrule=0pt},
+    overlay={\node at ([xshift=13mm]frame.west) {\includegraphics[width=19mm]{grillos/#4}};},
+    before skip=8pt, after skip=8pt, ##1}}
+\cajagrillo{peligro}{rojo}{DANGER}{cara-peligro}
+\cajagrillo{aviso}{ambar}{CAUTION}{cara-aviso}
+\cajagrillo{nota}{azul}{NOTE}{cara-nota}
+\cajagrillo{consejo}{verdeok}{TIP}{cara-consejo}
+
+\newtcolorbox{chuleta}[1]{enhanced, colback=white, colframe=verde, boxrule=0.8pt, arc=2mm,
+  fonttitle=\sffamily\bfseries, coltitle=white, colbacktitle=verde, title={#1},
+  left=3mm, right=3mm, top=2mm, bottom=2mm, before skip=4pt, after skip=6pt}
+
+% ------------------------------------------------------------------ red numbers (callouts)
+\NewDocumentCommand{\num}{m}{\tikz[baseline=(c.base)]\node[circle,fill=rojo,text=white,inner sep=0pt,
+  minimum size=4.6mm,font=\sffamily\bfseries\footnotesize](c){#1};}
+\newlist{leyenda}{enumerate}{1}
+\setlist[leyenda]{label=\num{\arabic*}, leftmargin=8mm, labelsep=2.5mm, itemsep=3pt, topsep=2pt, parsep=0pt}
+
+% \oled[width]{file}{callouts}: OLED screen in pixel coordinates (128x64), with
+% \llamada{n}{x}{y}{xl}{yl}: dot at (x,y) and numbered circle at (xl,yl). English screens: img/oled-en
+\newlength{\oledu}
+\newcommand{\oled}[3][0.48\linewidth]{%
+  \setlength{\oledu}{#1}\divide\oledu by 140\relax
+  \begin{tikzpicture}[x=\oledu, y=-\oledu]
+    \node[anchor=north west, inner sep=0] at (-6,-6) {\includegraphics[width=#1]{oled-en/#2}};
+    #3
+  \end{tikzpicture}}
+\newcommand{\llamada}[5]{%
+  \draw[rojo, line width=0.9pt] (#2,#3) -- (#4,#5);
+  \fill[rojo] (#2,#3) circle[radius=1.6];
+  \node[circle,fill=rojo,draw=white,line width=0.8pt,text=white,inner sep=0pt,minimum size=5mm,
+        font=\sffamily\bfseries\footnotesize] at (#4,#5) {#1};}
+
+\newenvironment{pantalla}[2]{%
+  \par\noindent\begin{minipage}[t]{0.52\linewidth}\vspace{0pt}\centering\oled[0.78\linewidth]{#1}{#2}\end{minipage}%
+  \hfill\begin{minipage}[t]{0.46\linewidth}\vspace{2mm}\small}
+  {\end{minipage}\par\medskip}
+
+\newcommand{\boton}[1]{\tikz[baseline=(b.base)]\node[draw=verdeosc,fill=verdeaprs!35,rounded corners=2pt,
+  inner xsep=4pt,inner ysep=1.5pt,font=\sffamily\bfseries\small](b){#1};}
+\newcommand{\web}[1]{{\sffamily\bfseries\color{verdeosc}“#1”}}
+\newcommand{\grillo}[2][0.3\linewidth]{\includegraphics[width=#1]{grillos/#2}}
+\newcommand{\dice}[2]{%
+  \par\noindent\begin{minipage}[c]{0.76\linewidth}#2\end{minipage}\hfill
+  \begin{minipage}[c]{0.2\linewidth}\centering\includegraphics[width=\linewidth]{grillos/#1}\end{minipage}\par}
+
+\setlist[itemize]{label={\color{cobre}\textbullet}, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{label={\color{cobre}\bfseries\arabic*.}, itemsep=3pt, topsep=3pt}
+\renewcommand{\arraystretch}{1.3}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\hypersetup{pdftitle={Chirptenna LoRa APRS · User manual}, pdfauthor={Chirptenna APRS}}
+
+% ================================================================== document
+\begin{document}
+
+% ------------------------------------------------------------------ cover
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[verdeosc] (current page.north west) rectangle ([yshift=-95mm]current page.north east);
+  \fill[cobre] ([yshift=-95mm]current page.north west) rectangle ([yshift=-98mm]current page.north east);
+  \node[anchor=north west, text=white, font=\gorda\fontsize{46}{50}\selectfont]
+    at ([xshift=20mm,yshift=-30mm]current page.north west) {Chirp\textcolor{cobre}{tenna}};
+  \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
+    at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
+  \node[anchor=north west, text=white, font=\sffamily\Large]
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.1.1 (beta 1)};
+  \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
+  \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
+    at ([yshift=42mm]current page.south)
+    {APRS tracker, digipeater and receiver for nRF52840 boards\\with the same pinout as Meshtastic};
+  \node[anchor=south, text width=150mm, align=center, font=\sffamily\small, text=gris]
+    at ([yshift=22mm]current page.south)
+    {Firmware that builds but is \textbf{not yet tested on real hardware}. If something fails, report it at\\
+     \texttt{github.com/sqtactical/Chirptenna-APRS/issues}};
+\end{tikzpicture}
+\end{titlepage}
+
+% ------------------------------------------------------------------ contents
+\setcounter{page}{2}
+{\sffamily
+\renewcommand{\contentsname}{What's inside}
+\setcounter{tocdepth}{1}
+\tableofcontents}
+\vfill
+\dice{lupa}{\textbf{Hi! I'm the Chirptenna cricket.} Crickets go \emph{chirp-chirp} so we can be heard from
+far away, and this device does the same with your position: it sings it over the radio every so often
+so others can find you on the map. I'll walk you through the manual: wherever you see one of my faces
+in a coloured box, read it, it's usually important.}
+
+% ==================================================================
+\capitulo{Start here}{START HERE}
+
+\subsection{What is this?}
+\textbf{Chirptenna LoRa APRS} is firmware for boards with the \textbf{nRF52840} microcontroller
+(RAK4631, Pro Micro DIY, RAK3401…) and a LoRa radio. The same boards used with Meshtastic, with
+\textbf{the same pinout}: if your board works with Meshtastic, pick the same one here.
+
+With it the board speaks \textbf{APRS over LoRa}, the amateur radio network where each station sends
+its position, status or messages, and other stations repeat them and upload them to the internet
+(for example, to \texttt{aprs.fi}). It can do four things:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\leavevmode\bfseries\color{verde}}p{3.2cm} L}
+Tracker & Sends your GPS position while you move. The usual choice to carry with you or in the car. \\
+Digipeater & From a fixed spot, repeats other stations' packets so they reach further. \\
+Tracker + Digi & Both at once: it tracks you and also repeats the stations around you. \\
+Listen only & Never transmits. To monitor the network, or if you don't have a licence yet. \\
+\end{tabularx}
+\end{center}
+
+Everything is configured from a web page, in the browser, over \textbf{USB or Bluetooth}. Nothing to
+install on the computer.
+
+\begin{aviso}
+APRS uses amateur radio bands: \textbf{to transmit you need a licence and a callsign}. Without a
+callsign the device \textbf{only listens} and won't switch to any transmitting mode. That's how it
+ships.
+\end{aviso}
+
+\subsection{What you need}
+\begin{itemize}
+  \item An nRF52840 board with a LoRa radio (see the table in chapter~\ref{sec:flasheo}).
+  \item \textbf{An antenna for the band you use}, screwed on \emph{before} powering up.
+  \item A USB \emph{data} cable (charge-only cables won't do).
+  \item Chrome or Edge on a computer, or Chrome on Android to connect over Bluetooth.
+  \item Optional: GPS (for the tracker), a 0.96'' or 1.3'' I2C OLED display, a LiPo battery, a
+        BME280, BMP280 or BME680 sensor for weather.
+\end{itemize}
+
+\begin{peligro}
+\textbf{Never transmit without an antenna.} The power that doesn't leave through the antenna goes
+back into the radio chip and can break it. Antenna first, USB second.
+\end{peligro}
+
+\subsection{In five steps}
+\begin{enumerate}
+  \item Install the firmware (chapter~\ref{sec:flasheo}).
+  \item Open the web page \texttt{sqtactical.github.io/Chirptenna-APRS} and press \boton{Connect USB}.
+  \item Enter your callsign, choose the mode and the region, and press \boton{Save to device}.
+  \item Go outside under a clear sky so the GPS gets a position.
+  \item Look for your callsign on \texttt{aprs.fi} once you pass near an iGate. Chirp-chirp!
+\end{enumerate}
+
+% ==================================================================
+\capitulo{Installing the firmware}{FLASHING}
+\label{sec:flasheo}
+
+\dice{flasheo}{Installing the firmware is called \emph{flashing}. nRF52840 boards make it easy: press
+the RESET button twice in a row and a USB drive appears, like a pen drive, and you just drag a
+\texttt{.uf2} file onto it. The first time is done like that; after that, the web does it for you.}
+
+\subsection{Choose your board}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{>{\ttfamily\footnotesize}p{7.1cm} L}
+\toprule
+\normalfont\bfseries File (\texttt{chirptenna-aprs-…}) & \bfseries Board \\
+\midrule
+…rak4631-en.uf2 & RAK4631 WisBlock (SX1262) \\
+…rak3401\_lr2021-en.uf2 & RAK3401 with LR2021 (Jentastic variant) \\
+…nrf52\_promicro\_diy\_tcxo-en.uf2 & Pro Micro DIY with SX1262, LR1121 or SX1280 (TCXO) \\
+…nrf52\_promicro\_diy\_nicerf\_lr2021-en.uf2 & Pro Micro DIY with NiceRF LR2021 \\
+…t-echo-en.uf2 & LilyGO T-Echo (the e-ink is not used) \\
+…heltec\_mesh\_node\_t114-en.uf2 & Heltec Mesh Node T114 (the TFT is not used) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+The files are on the web page, in the GitHub \emph{releases} and in the repository's
+\texttt{firmware/} folder.
+
+Each board has the firmware in \textbf{English} and in \textbf{Spanish} (display, menu, pop-ups and
+messages): the English one ends in \texttt{-en.uf2}, the Spanish one has no suffix. On the web page
+you choose it with the \web{Device language} drop-down; when you connect the board it switches by
+itself to the language the board already has, so updating doesn't change it. To switch to the other
+language, change it there and update: your settings are kept.
+
+\subsection{First install (via .uf2)}
+\begin{center}\includegraphics[width=0.88\linewidth]{web-en/web-flash}\end{center}
+\begin{enumerate}
+  \item On the \web{1 · Install} tab, choose your board and the language and press
+        \boton{Download ….uf2}.
+  \item Connect the board over USB and \textbf{quickly press the RESET button twice}. A new USB
+        drive appears (on the RAK4631 it is called \texttt{RAK4631}, on the Pro Micro
+        \texttt{NICENANO} or similar).
+  \item Drag the \texttt{.uf2} onto that drive. The board restarts by itself and the drive disappears.
+  \item Go to \web{2 · Configure}.
+\end{enumerate}
+
+\begin{nota}
+If Windows says ``there was an error copying'' right at the end, don't worry: it's the board
+restarting before Windows has finished looking. If the display shows \emph{Chirptenna} at start-up,
+you're done.
+\end{nota}
+
+\begin{consejo}
+If the board is already connected to the web page, there's no need to find the RESET button: in
+step 2 press \boton{Enter UF2 bootloader} and the drive appears just the same.
+\end{consejo}
+
+\subsection{Updating (when it already runs Chirptenna)}
+\begin{enumerate}
+  \item Connect the board over USB and open the \web{1 · Install} tab.
+  \item Press \boton{Update firmware}. The web page downloads the new version and restarts the board
+        in update mode.
+  \item The browser asks you to choose a port: press \boton{2 · Choose the bootloader port} and pick
+        the \emph{new} port that appears. Chrome requires that click, it can't be skipped.
+  \item Wait for the bar to reach the end. \textbf{Your settings are kept.}
+\end{enumerate}
+
+\begin{aviso}
+Don't unplug the USB while the bar is moving. If something goes wrong, don't worry: the bootloader
+isn't touched, so you can always go back to the \texttt{.uf2} install.
+\end{aviso}
+
+\subsection{Coming from Meshtastic?}
+Choose \textbf{the same board} as in Meshtastic: the pinout is identical. Install via \texttt{.uf2} as
+above. Meshtastic settings are not kept, and to go back to Meshtastic just flash its \texttt{.uf2}
+the same way.
+
+% ==================================================================
+\capitulo{First configuration}{CONFIGURE}
+
+\dice{portatil}{Connect the board over USB, open the web page and press \boton{Connect USB} (or
+\boton{Connect Bluetooth}: the device advertises itself as \emph{Chirptenna…}). The top right will
+change to \emph{Connected}, and the web page reads the device's settings.}
+
+\begin{center}\includegraphics[width=0.6\linewidth]{web-en/web-config}\end{center}
+
+\dice{portada}{At the bottom right of the web page lives \textbf{Cricky}, the cricket assistant. When
+you change something it tells you in one sentence what it does and whether it suits you; if you click
+on it, it gives you a tip about the tab you're on. If it bothers you, \web{Don't show again}; you can
+bring it back with the link in the page footer.}
+
+The web page is in \textbf{English and Spanish}: the language selector, at the top next to the theme
+button, switches it (and remembers it for next time). By default it uses the browser's language.
+
+\subsection{Your station}
+\begin{itemize}
+  \item \textbf{Callsign}: yours, without SSID (for example \texttt{EA1ABC}). Without it, it only listens.
+  \item \textbf{SSID}: the number after the dash, which says what kind of station it is. The list
+        includes a hint: \texttt{-7} handheld, \texttt{-9} car, \texttt{-10} digi, \texttt{-13} weather…
+  \item \textbf{What should it do?}: Tracker, Digipeater, Tracker + Digi or Listen only
+        (chapter~\ref{sec:modos}).
+  \item \textbf{How far your beacons are repeated (path)}: how many digis may repeat what you send
+        (just below).
+  \item \textbf{SOS even without a callsign}: on by default. Lets the emergency beacon go out even
+        without a callsign (chapter~\ref{sec:sos}).
+\end{itemize}
+
+\subsection{The path: how many times you are repeated}
+Each packet carries a \emph{path} that tells digis whether to repeat it. \texttt{WIDE1-1} is served by
+nearby fill-in digis (houses, cars, Tracker + Digi mode): one hop. \texttt{WIDE2-N} is served by the
+big wide-area digis on hilltops: N more hops; each digi takes one off and when it reaches zero nobody
+repeats it.
+\begin{center}\small
+\begin{tabularx}{0.95\linewidth}{>{\bfseries}l l L}
+\toprule
+In the menu & Path & What for \\ \midrule
+1 hop & WIDE1-1 & The usual one: you reach the nearest digi or iGate. Default. \\
+Normal & WIDE1-1,WIDE2-1 & One more hop through the wide-area network. \\
+Remote area & WIDE1-1,WIDE2-2 & Mountains or areas without coverage. Don't go beyond this: it floods the network. \\
+Direct & (none) & Nobody repeats you; only those within range hear you. \\
+Other… & custom & Write whatever you want. \\ \bottomrule
+\end{tabularx}
+\end{center}
+The path is what you \emph{ask for} when sending. If your device is a digi, the \web{Repeat WIDE1-1},
+\web{Repeat WIDEn-N} and \web{Max. hops n} boxes say which requests it \emph{serves} when repeating
+others. SOS always goes out with \texttt{WIDE1-1,WIDE2-2}, whatever you choose.
+
+\subsection{Region and frequency}
+Choose your area's \emph{preset} and every listener around will understand you:
+\begin{center}\small
+\begin{tabularx}{0.9\linewidth}{>{\bfseries}l l L}
+\toprule
+Preset & Frequency & Use \\ \midrule
+Europe & 433.775 MHz · SF12 & The usual one in Spain and most of Europe \\
+Poland & 434.855 MHz · SF9 & Polish network, faster \\
+United Kingdom & 439.9125 MHz · SF12 & British network \\
+2.4 GHz & 2427 MHz · SF12 & Experimental, only with 2.4 GHz radios \\
+Custom & manual & For testing (advanced mode) \\ \bottomrule
+\end{tabularx}
+\end{center}
+\textbf{Power} is set with the slider. More power means more range… and more battery used.
+
+\subsection{Tracker, digipeater and GPS}
+Depending on the mode, its sections appear: the tracker's symbol and comment, SmartBeaconing (sends
+more often when you go fast or turn, and less when you're stopped), the digipeater's fixed position
+(\web{Use my location} fills it with the browser's) and the GPS mode:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.4cm} L}
+\toprule
+GPS mode & What it does \\ \midrule
+On & Normally on; switched off and on with 3 presses or from the menu. \\
+Power saving & Turns it on only for a while before each beacon. Only with a fixed interval over 3 min. \\
+Always on & For boards or modules that can't switch it off. \textbf{Only selectable on the web}; on
+  the device menu it shows as ``On''. \\
+No GPS & For fixed digis or boards without GPS. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+When everything is set, press \boton{Save to device}. It's stored on the board and \textbf{survives
+updates}. With \boton{Export JSON} you take a copy; with \boton{Import JSON} you load it on another
+device.
+
+\subsection{Advanced mode}
+The \web{Advanced mode} box shows everything else: bandwidth, manual SF and CR, SmartBeaconing
+parameters, digi alias, pins and display type, etc. If you don't know what something is, leave it as
+it is: the defaults work.
+
+\begin{peligro}
+\textbf{SX1280 with an amplifier (E28-2G4M27S and similar)}: the chip must not exceed \textbf{1~dBm} or
+the amplifier burns out. The ``the module has an amplifier'' box is ticked by default and limits it
+by itself. Untick it \emph{only} if your module has no amplifier (for example E28-2G4M12S).
+\end{peligro}
+
+\subsection{Bluetooth and battery}
+\textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
+follow the \emph{BLE-KISS} standard, such as \textbf{aprs.fi} (iPhone and Android), PocketPacket or
+RadioMail. The app shows the map with what the device hears and sends your beacons and messages
+through its radio. In the app, look for a Bluetooth TNC and choose the \emph{Chirptenna…} one. Takes
+effect after restarting the device.
+
+\begin{nota}
+\textbf{APRSdroid doesn't work yet}: it only talks to TNCs over classic Bluetooth, and these boards
+only have Bluetooth LE. What the app sends follows the same rules as the device: without a callsign,
+in listen only or with a low battery, nothing goes out.
+\end{nota}
+
+\textbf{Low-battery protection} (off by default): if the battery drops below \web{Stop transmitting
+below} (3.2~V), the device stops transmitting until it rises above \web{Resume transmitting above}
+(3.4~V). That gap stops it switching on and off every time a cloud passes over the solar panel.
+Meanwhile it keeps listening, the mode label shows \texttt{BAT}, the home page shows \emph{Low batt:
+no TX} and SOS still goes out.
+
+\begin{consejo}
+For a solar digi with a LiPo, 3.2 and 3.4~V work well. The second must be at least 0.1~V higher; the
+web page won't let you save it otherwise.
+\end{consejo}
+
+% ==================================================================
+\capitulo{The button}{THE BUTTON}
+\label{sec:boton}
+
+\dice{boton}{Almost everything is done with a single button (the user one, not RESET). It counts the
+presses in a row: when you stop for a third of a second, it does its thing.}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\centering\arraybackslash\bfseries}p{2.4cm} L}
+\toprule
+Presses & What it does \\ \midrule
+1 & Next display page. If the display was off, it only turns it on. \\
+2 & \textbf{Beacon now}: sends your position right away. \\
+3 & \textbf{GPS} on / off (does nothing in ``always on''). \\
+4 & \textbf{Next mode}: Tracker → Digi → Tracker + Digi → RX only. \\
+5 or more & \textbf{SOS}: 5 s countdown and emergency beacon (chapter~\ref{sec:sos}). \\
+Long (1 s) & Opens the \textbf{menu}. Inside: short = next option, long = change or choose. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{nota}
+While the menu is open there's no multi-press: each short press moves to the next option at once.
+On boards \textbf{without a display}, the long press changes the mode.
+\end{nota}
+
+\subsection{How do I know it counted right?}
+From the second press a pop-up appears with \textbf{one dot per press} and what it will do. If you
+overshoot, keep pressing up to 5 or wait and start again calmly. When you let go, the pop-up changes
+to the result, and the \textbf{LED blinks as many times as presses} it counted: so it can also be used
+without a display (on the Pro Micro it's the red LED).
+
+\begin{center}
+\begin{tabular}{ccc}
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-baliza-pulsando} &
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-gps-pulsando} &
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-modo-pulsando} \\[-1mm]
+{\small 2 presses} & {\small 3 presses} & {\small 4 presses} \\[2mm]
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-baliza} &
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-gps} &
+\includegraphics[width=0.23\linewidth]{oled-en/aviso-modo} \\[-1mm]
+{\small result} & {\small result} & {\small result} \\
+\end{tabular}
+\end{center}
+
+
+% ==================================================================
+\capitulo{The display, point by point}{DISPLAY}
+\label{sec:oled}
+
+\dice{lupa}{With a 0.96'' or 1.3'' OLED the device shows several pages; you go from one to the next
+with a press. Let's look at them through a magnifying glass: each red number points at something and
+it's explained below or beside it.}
+
+\subsection{The top bar (on every page)}
+\begin{center}
+\oled[0.62\linewidth]{inicio-bt}{%
+  \llamada{1}{10}{-1}{10}{-15}
+  \llamada{2}{30}{-1}{28}{-15}
+  \llamada{3}{38}{-1}{38}{-15}
+  \llamada{4}{48}{-1}{48}{-15}
+  \llamada{5}{102}{-1}{102}{-15}
+  \llamada{6}{120}{-1}{120}{-15}
+  \llamada{7}{128}{11}{146}{11}
+  \llamada{8}{128}{63}{146}{63}}
+\end{center}
+\begin{leyenda}
+  \item \textbf{Mode}, on a black label: \texttt{TRK} tracker, \texttt{DIGI} digipeater,
+        \texttt{T+D} tracker + digi, \texttt{RX} listen only (also when there's no callsign),
+        \texttt{BAT} not transmitting because of low battery.
+  \item \textbf{GPS}. Steady: it has a position. \textbf{Blinking}: searching for satellites. If it
+        doesn't show, the GPS is off.
+  \item \textbf{Satellites} the GPS sees right now.
+  \item \textbf{Bluetooth}: only shows when a phone or computer is connected.
+  \item \textbf{Battery} percentage (not shown if the board can't measure it).
+  \item \textbf{Battery icon}: the inner bar empties as it drains.
+  \item Line separating the bar from the page content.
+  \item \textbf{Page dots}: one per page; the wider one is the page you see. There are more or fewer
+        depending on the mode, the GPS and whether there's a sensor.
+\end{leyenda}
+
+\subsection{Home}
+\begin{pantalla}{inicio}{%
+  \llamada{1}{18}{22}{-16}{22}
+  \llamada{2}{13}{39}{-16}{39}
+  \llamada{3}{20}{52}{-16}{52}}
+\begin{leyenda}
+  \item Your \textbf{callsign} with SSID.
+  \item \textbf{Frequency} and SF in use.
+  \item \textbf{Next beacon}: countdown. It may show \emph{Waiting for GPS} (no position yet),
+        \emph{Beacon now} or \emph{Listen only}.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{inicio-oido}{%
+  \llamada{1}{-1}{58}{-16}{58}}
+\begin{leyenda}
+  \item Every time it \textbf{hears a station}, its callsign and distance appear at the bottom for
+        2 seconds, on any page. It doesn't turn the display on if it was off.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Movement (tracker with GPS)}
+\begin{pantalla}{movimiento}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{30}{146}{30}
+  \llamada{3}{-1}{43}{-16}{43}
+  \llamada{4}{-1}{56}{-16}{57}}
+\begin{leyenda}
+  \item \textbf{Speed} in km/h, large.
+  \item \textbf{Compass}: the arrow points where you're heading (north up).
+  \item GPS \textbf{altitude} and \textbf{course} in degrees.
+  \item Your \textbf{latitude and longitude}.
+\end{leyenda}
+Without a position it shows \emph{No position} and the satellites it sees.
+\end{pantalla}
+
+\subsection{Last heard}
+\begin{pantalla}{ultimo}{%
+  \llamada{1}{-1}{18}{-16}{16}
+  \llamada{2}{128}{18}{146}{18}
+  \llamada{3}{-1}{31}{-16}{30}
+  \llamada{4}{128}{42}{146}{42}
+  \llamada{5}{-1}{46}{-16}{44}
+  \llamada{6}{-1}{57}{-16}{58}}
+\begin{leyenda}
+  \item Page name.
+  \item \textbf{How long ago} it was heard.
+  \item \textbf{Callsign} of the last station heard.
+  \item \textbf{Compass}: where that station is (if it sends a position).
+  \item \textbf{Distance} and \textbf{signal} (RSSI in dBm: the closer to 0, the stronger).
+  \item \textbf{SNR} and whether it arrived \emph{direct} or \emph{via digi} (repeated by another).
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Heard list}
+\begin{pantalla}{lista}{%
+  \llamada{1}{-1}{18}{-16}{18}
+  \llamada{2}{90}{65}{90}{80}
+  \llamada{3}{128}{18}{146}{18}}
+\begin{leyenda}
+  \item The \textbf{last four stations} heard, the most recent at the top.
+  \item \textbf{Distance} (\texttt{--} if it sent no position or you have none).
+  \item \textbf{How long ago}: \texttt{2m} minutes, \texttt{1h} hours.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Digipeater (Digi and Tracker + Digi modes)}
+\begin{pantalla}{digi}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{30}{146}{30}
+  \llamada{3}{-1}{51}{-16}{51}}
+\begin{leyenda}
+  \item Packets \textbf{repeated} since start-up.
+  \item \textbf{Duplicates} dropped: they arrived already repeated by others and didn't need sending again.
+  \item The \textbf{last repeated} one and how long ago.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Weather (with a BME/BMP sensor)}
+\begin{pantalla}{meteo}{%
+  \llamada{1}{-1}{24}{-16}{24}
+  \llamada{2}{128}{24}{146}{24}
+  \llamada{3}{-1}{44}{-16}{43}
+  \llamada{4}{-1}{56}{-16}{57}}
+\begin{leyenda}
+  \item \textbf{Temperature}.
+  \item Relative \textbf{humidity} (BME280 and BME680).
+  \item \textbf{Pressure}.
+  \item 3-hour pressure \textbf{trend}: \emph{rising}, \emph{falling} or \emph{steady}. During the
+        first hour it shows \emph{measuring}.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{Channel}
+\begin{pantalla}{canal}{%
+  \llamada{1}{-1}{22}{-16}{22}
+  \llamada{2}{128}{29}{146}{29}
+  \llamada{3}{-1}{50}{-16}{50}
+  \llamada{4}{128}{46}{146}{46}}
+\begin{leyenda}
+  \item \textbf{Channel use} over the last hour: the time it has been busy, counting what the device
+        hears and what it sends. Like Meshtastic's \emph{ChUtil}.
+  \item \textbf{Your TX}: the time this device has transmitted (beacons, digi, messages…). At
+        433~MHz in Europe the limit is 10\,\%.
+  \item \textbf{Graph} of the last hour: one bar every 72~s, the rightmost is the current one.
+  \item Dotted line at \textbf{25\,\%}: above it, the channel starts to be saturated and packets
+        collide.
+\end{leyenda}
+\end{pantalla}
+
+It's measured from each packet's time on air: at SF12 a beacon takes about 2.5~s to go out. Packets
+the device can't decode (collisions, noise) aren't counted, so the real use may be somewhat higher.
+Right after start-up, the graph fills in from the right.
+
+\subsection{System}
+\begin{pantalla}{sistema}{%
+  \llamada{1}{-1}{18}{-16}{17}
+  \llamada{2}{-1}{30}{-16}{30}
+  \llamada{3}{-1}{42}{-16}{43}
+  \llamada{4}{-1}{54}{-16}{56}}
+\begin{leyenda}
+  \item \textbf{Battery}: voltage and percentage.
+  \item \textbf{Radio chip} and real power (capped to what the chip allows on that band). If it shows
+        \emph{no 2.4G} or \emph{no subGHz}, the chip lacks the chosen band and only listens.
+  \item \textbf{Bluetooth} state: off, visible or connected.
+  \item Uptime (days, hours, minutes) and firmware \textbf{version}.
+\end{leyenda}
+\end{pantalla}
+
+\subsection{The menu (long press)}
+\begin{pantalla}{menu}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{44}{-16}{44}
+  \llamada{4}{128}{44}{146}{44}}
+\begin{leyenda}
+  \item You're in the menu.
+  \item Current option / total.
+  \item The \textbf{highlighted option}, in black. Short press: next.
+  \item Its \textbf{value}. Long press: changes it to the next one.
+\end{leyenda}
+\end{pantalla}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.2cm} L}
+\toprule
+Option & Values (the long press moves to the next) \\ \midrule
+Beacon now & Sends the beacon and closes the menu. \\
+Mode & Tracker → Digi → Trk+Digi → RX only (without a callsign, it stays at RX only). \\
+Power & −9, −5, 0, 1, 5, 10, 14, 17, 20, 22 dBm, capped to what your chip allows. \\
+Beacon every & Smart (SmartBeaconing), 1, 2, 5, 10 and 30 min. \\
+Path & 1 hop (WIDE1-1), 2 hops (WIDE1-1,WIDE2-1), 3 hops (WIDE1-1,WIDE2-2) or Direct. The same as
+  the web menu; a custom one goes out as written. \\
+GPS & Off, On, Saver. \\
+Display & Turns off after 30 s, 1 min, 5 min or Always on. \\
+Brightness & Low, Medium, High. \\
+Flip display & Turns it upside down, for enclosures mounted that way. \\
+Bluetooth & On / Off. Takes effect after a restart. \\
+Restart & Restarts the device. \\
+Exit & Closes the menu (it also closes by itself after 20 s). \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Pop-ups}
+\begin{pantalla}{aviso-modo-pulsando}{%
+  \llamada{1}{-1}{8}{-16}{8}
+  \llamada{2}{128}{8}{146}{8}
+  \llamada{3}{-1}{40}{-16}{40}}
+\begin{leyenda}
+  \item \textbf{Which part} of the device is talking: BEACON, GPS, MODE, SOS…
+  \item One \textbf{dot per press} counted (button commands only).
+  \item What it \textbf{will do} while you press, or \textbf{what it did} afterwards. If it doesn't
+        fit, it goes on two lines.
+\end{leyenda}
+\end{pantalla}
+
+Some pop-ups you may see: \emph{No position or TX} (no GPS or fixed position, or you're in listen
+only), \emph{No callsign: set it in the web} (when trying to switch to a transmitting mode),
+\emph{Always on} (the GPS can't be switched off on this board), \emph{On restart} (Bluetooth will
+change after a restart), \emph{LOW BATTERY / TX stopped} and \emph{BATTERY / TX resumed}
+(low-battery protection).
+
+% ==================================================================
+\capitulo{The four modes}{MODES}
+\label{sec:modos}
+
+\subsection{Tracker}
+\dice{tracker}{Sends your position. With \textbf{SmartBeaconing} (recommended) it decides by itself:
+every 30 min if you're still, every minute if you're moving fast, and also when you turn. With a
+fixed interval, every X minutes. If you turn on \web{Change the symbol with speed}, it switches from
+walker to bike or car as you go.}
+
+\subsection{Digipeater}
+\dice{digi}{From a high, fixed spot, it repeats what it hears so it reaches further. By default it's a
+\emph{fill-in} digi: it repeats \texttt{WIDE1-1}, which is what trackers ask for. It drops duplicates
+so as not to flood the channel. It needs a position: the GPS one, or latitude and longitude entered
+by hand.}
+
+\begin{consejo}
+A digi gains more from a high, clear antenna than from more power. A simple vertical on a roof beats
+22~dBm in a window.
+\end{consejo}
+
+\subsection{Tracker + Digi}
+Both: it tracks you and repeats. Useful on a mountain route or in the car, where others have no
+coverage and you act as a bridge.
+
+\subsection{Listen only}
+\dice{rx}{Never transmits. You hear the network and see stations on the display and in the web
+monitor. It's the factory mode and the only one possible without a callsign.}
+
+\subsection{Changing mode}
+From the web page, with \textbf{4 presses} of the button or in the \textbf{Mode} menu. The change is
+immediate and is saved.
+
+% ==================================================================
+\capitulo{SOS}{SOS}
+\label{sec:sos}
+
+\dice{sos}{With \textbf{5 or more presses} the device prepares an emergency beacon. Use it only if
+there really is an emergency.}
+
+\begin{enumerate}
+  \item On reaching 5 presses the \emph{SOS · Emergency} pop-up appears.
+  \item When you let go, a \textbf{5-second countdown} starts (10 without a callsign) with the whole
+        display flashing and the LED blinking fast.
+  \item \textbf{Any press cancels it} (\emph{Cancelled} appears).
+  \item When it reaches zero it sends a Mic-E beacon with the \emph{Emergency} status, which APRS maps
+        highlight, with your position and the text \texttt{SOS}. If there's no position, it sends an
+        \texttt{EMERGENCY SOS no position} notice.
+  \item The display says \emph{SENT} (or \emph{FAILED}) for 5 seconds.
+  \item It \textbf{repeats it twice more}, at 45 and 90 seconds, with the position at that moment. A
+        press in between stops the repeats (\emph{No more repeats}).
+\end{enumerate}
+
+\begin{nota}
+SOS always goes out with the \texttt{WIDE1-1,WIDE2-2} path, whatever is configured: two hops, the
+maximum recommended in APRS. More hops wouldn't help it get through: on LoRa, digis that hear it at
+the same time collide with each other. That's why it's sent three times, which is what really helps
+against collisions.
+\end{nota}
+
+
+\begin{center}
+\begin{tabular}{ccc}
+\includegraphics[width=0.27\linewidth]{oled-en/aviso-sos-pulsando} &
+\includegraphics[width=0.3\linewidth]{oled-en/sos} &
+\includegraphics[width=0.3\linewidth]{oled-en/sos-enviado} \\[-1mm]
+{\small 5 presses} & {\small countdown (flashing)} & {\small sent} \\
+\end{tabular}
+\end{center}
+
+\begin{peligro}
+APRS \textbf{is not an emergency service}: nobody is obliged to be listening. If someone is in danger,
+call \textbf{112} (or your local emergency number). The SOS is one more aid, not the only one.
+\end{peligro}
+
+\subsection{SOS without a callsign}
+In an emergency anyone may call for help with whatever means they have, licensed or not (ITU Radio
+Regulations, art.~4.9). That's why SOS \textbf{always} works, also in \emph{Listen only} and without a
+callsign:
+\begin{itemize}
+  \item With a callsign, it goes out with yours, even if the device is in listen only.
+  \item Without a callsign, it goes out as \texttt{SOS} plus three characters unique to your board
+        (for example \texttt{SOS3F2}) with the text \emph{SOS no callsign}, so it's clear on the map
+        what it is. \texttt{NOCALL} isn't used because APRS servers drop it.
+  \item Without a callsign, the countdown is \textbf{10 seconds}, in case it was by accident.
+  \item \textbf{Only SOS is transmitted}: beacons, digi and messages stay blocked without a callsign.
+\end{itemize}
+If you don't want it, untick \web{SOS even without a callsign} on the web page; then the pop-up says
+\emph{No callsign: enable SOS in the web}.
+
+\begin{aviso}
+Transmitting without a licence is only justified in a \textbf{real emergency}. A test or a joke with
+the SOS isn't one.
+\end{aviso}
+
+\subsection{If you hear an SOS}
+\dice{rx}{When the device hears another station's emergency beacon (Mic-E \emph{Emergency}, or an
+\texttt{EMERGENCY} notice), in any mode, the display starts \textbf{flashing} with everything needed to
+alert the emergency services, and the LED gives a \textbf{double flash} every second.}
+
+\begin{pantalla}{sosrx}{%
+  \llamada{1}{-1}{6}{-16}{6}
+  \llamada{2}{-1}{21}{-16}{21}
+  \llamada{3}{128}{36}{146}{36}
+  \llamada{4}{-1}{47}{-16}{47}
+  \llamada{5}{128}{58}{146}{58}}
+\begin{leyenda}
+  \item \textbf{SOS received} alert. It inverts every half second.
+  \item \textbf{Callsign} of whoever is asking for help.
+  \item \textbf{Distance} and \textbf{bearing} to them from where you are (with GPS it updates as you move).
+  \item Their \textbf{latitude and longitude}, in decimal degrees: give them as they are to the
+        emergency services.
+  \item \textbf{One press} marks it as seen: it stops flashing.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{sosrx-pagina}{%
+  \llamada{1}{-1}{18}{-16}{16}
+  \llamada{2}{-1}{31}{-16}{30}
+  \llamada{3}{128}{40}{146}{40}
+  \llamada{4}{-1}{46}{-16}{45}
+  \llamada{5}{-1}{57}{-16}{58}}
+\begin{leyenda}
+  \item \textbf{SOS heard} and how long ago it was last heard.
+  \item Their callsign.
+  \item \textbf{Compass} towards the SOS.
+  \item Distance and bearing.
+  \item Position.
+\end{leyenda}
+Once seen, it stays as \textbf{the first page} of the rotation until you restart, in case you need
+to go back to the data.
+\end{pantalla}
+
+If your device is a \textbf{digipeater}, it \textbf{always repeats once} any SOS it hears, even when
+the normal rules wouldn't (fill-in only digi, no free hops or no path), and almost without waiting. It
+doesn't add hops: it only uses the ones requested by the sender.
+
+If the same SOS is heard again, the data is updated without flashing again; it only alerts again if
+more than 10 minutes have passed since you marked it as seen, or if another station's SOS arrives.
+The web monitor also logs it (\emph{SOS RECEIVED from…}).
+
+\begin{consejo}
+When you call the emergency services, say it's a \textbf{radio emergency beacon}, the callsign, the
+coordinates exactly as shown on the display and the time you heard it. No APRS knowledge needed.
+\end{consejo}
+
+% ==================================================================
+\capitulo{Monitor and messages}{MONITOR}
+
+\begin{center}\includegraphics[width=0.85\linewidth]{web-en/web-monitor}\end{center}
+
+The \web{3 · Monitor} tab shows the device's status (callsign, mode, radio, GPS, battery, sensor,
+channel use, counters and uptime) and a live log:
+\begin{itemize}
+  \item \textbf{TX}: what the device sends, and of what kind (beacon, digi, msg, sos).
+  \item \textbf{RX}: what it hears, with the signal (dBm) and the SNR.
+  \item \textbf{LOG}: internal notices (GPS, radio…).
+\end{itemize}
+\boton{Send beacon now} does the same as 2 presses. At the bottom you can write an
+\textbf{APRS message} to another callsign (up to 67 characters).
+
+\begin{consejo}
+The monitor also works over Bluetooth from Chrome on Android: the phone in your pocket becomes a big
+display.
+\end{consejo}
+
+% ==================================================================
+\capitulo{2.4 GHz (experimental)}{2.4 GHz}
+
+\dice{frito}{With an LR1121, LR2021 or SX1280 the device also works at 2.4 GHz. There's no APRS standard
+on that band: only devices with the same setting will hear you (by default 2427 MHz, 812.5 kHz, SF12).}
+
+\begin{itemize}
+  \item Licence-free, the ISM band allows \textbf{100 mW EIRP} (20 dBm including the antenna).
+        With a licence, the 13 cm band.
+  \item Avoid \textbf{2400–2410 MHz}: it's the QO-100 satellite uplink.
+  \item If the chip lacks the chosen band, it listens on its own and \textbf{doesn't transmit}; the
+        System page shows it.
+\end{itemize}
+
+\begin{peligro}
+\textbf{SX1280 with an amplifier (E28-2G4M27S and similar): 1~dBm maximum at the chip.} More power
+burns the amplifier out at once (the cricket above knows it well). Leave the ``the module has an
+amplifier'' box ticked.
+\end{peligro}
+
+% ==================================================================
+\capitulo{If something doesn't work}{TROUBLESHOOTING}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.6cm} L}
+\toprule
+What happens & Try this \\ \midrule
+The USB drive doesn't appear & Data cable, not a charging one. The two RESET presses, quickly. Another USB port. \\
+The web page can't find the port & Chrome or Edge on desktop. Close other programs using the port (Arduino, Meshtastic…). \\
+Bluetooth doesn't appear & Chrome (there's no Web Bluetooth on iPhone). Check Bluetooth is On in the menu and restart. \\
+The display shows \texttt{RX} and it doesn't transmit & No valid callsign, or the mode is Listen only. \\
+\emph{Waiting for GPS} all the time & Clear sky, away from buildings. The first fix can take several minutes. \\
+\emph{No position or TX} after 2 presses & No position (GPS or fixed) or you're in listen only. \\
+Nobody sees me on aprs.fi & You need an iGate nearby that hears you. Check frequency and preset against your area's. \\
+LLCC68 doesn't transmit with the European preset & The LLCC68 doesn't support SF12 at 125 kHz. Use an SX1262. \\
+The display doesn't turn on & Only SSD1306/SH1106 I2C OLEDs at 0x3C or 0x3D. Check the type in advanced mode. \\
+It hangs after updating & Install via \texttt{.uf2} (chapter~\ref{sec:flasheo}). Your settings are kept. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{nota}
+This firmware is \textbf{beta} and hasn't been tested on real hardware yet. If you find a bug, open an
+\emph{issue} on GitHub saying the board, the radio and what happened. Thanks!
+\end{nota}
+
+% ==================================================================
+\capitulo{Cheat sheet}{CHEAT SHEET}
+
+\begin{multicols}{2}
+\begin{chuleta}{Button}
+\begin{tabular}{@{}>{\bfseries}l l@{}}
+1 & next page \\
+2 & beacon now \\
+3 & GPS on / off \\
+4 & next mode \\
+5+ & SOS (5 s to cancel) \\
+press & SOS heard: seen \\
+long & menu \\
+\end{tabular}
+\end{chuleta}
+
+\begin{chuleta}{Status bar}
+\begin{tabular}{@{}>{\bfseries\ttfamily}l l@{}}
+TRK & tracker \\
+DIGI & digipeater \\
+T+D & tracker + digi \\
+RX & listen only \\
+BAT & low battery, no TX \\
+\end{tabular}\\[2pt]
+Blinking GPS icon: searching.\\
+Bluetooth icon: something is connected.
+\end{chuleta}
+
+\begin{chuleta}{In the menu}
+Short: next option.\\
+Long: change the value.\\
+Closes by itself after 20 s.
+\end{chuleta}
+
+\columnbreak
+
+\begin{chuleta}{Install}
+\textbf{1st time}: double RESET → drag the \texttt{.uf2}.\\
+\textbf{After that}: web → \web{Update firmware}.\\
+Your settings are kept.
+\end{chuleta}
+
+\begin{chuleta}{Europe}
+433.775 MHz · 125 kHz · SF12 · CR 4/5\\
+Path \texttt{WIDE1-1}
+\end{chuleta}
+
+\begin{chuleta}{LED}
+Blinks as many times as presses it counted (2–4).\\
+Fast flashes: SOS countdown.
+\end{chuleta}
+
+\begin{chuleta}{Remember}
+Antenna before powering up.\\
+No callsign: listen only (except SOS).\\
+SX1280 with PA: 1 dBm.\\
+Real emergency: \textbf{112}.
+\end{chuleta}
+\end{multicols}
+
+\vfill
+\begin{center}\includegraphics[width=0.32\linewidth]{grillos/portatil}\end{center}
+
+% ==================================================================
+\capitulo{Appendices}{APPENDICES}
+
+\subsection{Commands over USB or Bluetooth}
+The web page talks to the device with one JSON line per message, over USB (115200 baud) or Bluetooth
+(Nordic UART). Useful for automation or for debugging with a serial terminal:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\ttfamily\footnotesize}p{7.2cm} L}
+\toprule
+\normalfont\bfseries Command & \bfseries What it does \\ \midrule
+\{"cmd":"hello"\} & Board, radio, version and language \\
+\{"cmd":"get"\} & Returns the settings \\
+\{"cmd":"set","config":\{…\}\} & Changes the settings (only the fields sent) \\
+\{"cmd":"status"\} & Status: GPS, battery, channel, counters… \\
+\{"cmd":"mode","mode":"digi"\} & Changes mode (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}) \\
+\{"cmd":"beacon"\} & Beacon now \\
+\{"cmd":"msg","to":"EA1ABC","text":"hello"\} & APRS message \\
+\{"cmd":"reboot"\} & Restarts \\
+\{"cmd":"dfu"\} & Enters the bootloader \\
+\{"cmd":"factory"\} & Erases the settings \\ \bottomrule
+\end{tabularx}
+\end{center}
+The device answers with \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
+\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} or \texttt{error}.
+
+\subsection{License and credits}
+Chirptenna LoRa APRS is free software under the \textbf{AGPL-3.0-or-later} license. It builds on other
+projects' work, and says so:
+\begin{itemize}
+  \item \textbf{Meshtastic} (GPL-3.0): board pinouts (\texttt{variant.h}), battery curve and radio
+        chip detection.
+  \item \textbf{Jentastic} (AGPL-3.0): LR2021 variants, its RadioLib with the DIO7 patch and the
+        2.4 GHz settings.
+  \item \textbf{CA2RXU's LoRa APRS Tracker / iGate} and \textbf{EA7JRS's APRS LoRa+} (GPL-3.0): LoRa
+        APRS ideas and conventions; none of their code was copied.
+  \item Libraries: RadioLib (MIT), U8g2 (BSD-2), TinyGPSPlus (LGPL-2.1), ArduinoJson (MIT) and the
+        Adafruit ones.
+\end{itemize}
+Full details are in the repository's \texttt{CREDITOS.md}. Thanks to all of them.
+
+This manual is generated from the repository itself: the OLED screens are drawn pixel by pixel with
+the firmware's real fonts, and the crickets also come from a program; both are in \texttt{tools/manual/}.
+
+\subsection{Manual history}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}l l L}
+\toprule
+Version & Date & Changes \\ \midrule
+0.1.0 & December 2026 & First edition (Spanish only), with firmware 0.1.0 beta. \\
+0.1.1 beta 1 & December 2026 & SOS without a callsign, SOS-received alert, 3 SOS sends and digis that
+  always repeat SOS. Path menu on the web and on the device; Cricky, the web's cricket assistant. \\
+In development & December 2026 & KISS TNC over Bluetooth LE (aprs.fi and other BLE-KISS apps),
+  low-battery protection with hysteresis, English web, firmware in Spanish or English, ``Channel''
+  page with channel use, and this English edition of the manual. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

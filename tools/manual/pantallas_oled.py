@@ -3,7 +3,8 @@
 """Pantallas OLED del manual, píxel a píxel: decodifica las fuentes reales de U8g2 (u8g2_fonts.c) y repite
 la lógica de dibujo de src/display.cpp con datos de ejemplo. Así el manual enseña lo mismo que el equipo.
 
-    python tools/manual/pantallas_oled.py [ruta/a/u8g2_fonts.c]     ->  manual/img/oled/*.png
+    python tools/manual/pantallas_oled.py [ruta/a/u8g2_fonts.c] [--lang en]
+        ->  manual/img/oled/*.png (español) o manual/img/oled-en/*.png (inglés)
 
 Sin ruta, busca u8g2_fonts.c en .pio/libdeps (hace falta haber compilado una vez). Necesita Pillow.
 Si cambias display.cpp, cambia también la función que dibuja esa pantalla aquí.
@@ -95,6 +96,36 @@ class Fuente:
         return self.cache[ch]
 
 
+# ------------------------------------------------------------------ idioma
+# Firmware en inglés (-DCHIRP_LANG_EN): los mismos textos que los TR("es", "en") de src/
+LANG = "es"
+EN = {
+    "Baliza en 1:42": "Beacon in 1:42", "Último oído": "Last heard", "hace 2m": "2m ago",
+    "hace 4m": "4m ago", "SNR+6 directo": "SNR+6 direct", "repetidos": "repeated", "17 dupl.": "17 dupes",
+    "Último repetido:": "Last repeated:", "EA4XYZ-9 hace 3m": "EA4XYZ-9 3m ago", "HR": "RH",
+    "3h -1.4 baja": "3h -1.4 falling", "uso canal": "channel use", "tu TX 2.4%": "your TX 2.4%",
+    "Baliza ahora": "Beacon now", "Modo": "Mode", "Potencia": "Power", "Baliza cada": "Beacon every",
+    "Ruta": "Path", "1 salto": "1 hop", "Pantalla": "Display", "Brillo": "Brightness", "Medio": "Medium",
+    "Girar pantalla": "Flip display", "Reiniciar": "Restart", "Salir": "Exit",
+    "Pulsa para cancelar": "Press to cancel", "ENVIADO": "SENT", "SOS RECIBIDO": "SOS RECEIVED",
+    "Pulsa: visto": "Press: seen", "SOS oído": "SOS heard", "Solo escucha": "Listen only",
+    "BALIZA": "BEACON", "Enviar baliza": "Send beacon", "Enviada": "Sent",
+    "Sin posición o TX": "No position or TX", "Apagado": "Off", "Siempre encendido": "Always on",
+    "MODO": "MODE", "Cambiar de modo": "Change mode", "Emergencia": "Emergency",
+    "Sin indicativo: ponlo en la web": "No callsign: set it in the web",
+}
+EN_RE = [(r"^en (\d+) s$", r"in \1 s"), (r"° SO$", "° SW"), (r"° O$", "° W"), (r"° NO$", "° NW")]
+
+
+def tr(s):
+    if LANG != "en":
+        return s
+    s = EN.get(s, s)
+    for a, b in EN_RE:
+        s = re.sub(a, b, s)
+    return s
+
+
 # ------------------------------------------------------------------ pantalla
 class Oled:
     def __init__(self, fuentes):
@@ -128,6 +159,7 @@ class Oled:
         return self.font.ascent
 
     def textW(self, s):
+        s = tr(s)
         w, ult = 0, None
         for ch in s.encode("latin-1"):
             gw, gh, gx, gy, dx, _ = self.font.glifo(ch)
@@ -138,6 +170,7 @@ class Oled:
         return w
 
     def text(self, x, y, s):  # setFontPosTop, como el firmware
+        s = tr(s)
         base = y + self.font.ascent + 1
         for ch in s.encode("latin-1"):
             gw, gh, gx, gy, dx, px = self.font.glifo(ch)
@@ -284,7 +317,7 @@ def p_inicio(o, call="EA1ABC-7", linea="Baliza en 1:42", bt=False):
     o.setFont("BODY")
     o.textCenter(34, "433.775 MHz SF12")
     o.textCenter(47, linea)
-    puntos(o, 5, 0)
+    puntos(o, 6, 0)
 
 
 def franja_rx(o, s):
@@ -307,7 +340,7 @@ def p_movimiento(o):
     compass(o, 111, 30, 15, 62)
     o.text(0, 38, "Alt 712m 062°")
     o.text(0, 51, "40.41678 -3.70379")
-    puntos(o, 5, 1)
+    puntos(o, 6, 1)
 
 
 def label(o, s, right=None):
@@ -326,7 +359,7 @@ def p_ultimo(o):
     o.setFont("BODY")
     o.text(0, 41, "12km -104dBm")
     o.text(0, 52, "SNR+6 directo")
-    puntos(o, 5, 2)
+    puntos(o, 6, 2)
 
 
 def p_lista(o):
@@ -338,7 +371,7 @@ def p_lista(o):
         o.text(0, y, c)
         o.textRight(100, y, d)
         o.textRight(W, y, a)
-    puntos(o, 5, 3)
+    puntos(o, 6, 3)
 
 
 def p_digi(o):
@@ -351,7 +384,7 @@ def p_digi(o):
     o.text(w + 4, 25, "17 dupl.")
     o.text(0, 39, "Último repetido:")
     o.text(0, 51, "EA4XYZ-9 hace 3m")
-    puntos(o, 5, 2)
+    puntos(o, 6, 3)
 
 
 def p_meteo(o):
@@ -366,7 +399,32 @@ def p_meteo(o):
     o.text(W - 12, 21, "HR")
     o.text(0, 39, "1016.2 hPa")
     o.text(0, 51, "3h -1.4 baja")
-    puntos(o, 5, 3)
+    puntos(o, 7, 4)
+
+
+# Uso del canal por tramo de 72 s en la última hora (fijo, para que la imagen no cambie)
+CANAL_HIST = [14, 18, 21, 17, 12, 9, 15, 22, 24, 19, 13, 8, 6, 9, 14, 20, 26, 23, 16, 11, 7, 5, 4, 8,
+              12, 15, 13, 10, 7, 6, 9, 13, 17, 21, 19, 14, 10, 8, 11, 16, 22, 28, 24, 18, 15, 19, 23, 20, 16, 18]
+
+
+def p_canal(o):
+    barra(o)
+    o.setFont("HUGE")
+    b = "18%"
+    o.text(0, 13, b)
+    x = o.textW(b) + 5
+    o.setFont("BODY")
+    o.text(x, 14, "uso canal")
+    o.text(x, 25, "tu TX 2.4%")
+    y0, h = 59, 20
+    for i, v in enumerate(CANAL_HIST):
+        bh = max(1, round(h * min(v, 40) / 40))
+        o.box(i * 2, y0 - bh + 1, 1, bh)
+    for px in range(0, 100, 4):
+        o.set(px + 1, y0 - (h * 25 // 40) + 1)
+    o.textRight(W, 42, "25%")
+    o.textRight(W, 52, "1h")
+    puntos(o, 6, 4)
 
 
 def p_sistema(o):
@@ -376,7 +434,7 @@ def p_sistema(o):
     o.text(0, 25, "SX1262 20dBm")
     o.text(0, 37, "BT visible")
     o.text(0, 49, "0d02h37m v0.1.1b1")
-    puntos(o, 5, 4)
+    puntos(o, 6, 5)
 
 
 def menu(o, sel=2):
@@ -403,6 +461,7 @@ def menu(o, sel=2):
 
 
 def aviso(o, titulo, linea, dots):
+    titulo, linea = tr(titulo), tr(linea)  # antes de partir la línea en dos
     def capTop(cy):
         return cy - o.ascent() // 2 - 1
     o.rframe(0, 0, W, 64, 4)
@@ -482,7 +541,7 @@ def p_sos_rx(o, s=SOSRX):
     o.setFont("BODY")
     o.text(0, 41, f"{s['km']:.1f}km {s['brg']:03.0f}° {cardinal(s['brg'])}")
     o.text(0, 52, f"{s['lat']:.5f} {s['lon']:.5f}")
-    puntos(o, 6, 0)
+    puntos(o, 7, 0)
 
 
 PANTALLAS = {
@@ -498,6 +557,7 @@ PANTALLAS = {
     "lista": p_lista,
     "digi": p_digi,
     "meteo": p_meteo,
+    "canal": p_canal,
     "sistema": p_sistema,
     "menu": menu,
     "aviso-baliza-pulsando": lambda o: aviso(o, "BALIZA", "Enviar baliza", 2),
@@ -534,8 +594,15 @@ def guardar(o, ruta, escala=4):
 
 
 def main():
-    if len(sys.argv) > 1:
-        ruta = sys.argv[1]
+    global LANG
+    args = sys.argv[1:]
+    if "--lang" in args:
+        i = args.index("--lang")
+        LANG = args[i + 1]
+        del args[i:i + 2]
+    salida = SALIDA + ("-" + LANG if LANG != "es" else "")
+    if args:
+        ruta = args[0]
     else:
         cands = glob.glob(os.path.join(RAIZ, ".pio", "libdeps", "*", "U8g2", "src", "clib", "u8g2_fonts.c"))
         if not cands:
@@ -545,12 +612,12 @@ def main():
     fuentes = {k: Fuente(cargar_fuente(src, v)) for k, v in {
         "BODY": "u8g2_font_6x10_tf", "TITLE": "u8g2_font_helvB12_tf", "POPT": "u8g2_font_helvB10_tf",
         "BIG": "u8g2_font_helvB14_tf", "HUGE": "u8g2_font_helvB18_tf"}.items()}
-    os.makedirs(SALIDA, exist_ok=True)
+    os.makedirs(salida, exist_ok=True)
     for nombre, f in PANTALLAS.items():
         o = Oled(fuentes)
         f(o)
-        guardar(o, os.path.join(SALIDA, nombre + ".png"))
-    print(len(PANTALLAS), "pantallas en", SALIDA)
+        guardar(o, os.path.join(salida, nombre + ".png"))
+    print(len(PANTALLAS), "pantallas en", salida)
 
 
 if __name__ == "__main__":

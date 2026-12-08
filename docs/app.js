@@ -407,6 +407,8 @@ const monitor = {
       [T('Sensor'), sen.type === 'none' ? '—' : `${sen.type} ${sen.t?.toFixed(1) ?? ''}°C ${sen.h != null ? sen.h.toFixed(0) + '%' : ''} ${sen.p?.toFixed(1) ?? ''} hPa`],
       ['RX / TX / Digi', `${c.rx} / ${c.tx} / ${c.digi}`], [T('En marcha'), fmtUptime(s.uptime)],
     ];
+    // Firmware desde la 0.1.1 beta 2: uso del canal en la última hora
+    if (s.air) tiles.splice(6, 0, [T('Canal (1 h)'), T('{0} % uso · tu TX {1} %', s.air.ch.toFixed(1), s.air.tx.toFixed(1))]);
     $('#stats').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b></b></div>`).join('');
     $$('#stats .tile b').forEach((el, i) => (el.textContent = tiles[i][1]));
   },

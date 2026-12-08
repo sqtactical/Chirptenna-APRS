@@ -1,0 +1,158 @@
+<p align="center"><img src="docs/img/logo-aprs.svg" alt="Chirptenna LoRa APRS" width="420"></p>
+
+<p align="center"><a href="README.md">Español</a> · <b>English</b></p>
+
+# Chirptenna LoRa APRS (nRF52840)
+
+LoRa APRS firmware for nRF52840 boards, with the **same pinout as Meshtastic**.
+It works as a **tracker**, **digipeater**, **tracker + digi** or **listen only**, and the mode can
+be changed on the fly. It is configured from a web page (GitHub Pages) over USB or Bluetooth.
+
+**User manual:** [`manual/manual-en.pdf`](manual/manual-en.pdf) in English and
+[`manual/manual.pdf`](manual/manual.pdf) in Spanish (both also on the web). It covers installation,
+configuration, the button and every element on the display.
+
+## Features
+
+| Feature | Details |
+|---|---|
+| Radios | SX1262 / SX1268 / LLCC68, SX127x, LR1121, LR2021 and SX1280. The chip is detected at boot, as in Meshtastic |
+| 2.4 GHz (experimental) | LR1121 (13 dBm), LR2021 (12 dBm) and SX1280 (13 dBm), with Jentastic's settings: maximum power per band, `*_RF_SWITCH_SUBGHZ` / `*_RF_SWITCH_2_4GHZ` switches and a full `begin()` when changing band. Preset 2427 MHz · 812.5 kHz · SF12 · CR 4/5 (like Meshtastic's LORA_24). Bandwidths at 2.4 GHz: 203.125 (manual only, TCXO only: without one the drift is out of tolerance), 406.25, 812.5 and 1625 kHz (SX1280 only). There is no standard: only devices with the same setting hear each other. If the chip lacks the configured band, it listens on its own and does not transmit |
+| Pro Micro DIY | Besides the SX126x/LR1121, it accepts an SX1280 on the same socket with **TXEN on P1.06** and RXEN on P0.17 (`tools/boards.json`) |
+| RadioLib | The same as Jentastic: commit `5878f990` plus its DIO7 patch (2.4 GHz PA of the NiceRF LR2021). The LR2021 start-up mirrors Jentastic's: configurable DIO IRQ, TCXO with retry, XOSC in standby, per-DIO RF table and RX boosted gain |
+| Pinout | `variant.h` / `variant.cpp` / `rfswitch.h` downloaded as-is from Meshtastic, or from Jentastic for the LR2021 boards |
+| Updates | From the web, no RESET or file dragging: the web restarts the board into the serial bootloader and writes the firmware (same protocol as `adafruit-nrfutil`). The first install is via `.uf2` |
+| Persistent settings | Stored in internal flash (LittleFS) and **kept across updates**. There is no file system image to reflash: everything is changed live over USB or Bluetooth |
+| TX lock | Without a valid callsign the device only listens and cannot switch to a transmitting mode: the web, the `mode` and `set` commands and the button all prevent it |
+| Modes | Tracker (SmartBeaconing or fixed interval), Digipeater (WIDE1-1 fill-in, optional WIDEn-N, alias, duplicate control), Tracker+Digi, RX only |
+| Path | Menu on the web and on the device: `WIDE1-1` (default), `WIDE1-1,WIDE2-1`, `WIDE1-1,WIDE2-2` or direct; on the web, also a custom one |
+| Assistant | Cricky, the web's cricket: explains in one sentence what you change (mode, path, SSID, region…); muted with one click |
+| Languages | Firmware in Spanish or English, chosen at build time (`-DCHIRP_LANG_EN`, `TR()` macro in `src/lang.h`): CI builds both, the English one as `chirptenna-aprs-<board>-en.uf2`, and the web offers them in a drop-down. Web in Spanish and English (`docs/idiomas/`; the Spanish text is the key, so adding a language is one more file, its `<script>` and a line in `IDIOMAS` in `docs/i18n.js`). Manual and README in both languages |
+| Mode change | Web, `mode` command, display menu or **4 presses** of the button (Tracker → Digi → Tracker+Digi → RX only) |
+| GPS | TinyGPSPlus on `Serial1`, power MOSFET/pin control (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Four modes: on (can be turned off with 3 presses or the menu), power saving (only for each beacon), **always on** (web only, for boards or modules with no way to switch it off) and no GPS. Boards without `PIN_GPS_EN` or `PIN_GPS_STANDBY` always treat it as "always on" |
+| Battery | Same macros as Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) and LiPo OCV curve. Optional **low-battery protection** with hysteresis (default: stops transmitting below 3.2 V and resumes above 3.4 V, for solar devices); it keeps listening and SOS still goes out |
+| KISS TNC over BLE | Standard BLE-KISS service (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, RadioMail… use the device as a modem. What the app sends respects the TX lock and the battery protection. APRSdroid does not work yet (classic Bluetooth only) |
+| I2C sensors | BME280, BMP280, BME680 (auto-detected at 0x76 and 0x77). Telemetry in the comment or a weather beacon (`_`) in digi mode |
+| I2C OLED | SSD1306 / SH1106 128x64 (0x3C and 0x3D). Pages depending on the mode: home, movement (tracker with GPS), last heard, heard list, digi, weather (with sensor), channel (channel use and own TX over the last hour, with a graph, like Meshtastic's ChUtil / AirUtilTX) and system. Menu, framed pop-ups and automatic switch-off |
+| Configuration | JSON in internal flash, JSON-line protocol over USB (Web Serial) and BLE (Nordic UART, Web Bluetooth) |
+| Extras | APRS messages from the web, live packet monitor, settings export and import |
+
+## Button
+
+| Presses | Action |
+|---|---|
+| 1 | Next page (with the display off, it only turns it on) |
+| 2 | Beacon now |
+| 3 | GPS on / off (does nothing in "always on") |
+| 4 | Next mode: Tracker → Digi → Tracker+Digi → RX only |
+| 5 or more | **SOS**: 5 s countdown and Mic-E emergency beacon. Any press cancels it. It also works without a callsign (`sos.noCall` option, on by default): it goes out as `SOSxxx` with the text "SOS sin indicativo" (or "SOS no callsign" in the English firmware) and a 10 s countdown; it is the only thing transmitted without a callsign |
+| (SOS, network) | SOS always uses path `WIDE1-1,WIDE2-2` and is sent 3 times (0, 45 and 90 s; one press stops the repeats). A digi always repeats any SOS once, even when the normal rules would not, without lengthening the path |
+| (SOS heard) | When someone else's SOS is heard (Mic-E *Emergency*), the display flashes with callsign, distance, bearing and coordinates, and the LED double-flashes. One press marks it as seen and it stays as the first page |
+| Long (1 s) | Opens the menu. Inside: short = next option, long = change or choose |
+
+From the second press, the display shows a pop-up with one dot per press and what it will do, so you
+can check it counted them right. About 350 ms after the last press the command runs, the pop-up
+shows the result and the LED (`PIN_LED1`, the red one on the Pro Micro) blinks as many times as
+presses were recognised, so it can also be used without a display. On boards without a display, the
+long press changes the mode.
+
+Menu: beacon now, mode, power, beacon interval, path, GPS (Off / On / Saver), display timeout,
+brightness, flip display, Bluetooth, restart and exit. It closes by itself after 20 s.
+
+## Building
+
+Requirements: Python 3.10 to 3.14 (PlatformIO does not support 3.15 yet) and Git.
+
+```bash
+pip install platformio
+python tools/fetch_meshtastic_variant.py --all     # downloads the variants in tools/boards.json
+pio pkg install                                    # before building: this applies the DIO7 patch
+pio run -e nrf52_promicro_diy_tcxo
+```
+
+English firmware: set `PLATFORMIO_BUILD_FLAGS=-DCHIRP_LANG_EN` before `pio run`.
+
+On Windows, build from a short path (for example `C:\src\chirptenna-aprs`): with long paths the ARM
+toolchain fails when creating the `.o` files.
+
+Adding another board (use the folder name in `variants/nrf52840/`):
+
+```bash
+python tools/fetch_meshtastic_variant.py my_board --path rak_wismeshtag
+python tools/fetch_meshtastic_variant.py my_lr2021 --path rak3401_lr2021 --repo jentastic
+```
+
+And add it to `tools/boards.json` so CI builds it.
+If a variant does not declare a chip, `src/board.h` assumes SX1262.
+
+Variants are downloaded from a fixed Meshtastic and Jentastic commit (`MESHTASTIC_PIN` and
+`JENTASTIC_PIN` in `tools/fetch_meshtastic_variant.py`), so an upstream change does not break the
+build. To try the latest version: `MESHTASTIC_REF=master` or `JENTASTIC_REF=main`.
+
+The logo and the web icons are generated with `python tools/generar_logo_aprs.py` (numpy and
+matplotlib), which writes to `docs/img/`.
+
+The manuals are built with [Tectonic](https://tectonic-typesetting.github.io/):
+`tectonic manual/manual.tex` (Spanish) and `tectonic manual/manual-en.tex` (English). Their images
+are generated with `python tools/manual/pantallas_oled.py` (the OLED screens, pixel by pixel with the
+U8g2 fonts; add `--lang en` for the English ones; if you change `src/display.cpp`, change it there
+too) and `python tools/manual/grillos.py` (the crickets). The PDFs are in the repository and CI
+publishes them on the web and in the releases.
+
+## Web (GitHub Pages)
+
+`docs/` is the configurator. The `.github/workflows/build.yml` action builds every board in both
+languages, generates the `.uf2` files, creates `docs/firmware/manifest.json` and publishes to Pages.
+With a `v*` tag it also creates a release. In the repo: *Settings → Pages → Source: GitHub Actions*.
+
+- **First install:** download the `.uf2` → double-press RESET → drag it to the USB drive.
+  The `.uf2` files are on the web, in the *releases* and, just in case, in the repository's
+  [`firmware/`](firmware/) folder (CI updates it on every version).
+- **Updates:** *Install → Update firmware* tab. The web asks the board to enter the serial
+  bootloader (`{"cmd":"dfu","mode":"serial"}`, or the 1200-baud reset if it does not respond).
+  Then the browser asks you to pick the bootloader's new port (Chrome requires that click) and writes
+  `chirptenna-aprs-<board>.bin` + `.dat` (or `…-en.bin` / `.dat`), which CI extracts from the
+  PlatformIO DFU package.
+
+## Protocol (USB / BLE)
+
+One JSON line per message. See `src/comms.h`. Examples:
+
+```json
+{"cmd":"get"}
+{"cmd":"set","config":{"callsign":"EA1ABC","ssid":9,"tx":true,"mode":"tracker"}}
+{"cmd":"mode","mode":"digi"}
+{"cmd":"msg","to":"EA7XYZ-7","text":"hello"}
+```
+
+## Important notes
+
+- **Without a valid callsign it never transmits**: this is the factory default.
+- **LLCC68**: does not support SF12 at 125 kHz. It will not work with the European preset (SF12);
+  use an SX1262.
+- **LR2021**: the RAK3401 custom PA table (`LR2021_CUSTOM_PA_TABLE`, `pa_table.h` in Jentastic) and
+  multi-SF have not been ported. Power uses RadioLib's default table.
+- **2.4 GHz**: licence-free, the ISM band allows 100 mW EIRP (20 dBm including the antenna). With a
+  licence, the 13 cm band. Avoid 2400–2410 MHz (QO-100 satellite uplink).
+- **SX1280 with an amplifier (E28-2G4M27S and similar)**: the chip must not exceed **1 dBm** or the
+  PA burns out. The `radio.pa24` option ("the module has an amplifier") is on by default and limits
+  the SX1280 to `SX128X_PA_MAX_POWER` (1 dBm), also on first boot. Untick it only with modules
+  without an amplifier (e.g. E28-2G4M12S, up to 13 dBm).
+- **Power**: negative dBm are accepted down to each chip's minimum (SX126x −9, LR1121 −17 / −18 at
+  2.4 GHz, LR2021 −9 / −19, SX1280 −18; SX127x from +2 on the PA_BOOST output).
+- **Tocall**: `APZCHT` (experimental) is used. For a public release, request one in
+  [aprsorg/aprs-deviceid](https://github.com/aprsorg/aprs-deviceid).
+- **XIAO nRF52840**: does not build for now. Its variant needs the linker script and the SoftDevice
+  S140 v7 headers that Meshtastic keeps in `src/platform/nrf52/`.
+- T-Echo and Heltec T114 use e-ink/TFT displays that this firmware does not drive (I2C OLED only).
+
+## License
+
+AGPL-3.0-or-later (see [LICENSE](LICENSE)).
+
+This project builds on other people's work, and says so: **[CREDITOS.md](CREDITOS.md)** (in Spanish)
+details which code was taken or adapted from [Meshtastic](https://github.com/meshtastic/firmware)
+(GPL-3.0) and [Jentastic](https://github.com/derpyspike/jentastic) (AGPL-3.0), which ideas come from
+[CA2RXU's LoRa APRS Tracker / iGate](https://github.com/richonguzman/LoRa_APRS_Tracker) (GPL-3.0) and
+[EA7JRS's APRS LoRa+](https://github.com/EA7JRS/APRS-LoRa-Plus) (GPL-3.0), and each library's
+license. Thanks to all of them.

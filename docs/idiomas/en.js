@@ -132,7 +132,7 @@ window.CHIRP_I18N.en = {
   "Para (EA1ABC-7)": "To (EA1ABC-7)",
   "Mensaje APRS": "APRS message",
   "Enviar": "Send",
-  "Manual de usuario (PDF)": "User manual (PDF, Spanish)",
+  "Manual de usuario (PDF)": "User manual (PDF)",
   "· Web Serial / Web Bluetooth requieren Chrome o Edge": "· Web Serial / Web Bluetooth need Chrome or Edge",
 
   "Esta placa no puede apagar el GPS: solo «Siempre encendido» o «Sin GPS».": "This board cannot turn the GPS off: only “Always on” or “No GPS”.",
@@ -152,6 +152,8 @@ window.CHIRP_I18N.en = {
   "Batería": "Battery",
   "sin TX": "no TX",
   "En marcha": "Uptime",
+  "Canal (1 h)": "Channel (1 h)",
+  "{0} % uso · tu TX {1} %": "{0} % busy · your TX {1} %",
   "Descargar {0} (v{1})": "Download {0} (v{1})",
   "No hay firmware publicado todavía": "No firmware published yet",
   "Necesitas Chrome o Edge en escritorio (Web Serial).": "You need Chrome or Edge on desktop (Web Serial).",

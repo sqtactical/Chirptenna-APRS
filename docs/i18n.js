@@ -54,6 +54,8 @@ const I18N = (() => {
       const pre = n.nodeValue.match(/^\s*/)[0], post = n.nodeValue.match(/\s*$/)[0];
       n.nodeValue = pre + cat[k] + post;
     }
+    // Enlaces con versión en otro idioma (el manual): data-href-<idioma>
+    for (const el of raiz.querySelectorAll(`[data-href-${lang}]`)) el.setAttribute('href', el.getAttribute(`data-href-${lang}`));
     for (const a of ['placeholder', 'title', 'aria-label', 'alt'])
       for (const el of raiz.querySelectorAll(`[${a}]`)) {
         const t = cat[norm(el.getAttribute(a))];
