@@ -30,6 +30,7 @@ static void enqueue(const String& tnc2, uint32_t delayMs) {
 static bool transmit(const String& tnc2, const char* kind, bool sos = false) {
   // bandOk: p.ej. 2,4 GHz configurado en un SX1262 -> sólo escucha en su banda
   if ((!sos && !ConfigStore::canTransmit()) || !Radio::ready() || !Radio::bandOk()) return false;
+  if (!sos && st.lowBat) return false;  // batería baja: solo el SOS
   Aprs::Packet p;
   if (Aprs::parse(tnc2, p)) Digi::remember(Aprs::dupeHash(p));
 #ifdef PIN_LED1
@@ -298,7 +299,7 @@ static void trackerTick() {
 }
 
 int secondsToBeacon() {
-  if (!ConfigStore::canTransmit()) return -1;
+  if (!ConfigStore::canTransmit() || st.lowBat) return -1;
   uint32_t rate;
   if (cfg.mode == OpMode::Digi) {
     rate = cfg.digi.interval;
@@ -432,6 +433,7 @@ static void handleRx() {
   st.lastSnr = snr;
   addHeard(p, rssi, snr);
   Comms::emitRx(st.lastRx, rssi, snr);
+  Comms::kissRxPacket(p);
 #ifdef PIN_LED1
   digitalWrite(PIN_LED1, LED_STATE_ON);
   delay(20);
@@ -445,7 +447,7 @@ static void handleRx() {
   if (digiOn && dupe) st.dupes++;
   Display::onRx(p.src, st.heard[0].distKm);
   checkSosRx(p, rssi);
-  if (!digiOn || dupe || !ConfigStore::canTransmit()) return;
+  if (!digiOn || dupe || !ConfigStore::canTransmit() || st.lowBat) return;
 
   Aprs::Packet out;
   if (Aprs::isEmergency(p)) {
@@ -799,6 +801,30 @@ static void sosRxTick() {
 #endif
 }
 
+// Protección de batería baja con histéresis: por debajo de lowV deja de transmitir y no
+// vuelve hasta superar resumeV (con placa solar, evita encender y apagar en bucle).
+// Sin lectura de batería (percent < 0) no hace nada.
+static void batteryGuard() {
+  float v = Battery::volts();
+  if (!cfg.battery.lowCut || Battery::percent() < 0) {
+    st.lowBat = false;
+    return;
+  }
+  char b[48];
+  if (!st.lowBat && v < cfg.battery.lowV) {
+    st.lowBat = true;
+    snprintf(b, sizeof(b), "Bateria baja (%.2f V): sin TX hasta %.2f V", v, cfg.battery.resumeV);
+    Comms::log(b);
+    Display::flash("BATERÍA BAJA", "Sin transmitir");
+  } else if (st.lowBat && v >= cfg.battery.resumeV) {
+    st.lowBat = false;
+    st.lastBeaconMs = 0;  // baliza en cuanto se pueda
+    snprintf(b, sizeof(b), "Bateria recuperada (%.2f V): TX de nuevo", v);
+    Comms::log(b);
+    Display::flash("BATERÍA", "Transmite de nuevo");
+  }
+}
+
 void loop() {
   static uint32_t tBat = 0, tSens = 0;
   handleRx();
@@ -811,12 +837,12 @@ void loop() {
   sosRxTick();
   digiPosTick();
   symbolTick();
-  if (ConfigStore::canTransmit()) {
+  if (ConfigStore::canTransmit() && !st.lowBat) {
     if (cfg.mode == OpMode::Digi) digiTick();
     else trackerTick();
   }
   uint32_t now = millis();
-  if (now - tBat > 10000) { tBat = now; Battery::update(); }
+  if (now - tBat > 10000) { tBat = now; Battery::update(); batteryGuard(); }
   if (now - tSens > 30000) { tSens = now; Sensors::update(); }
   Display::update();  // se autolimita: inmediato tras pulsar, 1 Hz en reposo, 5 Hz en SOS
 }

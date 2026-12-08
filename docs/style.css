@@ -135,6 +135,8 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20p
 .inline select { flex: 1; min-width: 0; }
 footer a { color: inherit; }
 
+.lang-sel { width: auto; height: 32px; padding: 0 .4rem; border-radius: 8px; font-size: .85rem; cursor: pointer; }
+
 /* Cricky, el grillo asistente (grillo.js): abajo a la derecha, sin tapar los botones de guardar */
 #grillo { position: fixed; right: 14px; bottom: 14px; z-index: 8; display: flex; flex-direction: column;
   align-items: flex-end; gap: 6px; max-width: min(340px, calc(100vw - 28px)); pointer-events: none; }

@@ -36,6 +36,8 @@ struct Status {
   uint32_t lastBeaconMs = 0;
   String lastTx;
   SosHeard sosRx;
+  // Batería baja (protección con histéresis activada): sin TX salvo el SOS propio
+  bool lowBat = false;
 };
 
 extern Status st;

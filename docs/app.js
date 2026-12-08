@@ -38,8 +38,8 @@ function updateGps() {
   const noSwitch = !!h && h.gpsSwitch === false;
   for (const v of ['1', '2']) sel.querySelector(`option[value="${v}"]`).disabled = noSwitch;
   if (noSwitch && (sel.value === '1' || sel.value === '2')) sel.value = '3';
-  $('#gpsHint').textContent = (noSwitch ? 'Esta placa no puede apagar el GPS: solo «Siempre encendido» o «Sin GPS». ' : '') +
-    (GPS_HINT[sel.value] || '');
+  $('#gpsHint').textContent = (noSwitch ? T('Esta placa no puede apagar el GPS: solo «Siempre encendido» o «Sin GPS».') + ' ' : '') +
+    T(GPS_HINT[sel.value] || '');
 }
 
 // Banda de la frecuencia del formulario: tope de potencia del chip en esa banda y avisos
@@ -67,8 +67,8 @@ function updateBand() {
   const bw = $('#bandWarn');
   bw.hidden = !missing;
   if (missing)
-    bw.textContent = `La radio de esta placa (${h.radio}) no tiene ${g24 ? '2,4 GHz' : 'sub-GHz'}: ` +
-      'con esta frecuencia solo escuchará en su banda y no transmitirá.';
+    bw.textContent = T('La radio de esta placa ({0}) no tiene {1}: con esta frecuencia solo escuchará en su banda y no transmitirá.',
+      h.radio, g24 ? '2,4 GHz' : 'sub-GHz');
   $('#preset option[value="g24"]').disabled = !!bands && bands.g24 === undefined;
   // 1625 kHz sólo existe en el SX1280 (sin placa conectada se deja elegir)
   const bwSel = $('[name="radio.bw"]');
@@ -160,8 +160,8 @@ const app = {
   hello: null,
 
   async connect(kind) {
-    if (kind === 'serial' && !('serial' in navigator)) return alert('Tu navegador no soporta Web Serial. Usa Chrome o Edge en escritorio.');
-    if (kind === 'ble' && !('bluetooth' in navigator)) return alert('Tu navegador no soporta Web Bluetooth. Usa Chrome (también en Android).');
+    if (kind === 'serial' && !('serial' in navigator)) return alert(T('Tu navegador no soporta Web Serial. Usa Chrome o Edge en escritorio.'));
+    if (kind === 'ble' && !('bluetooth' in navigator)) return alert(T('Tu navegador no soporta Web Bluetooth. Usa Chrome (también en Android).'));
     try {
       this.t = kind === 'serial' ? new SerialTransport() : new BleTransport();
       await this.t.open((l) => this.onLine(l));
@@ -171,7 +171,7 @@ const app = {
       await this.cmd({ cmd: 'status' });
     } catch (e) {
       this.t = null;
-      if (e.name !== 'NotFoundError') alert('No se pudo conectar: ' + e.message);
+      if (e.name !== 'NotFoundError') alert(T('No se pudo conectar: {0}', e.message));
     }
   },
 
@@ -187,7 +187,7 @@ const app = {
 
   setConn(on, how) {
     const s = $('#connState');
-    s.textContent = on ? `Conectado (${how})` : 'Desconectado';
+    s.textContent = on ? T('Conectado ({0})', how) : T('Desconectado');
     s.className = 'pill ' + (on ? 'on' : 'off');
     $('#btnSerial').hidden = on; $('#btnBle').hidden = on; $('#btnDisconnect').hidden = !on;
     $('#btnDfu').disabled = !on;
@@ -223,8 +223,8 @@ const app = {
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
-      case 'ok': toast('✔ ' + (m.msg || 'hecho')); break;
-      case 'error': toast('✖ ' + (m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
+      case 'ok': toast('✔ ' + T(m.msg || 'hecho')); break;
+      case 'error': toast('✖ ' + T(m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
     }
   },
 };
@@ -236,11 +236,11 @@ const form = {
   init() {
     const ssid = $('[name="ssid"]');
     const ssidHelp = { 0: '(ninguno)', 5: 'otras redes', 7: 'portátil', 9: 'coche', 10: 'internet/digi', 13: 'meteo', 14: 'camión' };
-    for (let i = 0; i <= 15; i++) ssid.add(new Option(`-${i} ${ssidHelp[i] || ''}`, i));
+    for (let i = 0; i <= 15; i++) ssid.add(new Option(`-${i} ${ssidHelp[i] ? T(ssidHelp[i]) : ''}`, i));
     const sf = $('[name="radio.sf"]');
     for (let i = 7; i <= 12; i++) sf.add(new Option(i, i));
     for (const sel of $$('[data-symbol]'))
-      for (const [t, s, n] of SYMBOLS) sel.add(new Option(`${n}  (${t}${s})`, t + s));
+      for (const [t, s, n] of SYMBOLS) sel.add(new Option(`${T(n)}  (${t}${s})`, t + s));
 
     $('#preset').addEventListener('change', (e) => {
       const p = PRESETS[e.target.value];
@@ -257,6 +257,7 @@ const form = {
     $('[name="callsign"]').addEventListener('input', () => this.updateVisibility());
     $('[name="tracker.smart"]').addEventListener('change', () => this.updateVisibility());
     $('[name="tracker.autoSymbol"]').addEventListener('change', () => this.updateVisibility());
+    $('[name="battery.lowCut"]').addEventListener('change', () => this.updateVisibility());
     // Path: menú con los habituales; «Otro…» muestra el campo libre
     const pathIn = this.input('path'), pathSel = $('#pathPreset');
     const syncPath = () => {
@@ -279,7 +280,7 @@ const form = {
         this.set('digi.lat', p.coords.latitude.toFixed(5));
         this.set('digi.lon', p.coords.longitude.toFixed(5));
         if (p.coords.altitude) this.set('digi.alt', Math.round(p.coords.altitude));
-      }, (e) => alert('No se pudo obtener la ubicación: ' + e.message));
+      }, (e) => alert(T('No se pudo obtener la ubicación: {0}', e.message)));
     });
     this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
   },
@@ -373,9 +374,11 @@ const form = {
     if (!app.t) return;
     const c = this.collect();
     if (this.mode() === 'digi' && !c.digi.useGps && !c.digi.lat && !c.digi.lon)
-      return alert('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).');
+      return alert(T('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).'));
+    if (c.battery.lowCut && !(c.battery.resumeV >= c.battery.lowV + 0.1))
+      return alert(T('El umbral para volver a transmitir tiene que ser al menos 0,1 V más alto que el de cortar.'));
     await app.cmd({ cmd: 'set', config: c });
-    toast('Configuración guardada');
+    toast(T('Configuración guardada'));
     avisar('guardado');
   },
 };
@@ -396,11 +399,11 @@ const monitor = {
   status(s) {
     const g = s.gps, b = s.battery, sen = s.sensor, c = s.counters;
     const tiles = [
-      ['Indicativo', s.call], ['Modo', s.tx ? s.mode : 'solo RX'], ['Radio', s.radio],
-      ['GPS', !g.on ? 'apagado' : g.fix ? `${g.sats} sat · ${g.speed?.toFixed(0) ?? 0} km/h` : `buscando (${g.sats})`],
-      ['Batería', b.pct >= 0 ? `${b.v.toFixed(2)} V · ${b.pct}%` : '—'],
-      ['Sensor', sen.type === 'none' ? '—' : `${sen.type} ${sen.t?.toFixed(1) ?? ''}°C ${sen.h != null ? sen.h.toFixed(0) + '%' : ''} ${sen.p?.toFixed(1) ?? ''} hPa`],
-      ['RX / TX / Digi', `${c.rx} / ${c.tx} / ${c.digi}`], ['En marcha', fmtUptime(s.uptime)],
+      [T('Indicativo'), s.call], [T('Modo'), s.tx ? s.mode : T('solo RX')], [T('Radio'), s.radio],
+      ['GPS', !g.on ? T('apagado') : g.fix ? `${g.sats} sat · ${g.speed?.toFixed(0) ?? 0} km/h` : T('buscando ({0})', g.sats)],
+      [T('Batería'), b.pct >= 0 ? `${b.v.toFixed(2)} V · ${b.pct}%${b.low ? ' · ' + T('sin TX') : ''}` : '—'],
+      [T('Sensor'), sen.type === 'none' ? '—' : `${sen.type} ${sen.t?.toFixed(1) ?? ''}°C ${sen.h != null ? sen.h.toFixed(0) + '%' : ''} ${sen.p?.toFixed(1) ?? ''} hPa`],
+      ['RX / TX / Digi', `${c.rx} / ${c.tx} / ${c.digi}`], [T('En marcha'), fmtUptime(s.uptime)],
     ];
     $('#stats').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b></b></div>`).join('');
     $$('#stats .tile b').forEach((el, i) => (el.textContent = tiles[i][1]));
@@ -436,11 +439,11 @@ async function loadBoards() {
     const upd = () => {
       const b = selectedBoard();
       $('#dlLink').href = 'firmware/' + b.file;
-      $('#dlLink').textContent = `Descargar ${b.file} (v${manifest.version})`;
+      $('#dlLink').textContent = T('Descargar {0} (v{1})', b.file, manifest.version);
     };
     sel.addEventListener('change', upd); upd();
   } catch {
-    sel.innerHTML = '<option>No hay firmware publicado todavía</option>';
+    sel.innerHTML = `<option>${T('No hay firmware publicado todavía')}</option>`;
     $('#dlLink').removeAttribute('href');
     $('#btnUpdate').disabled = true;
   }
@@ -460,26 +463,26 @@ const updater = {
   },
   // Paso 1: descarga el firmware y reinicia la placa en el bootloader serie
   async start() {
-    if (!('serial' in navigator)) return alert('Necesitas Chrome o Edge en escritorio (Web Serial).');
+    if (!('serial' in navigator)) return alert(T('Necesitas Chrome o Edge en escritorio (Web Serial).'));
     const b = selectedBoard();
-    if (!b?.bin || !b?.dat) return alert('No hay paquete de actualización para esta placa.');
+    if (!b?.bin || !b?.dat) return alert(T('No hay paquete de actualización para esta placa.'));
     try {
-      this.setMsg(0, 'Descargando firmware…');
+      this.setMsg(0, T('Descargando firmware…'));
       const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
         new Uint8Array(await (await fetch('firmware/' + f, { cache: 'no-store' })).arrayBuffer())));
       this.firmware = { bin, dat };
       if (app.t instanceof SerialTransport) {
-        this.setMsg(0, 'Reiniciando la placa en modo actualización…');
+        this.setMsg(0, T('Reiniciando la placa en modo actualización…'));
         await NrfDfu.enterBootloader(null, app);
       } else {
-        this.setMsg(0, 'Elige el puerto de la placa (el de Chirptenna APRS)…');
+        this.setMsg(0, T('Elige el puerto de la placa (el de Chirptenna APRS)…'));
         const port = await navigator.serial.requestPort();
         await NrfDfu.enterBootloader(port);
       }
-      this.setMsg(0, 'Listo. Pulsa «2 · Elegir el puerto del bootloader» y selecciona el puerto nuevo que aparece.');
+      this.setMsg(0, T('Listo. Pulsa «2 · Elegir el puerto del bootloader» y selecciona el puerto nuevo que aparece.'));
       $('#btnPickBoot').hidden = false;
     } catch (e) {
-      if (e.name !== 'NotFoundError') this.setMsg(0, 'Error: ' + e.message);
+      if (e.name !== 'NotFoundError') this.setMsg(0, T('Error: {0}', e.message));
     }
   },
   // Paso 2: el bootloader aparece como otro puerto; el navegador exige elegirlo a mano
@@ -488,10 +491,10 @@ const updater = {
       const port = await navigator.serial.requestPort();
       $('#btnPickBoot').hidden = true;
       await NrfDfu.flash(port, this.firmware.bin, this.firmware.dat, (p, msg) => this.setMsg(p, msg));
-      toast('Firmware actualizado');
+      toast(T('Firmware actualizado'));
     } catch (e) {
       if (e.name === 'NotFoundError') return;
-      this.setMsg(null, 'Error: ' + e.message + '. Si la placa no arranca, usa la instalación por .uf2.');
+      this.setMsg(null, T('Error: {0}. Si la placa no arranca, usa la instalación por .uf2.', e.message));
       $('#btnPickBoot').hidden = false;
     }
   },
@@ -510,7 +513,7 @@ $('#btnDfu').onclick = () => app.cmd({ cmd: 'dfu', mode: 'uf2' });
 $('#btnUpdate').onclick = () => updater.start();
 $('#btnPickBoot').onclick = () => updater.flash();
 $('#btnReload').onclick = () => app.cmd({ cmd: 'get' });
-$('#btnFactory').onclick = () => confirm('¿Borrar toda la configuración del equipo?') && app.cmd({ cmd: 'factory' });
+$('#btnFactory').onclick = () => confirm(T('¿Borrar toda la configuración del equipo?')) && app.cmd({ cmd: 'factory' });
 $('#btnBeacon').onclick = () => app.cmd({ cmd: 'beacon' });
 $('#btnStatus').onclick = () => app.cmd({ cmd: 'status' });
 $('#btnClear').onclick = () => ($('#log').innerHTML = '');

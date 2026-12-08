@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #pragma once
 #include <Arduino.h>
+#include "aprs.h"
 
 // Protocolo de configuración: una línea JSON por mensaje, igual por USB (Web Serial)
 // y por BLE (Nordic UART Service, Web Bluetooth).
@@ -18,4 +19,6 @@ void emitTx(const String& tnc2, const char* kind);
 void emitStatus();
 void log(const String& msg);
 bool bleConnected();
+// TNC KISS por BLE: cada paquete oído va también a la app (si hay una suscrita)
+void kissRxPacket(const Aprs::Packet& p);
 }

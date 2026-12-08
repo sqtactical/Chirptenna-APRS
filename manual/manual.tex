@@ -314,6 +314,9 @@ cambias algo te cuenta en una frase qué hace y si te conviene; si lo pinchas, t
 pestaña en la que estás. Si te molesta, \web{No volver a mostrar}; lo recuperas con el enlace del pie
 de la página.}
 
+La web está en \textbf{español e inglés}: el selector de idioma, arriba junto al botón del tema, la
+cambia (y se acuerda para la próxima vez). Por defecto sale en el idioma del navegador.
+
 \subsection{Tu estación}
 \begin{itemize}
   \item \textbf{Indicativo}: el tuyo, sin SSID (por ejemplo \texttt{EA1ABC}). Sin él, solo escucha.
@@ -394,6 +397,29 @@ quema el amplificador. La casilla «el módulo lleva amplificador» viene marcad
 limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ejemplo E28-2G4M12S).
 \end{peligro}
 
+\subsection{Bluetooth y batería}
+\textbf{TNC KISS por Bluetooth} (marcado de fábrica): el equipo hace de módem para apps del móvil que
+siguen el estándar \emph{BLE-KISS}, como \textbf{aprs.fi} (iPhone y Android), PocketPacket o RadioMail.
+La app ve el mapa con lo que oye el equipo y envía por su radio tus balizas y mensajes. En la app,
+busca un TNC Bluetooth y elige el \emph{Chirptenna…}. Se aplica al reiniciar el equipo.
+
+\begin{nota}
+\textbf{APRSdroid todavía no sirve}: solo habla con TNC por Bluetooth clásico, y estas placas solo
+tienen Bluetooth LE. Lo que manda la app respeta las mismas reglas que el equipo: sin indicativo, en
+solo escucha o con la batería baja no sale nada.
+\end{nota}
+
+\textbf{Protección de batería baja} (desmarcada de fábrica): si la batería baja de
+\web{Dejar de transmitir por debajo de} (3,2~V), el equipo deja de transmitir hasta que sube de
+\web{Volver a transmitir por encima de} (3,4~V). Esa diferencia evita que se encienda y apague cada vez
+que pasa una nube por la placa solar. Mientras tanto sigue escuchando, la etiqueta de modo pone
+\texttt{BAT}, la página de inicio pone \emph{Batería baja: sin TX} y el SOS sale igual.
+
+\begin{consejo}
+Para un digi solar con LiPo, 3,2 y 3,4~V van bien. La segunda tiene que ser al menos 0,1~V más alta;
+la web no deja guardarlo de otra forma.
+\end{consejo}
+
 % ==================================================================
 \capitulo{El botón}{EL BOTÓN}
 \label{sec:boton}
@@ -461,7 +487,8 @@ pulsación. Vamos a mirarlas con lupa: cada número rojo señala una cosa y abaj
 \end{center}
 \begin{leyenda}
   \item \textbf{Modo}, en una etiqueta negra: \texttt{TRK} tracker, \texttt{DIGI} digipeater,
-        \texttt{T+D} tracker + digi, \texttt{RX} solo escucha (también si no hay indicativo).
+        \texttt{T+D} tracker + digi, \texttt{RX} solo escucha (también si no hay indicativo),
+        \texttt{BAT} sin transmitir por batería baja.
   \item \textbf{GPS}. Fijo: tiene posición. \textbf{Parpadeando}: está buscando satélites. Si no
         sale, el GPS está apagado.
   \item \textbf{Satélites} que ve el GPS ahora mismo.
@@ -631,7 +658,8 @@ Salir & Cierra el menú (también se cierra solo a los 20 s). \\ \bottomrule
 Algunos avisos que puedes ver: \emph{Sin posición o TX} (no hay GPS ni posición fija, o estás en
 solo escucha), \emph{Sin indicativo: ponlo en la web} (al intentar cambiar a un modo que transmite),
 \emph{Siempre encendido} (el GPS no se puede apagar en esta placa), \emph{Al reiniciar} (el
-Bluetooth cambiará tras reiniciar).
+Bluetooth cambiará tras reiniciar), \emph{BATERÍA BAJA / Sin transmitir} y \emph{BATERÍA / Transmite
+de nuevo} (protección de batería baja).
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}
@@ -954,7 +982,9 @@ fuentes reales del firmware, y los grillos también salen de un programa; los do
 Versión & Fecha & Cambios \\ \midrule
 0.1.0 & diciembre 2026 & Primera edición, con el firmware 0.1.0 beta. \\
 0.1.1 beta 1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
-  repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\ \bottomrule
+  repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\
+En desarrollo & diciembre 2026 & TNC KISS por Bluetooth LE (aprs.fi y otras apps BLE-KISS), protección de
+  batería baja con histéresis y web en inglés. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

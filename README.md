@@ -24,9 +24,11 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | Modos | Tracker (SmartBeaconing o intervalo fijo), Digipeater (WIDE1-1 fill-in, WIDEn-N opcional, alias, control de duplicados), Tracker+Digi, Solo RX |
 | Path | Menú en la web y en el equipo: `WIDE1-1` (de fábrica), `WIDE1-1,WIDE2-1`, `WIDE1-1,WIDE2-2` o directo; en la web, también uno a mano |
 | Asistente | Cricky, el grillo de la web: comenta en una frase lo que cambias (modo, path, SSID, región…); se silencia de un clic |
+| Idiomas | Web en español e inglés (`docs/idiomas/`; el texto español es la clave, así que añadir un idioma es un fichero más, su `<script>` y una línea en `IDIOMAS` de `docs/i18n.js`) |
 | Cambio de modo | Web, comando `mode`, menú de la pantalla o **4 pulsaciones** del botón (Tracker → Digi → Tracker+Digi → Solo RX) |
 | GPS | TinyGPSPlus por `Serial1`, control del MOSFET/pin de alimentación (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Cuatro modos: encendido (apagable con 3 pulsaciones o el menú), ahorro (solo para cada baliza), **siempre encendido** (solo desde la web, para placas o módulos sin forma de apagarlo) y sin GPS. Las placas sin `PIN_GPS_EN` ni `PIN_GPS_STANDBY` lo tratan siempre como «siempre encendido» |
-| Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo |
+| Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo. **Protección de batería baja** opcional con histéresis (de fábrica: deja de transmitir por debajo de 3,2 V y vuelve por encima de 3,4 V, para equipos solares); sigue escuchando y el SOS sale igual |
+| TNC KISS por BLE | Servicio BLE-KISS estándar (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, RadioMail… usan el equipo como módem. Lo que envía la app respeta el bloqueo de TX y la protección de batería. APRSdroid no sirve aún (solo Bluetooth clásico) |
 | Sensores I2C | BME280, BMP280, BME680 (autodetección en 0x76 y 0x77). Telemetría en el comentario o baliza meteo (`_`) en modo digi |
 | OLED I2C | SSD1306 / SH1106 128x64 (0x3C y 0x3D). Páginas según el modo: inicio, movimiento (tracker con GPS), último oído, lista de oídos, digi, meteo (con sensor) y sistema. Menú, avisos con marco y apagado automático |
 | Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |

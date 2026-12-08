@@ -6,6 +6,7 @@
 #include "board.h"
 #include "config.h"
 #include "display.h"
+#include "kiss.h"
 #include "peripherals.h"
 #include "radio.h"
 #include "state.h"
@@ -17,6 +18,59 @@ namespace Comms {
 static BLEUart bleuart;
 static String usbLine, bleLine;
 static const size_t MAX_LINE = 2048;
+
+// ---------------------------------------------------------------- TNC KISS por BLE
+// Spec BLE-KISS (github.com/hessu/aprs-specs, BLE-KISS-API.md): la usan la app de aprs.fi
+// (iOS y Android), PocketPacket, RadioMail... UUID en orden de bytes de BLE (al revés).
+static const uint8_t KTS_SERVICE[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,
+                                        0xc9, 0x46, 0x2a, 0xba, 0x01, 0x00, 0x00, 0x00};
+static const uint8_t KTS_TX[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,  // app -> TNC
+                                   0xc9, 0x46, 0x2a, 0xba, 0x02, 0x00, 0x00, 0x00};
+static const uint8_t KTS_RX[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,  // TNC -> app
+                                   0xc9, 0x46, 0x2a, 0xba, 0x03, 0x00, 0x00, 0x00};
+static BLEService kissSvc(KTS_SERVICE);
+static BLECharacteristic kissTx(KTS_TX), kissRx(KTS_RX);
+static Kiss::Decoder kissDec;
+// Lo que escribe la app llega en la tarea BLE: se guarda aquí y se procesa en poll()
+static uint8_t kissIn[1024];
+static volatile uint16_t kissHead = 0, kissTail = 0;
+
+static void onKissWrite(uint16_t, BLECharacteristic*, uint8_t* data, uint16_t len) {
+  for (uint16_t i = 0; i < len; ++i) {
+    uint16_t next = (kissHead + 1) % sizeof(kissIn);
+    if (next == kissTail) break;  // lleno: se pierde el resto (la app reenviará)
+    kissIn[kissHead] = data[i];
+    kissHead = next;
+  }
+}
+
+static bool kissOn() { return cfg.ble.enabled && cfg.ble.kiss; }
+
+void kissRxPacket(const Aprs::Packet& p) {
+  if (!kissOn() || !Bluefruit.connected() || !kissRx.notifyEnabled()) return;
+  uint8_t ax[340], k[2 * 340 + 3];
+  size_t n;
+  if (!Kiss::toAx25(p, ax, sizeof(ax), n)) return;  // p.ej. origen de más de 6 letras
+  size_t kn = Kiss::encode(ax, n, k, sizeof(k));
+  // notify() recorta a maxLen (244) antes de trocear según el MTU: los trozos, aquí
+  for (size_t i = 0; i < kn; i += 244) kissRx.notify(k + i, min((size_t)244, kn - i));
+}
+
+static void kissPoll() {
+  while (kissTail != kissHead) {
+    uint8_t b = kissIn[kissTail];
+    kissTail = (kissTail + 1) % sizeof(kissIn);
+    if (!kissDec.feed(b)) continue;
+    Aprs::Packet p;
+    if (!Kiss::fromAx25(kissDec.frame(), kissDec.length(), p)) {
+      log("KISS: trama no APRS, ignorada");
+      continue;
+    }
+    String tnc2 = Aprs::toTnc2(p);
+    bool ok = App::sendRaw(tnc2);
+    log(String(ok ? "KISS -> radio: " : "KISS sin enviar (solo RX, bateria o radio): ") + tnc2);
+  }
+}
 
 static void send(JsonDocument& doc) {
   String out;
@@ -81,6 +135,7 @@ void emitStatus() {
   JsonObject b = d["battery"].to<JsonObject>();
   b["v"] = Battery::volts();
   b["pct"] = Battery::percent();
+  b["low"] = st.lowBat;
   JsonObject s = d["sensor"].to<JsonObject>();
   s["type"] = Sensors::name();
   if (Sensors::hasTemp()) s["t"] = Sensors::tempC();
@@ -204,9 +259,24 @@ void begin() {
   snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X",(unsigned)(NRF_FICR->DEVICEADDR[0] & 0xFFFF));
   Bluefruit.setName(name);
   bleuart.begin();
+  if (kissOn()) {
+    kissSvc.begin();
+    kissTx.setProperties(CHR_PROPS_WRITE | CHR_PROPS_WRITE_WO_RESP);
+    kissTx.setPermission(SECMODE_NO_ACCESS, SECMODE_OPEN);
+    kissTx.setMaxLen(244);
+    kissTx.setWriteCallback(onKissWrite);
+    kissTx.begin();
+    kissRx.setProperties(CHR_PROPS_NOTIFY | CHR_PROPS_READ);
+    kissRx.setPermission(SECMODE_OPEN, SECMODE_NO_ACCESS);
+    kissRx.setMaxLen(244);
+    kissRx.begin();
+  }
   Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
   Bluefruit.Advertising.addTxPower();
-  Bluefruit.Advertising.addService(bleuart);
+  // Solo cabe un UUID de 128 bits en el anuncio: el de KISS, que es por el que buscan las
+  // apps. La web encuentra el equipo por el nombre y pide el NUS como servicio opcional.
+  if (kissOn()) Bluefruit.Advertising.addService(kissSvc);
+  else Bluefruit.Advertising.addService(bleuart);
   Bluefruit.ScanResponse.addName();
   Bluefruit.Advertising.restartOnDisconnect(true);
   Bluefruit.Advertising.setInterval(160, 800);  // 100 ms .. 500 ms
@@ -218,6 +288,7 @@ void poll() {
   while (Serial.available()) feed(usbLine, Serial.read());
   if (cfg.ble.enabled)
     while (bleuart.available()) feed(bleLine, bleuart.read());
+  if (kissOn()) kissPoll();
 }
 
 }  // namespace Comms

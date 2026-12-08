@@ -77,6 +77,7 @@ static void compass(int cx, int cy, int r, float deg) {
 
 static const char* modeShort() {
   if (!ConfigStore::canTransmit()) return "RX";
+  if (st.lowBat) return "BAT";  // batería baja: escucha, pero no transmite
   switch (cfg.mode) {
     case OpMode::Digi: return "DIGI";
     case OpMode::TrackerDigi: return "T+D";
@@ -154,6 +155,7 @@ static void pageHome() {
   textCenter(34, b);
   int s = App::secondsToBeacon();
   if (!ConfigStore::canTransmit()) snprintf(b, sizeof(b), "Solo escucha");
+  else if (st.lowBat) snprintf(b, sizeof(b), "Batería baja: sin TX");
   else if (s < 0) snprintf(b, sizeof(b), "Esperando GPS");
   else if (s == 0) snprintf(b, sizeof(b), "Baliza ahora");
   else snprintf(b, sizeof(b), "Baliza en %d:%02d", s / 60, s % 60);

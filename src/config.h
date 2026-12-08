@@ -77,14 +77,24 @@ struct Config {
     uint16_t fixTimeout = 120; // s: en ahorro, si no fija en este tiempo se omite la baliza
   } gps;
 
-  struct { float multiplier = 0; } battery;  // 0 = el de la variante
+  struct {
+    float multiplier = 0;      // 0 = el de la variante
+    // Protección de batería baja, con histéresis (para solar): por debajo de lowV deja de
+    // transmitir y no vuelve hasta pasar de resumeV. El SOS sale igualmente.
+    bool lowCut = false;
+    float lowV = 3.2f;
+    float resumeV = 3.4f;
+  } battery;
   struct {
     uint8_t type = 0;          // 0=auto 1=ssd1306 2=sh1106 3=ninguna
     uint16_t timeout = 60;     // s, 0 = siempre encendida
     bool flip = false;
     uint8_t contrast = 255;    // brillo OLED 0-255
   } display;
-  struct { bool enabled = true; } ble;
+  struct {
+    bool enabled = true;
+    bool kiss = true;          // TNC KISS por BLE (spec BLE-KISS: aprs.fi, PocketPacket...)
+  } ble;
   // SOS sin indicativo: en una emergencia cualquiera puede pedir ayuda con lo que tenga
   // (RR UIT 4.9). Sólo el SOS transmite; el origen es "SOS" + 3 cifras hex del chip.
   struct { bool noCall = true; } sos;

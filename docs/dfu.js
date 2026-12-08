@@ -82,7 +82,7 @@ const NrfDfu = (() => {
     async send(payload, timeoutMs = 1000) {
       const p = hciPacket(payload);
       await this.writer.write(p.bytes);
-      if ((await this.ack(timeoutMs)) < 0) throw new Error('El bootloader no responde (sin ACK)');
+      if ((await this.ack(timeoutMs)) < 0) throw new Error(T('El bootloader no responde (sin ACK)'));
     }
     async close() {
       try { await this.reader.cancel(); } catch {}
@@ -110,23 +110,23 @@ const NrfDfu = (() => {
     const link = new Link(port);
     await link.open();
     try {
-      onProgress(0, 'Iniciando…');
+      onProgress(0, T('Iniciando…'));
       // El borrado de flash tarda: el ACK del START puede llegar tarde
       const eraseMs = Math.max(500, (Math.floor(bin.length / PAGE) + 1) * 89.7);
       await link.send([...u32(START), ...u32(MODE_APP), ...u32(0), ...u32(0), ...u32(bin.length)],
         eraseMs + 2000);
       await sleep(eraseMs);
-      onProgress(0, 'Paquete de inicio…');
+      onProgress(0, T('Paquete de inicio…'));
       await link.send([...u32(INIT), ...dat, 0, 0]);
       const total = Math.ceil(bin.length / CHUNK);
       for (let i = 0; i < total; i++) {
         await link.send([...u32(DATA), ...bin.subarray(i * CHUNK, (i + 1) * CHUNK)]);
         if (i % 8 === 0) await sleep(110);  // escritura de página (4 KB) en flash
-        onProgress((i + 1) / total, `Grabando ${i + 1}/${total}`);
+        onProgress((i + 1) / total, T('Grabando {0}/{1}', i + 1, total));
       }
       await sleep(110);
       await link.send(u32(STOP), 3000);
-      onProgress(1, 'Hecho: la placa se reinicia con el firmware nuevo');
+      onProgress(1, T('Hecho: la placa se reinicia con el firmware nuevo'));
     } finally {
       await link.close();
     }

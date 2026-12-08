@@ -124,7 +124,11 @@ void toJson(JsonObject o) {
   g["baud"] = cfg.gps.baud;
   g["fixTimeout"] = cfg.gps.fixTimeout;
 
-  o["battery"]["multiplier"] = cfg.battery.multiplier;
+  JsonObject bt = o["battery"].to<JsonObject>();
+  bt["multiplier"] = cfg.battery.multiplier;
+  bt["lowCut"] = cfg.battery.lowCut;
+  bt["lowV"] = cfg.battery.lowV;
+  bt["resumeV"] = cfg.battery.resumeV;
 
   JsonObject s = o["display"].to<JsonObject>();
   s["type"] = cfg.display.type;
@@ -133,6 +137,7 @@ void toJson(JsonObject o) {
   s["contrast"] = cfg.display.contrast;
 
   o["ble"]["enabled"] = cfg.ble.enabled;
+  o["ble"]["kiss"] = cfg.ble.kiss;
   o["sos"]["noCall"] = cfg.sos.noCall;
 }
 
@@ -213,7 +218,17 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.gps.fixTimeout, g["fixTimeout"]);
     if (cfg.gps.fixTimeout < 30) cfg.gps.fixTimeout = 30;
   }
-  if (!o["battery"].isNull()) setNum(cfg.battery.multiplier, o["battery"]["multiplier"]);
+  JsonObjectConst bt = o["battery"];
+  if (!bt.isNull()) {
+    setNum(cfg.battery.multiplier, bt["multiplier"]);
+    setNum(cfg.battery.lowCut, bt["lowCut"]);
+    setNum(cfg.battery.lowV, bt["lowV"]);
+    setNum(cfg.battery.resumeV, bt["resumeV"]);
+    // límites sensatos para una LiPo / LiFePO4 y histéresis de al menos 0,1 V
+    cfg.battery.lowV = constrain(cfg.battery.lowV, 2.8f, 4.0f);
+    if (cfg.battery.resumeV < cfg.battery.lowV + 0.1f) cfg.battery.resumeV = cfg.battery.lowV + 0.1f;
+    if (cfg.battery.resumeV > 4.2f) cfg.battery.resumeV = 4.2f;
+  }
   JsonObjectConst s = o["display"];
   if (!s.isNull()) {
     setNum(cfg.display.type, s["type"]);
@@ -221,7 +236,10 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.display.flip, s["flip"]);
     setNum(cfg.display.contrast, s["contrast"]);
   }
-  if (!o["ble"].isNull()) setNum(cfg.ble.enabled, o["ble"]["enabled"]);
+  if (!o["ble"].isNull()) {
+    setNum(cfg.ble.enabled, o["ble"]["enabled"]);
+    setNum(cfg.ble.kiss, o["ble"]["kiss"]);
+  }
   if (!o["sos"].isNull()) setNum(cfg.sos.noCall, o["sos"]["noCall"]);
   // Sin indicativo válido no se puede activar TX, venga de donde venga la orden
   if (!Aprs::callsignValid(cfg.callsign)) cfg.txEnabled = false;

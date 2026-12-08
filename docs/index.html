@@ -19,6 +19,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <div class="marca"><b>Chirp<span class="t">tenna</span> <span class="p">APRS</span></b><small>LoRa APRS · configurador</small></div>
   </div>
   <div class="conn">
+    <select id="langSel" class="lang-sel" aria-label="Idioma" title="Idioma"></select>
     <button id="btnTheme" class="icon-btn" type="button" title="Cambiar tema claro / oscuro" aria-label="Cambiar tema claro / oscuro">◐</button>
     <span id="connState" class="pill off">Desconectado</span>
     <button id="btnSerial" class="primary">Conectar USB</button>
@@ -44,7 +45,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 
   <div class="card">
     <h2>¿Ya lleva Chirptenna APRS? Actualizar automáticamente</h2>
-    <p>Conecta la placa por USB y pulsa el botón. No hace falta tocar RESET ni arrastrar ficheros.
+    <p data-t>Conecta la placa por USB y pulsa el botón. No hace falta tocar RESET ni arrastrar ficheros.
       <b>La configuración se conserva.</b></p>
     <div class="toolbar">
       <button id="btnUpdate" class="primary">Actualizar firmware</button>
@@ -60,11 +61,11 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <h2>Primera instalación (o si la placa no responde)</h2>
     <ol class="steps">
       <li><a id="dlLink" class="button" href="#" download>Descargar firmware .uf2</a></li>
-      <li>Pon la placa en modo bootloader: <b>doble pulsación rápida de RESET</b>
-        (si ya está conectada a esta web: <button id="btnDfu" disabled>Entrar en bootloader UF2</button>).
+      <li data-t>Pon la placa en modo bootloader: <b>doble pulsación rápida de RESET</b>
+        (si ya está conectada a esta web: <button id="btnDfu" disabled="">Entrar en bootloader UF2</button>).
         Aparecerá una unidad USB.</li>
-      <li>Arrastra el <code>.uf2</code> a esa unidad. Se reinicia sola.</li>
-      <li>Ve a <b>2 · Configurar</b>. Las siguientes versiones ya se instalan con el botón de arriba.</li>
+      <li data-t>Arrastra el <code>.uf2</code> a esa unidad. Se reinicia sola.</li>
+      <li data-t>Ve a <b>2 · Configurar</b>. Las siguientes versiones ya se instalan con el botón de arriba.</li>
     </ol>
     <p class="hint">¿Vienes de Meshtastic? El pinout es el mismo: elige la misma placa.
       La configuración de Meshtastic no se conserva.</p>
@@ -114,7 +115,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           Más de 3 saltos satura la red. Los SOS salen siempre con WIDE1-1,WIDE2-2.</p>
       </div>
       <label class="check"><input type="checkbox" name="sos.noCall" checked>
-        <span><b>SOS también sin indicativo</b>: con 5 pulsaciones envía una baliza de emergencia aunque
+        <span data-t><b>SOS también sin indicativo</b>: con 5 pulsaciones envía una baliza de emergencia aunque
         no haya indicativo (sale como <code>SOSxxx</code>, con 10 s para cancelar). Solo para emergencias
         reales: primero, el 112.</span></label>
       <p class="hint">El modo también se cambia en el equipo con 4 pulsaciones del botón o desde su menú.</p>
@@ -137,9 +138,9 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           <output id="powerOut"></output>
         </label>
         <label class="check" id="pa24Row" hidden><input type="checkbox" name="radio.pa24" checked>
-          <span>El módulo SX1280 lleva amplificador (E28-2G4M27S y similares): <b>limita el chip a 1 dBm</b> para no fundir el PA</span></label>
+          <span data-t>El módulo SX1280 lleva amplificador (E28-2G4M27S y similares): <b>limita el chip a 1 dBm</b> para no fundir el PA</span></label>
       </div>
-      <p class="warn" id="g24Warn" hidden><b>2,4 GHz es experimental:</b> no hay estándar de LoRa APRS en esta banda,
+      <p class="warn" id="g24Warn" hidden data-t><b>2,4 GHz es experimental:</b> no hay estándar de LoRa APRS en esta banda,
         así que solo os oiréis entre equipos con este mismo ajuste. Sin licencia, la banda ISM de 2,4 GHz permite
         100 mW PIRE (20 dBm contando la antena); con licencia, la banda de 13 cm. Evita 2400–2410 MHz: es la subida del
         satélite QO-100. Los chips llegan a 12–13 dBm; si el módulo lleva amplificador, revisa la potencia final.</p>
@@ -231,6 +232,22 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <p class="hint" id="gpsHint"></p>
     </div>
 
+    <div class="card">
+      <h2>Bluetooth y batería</h2>
+      <div class="grid">
+        <label class="check wide"><input type="checkbox" name="ble.kiss">
+          <span data-t><b>TNC KISS por Bluetooth</b>: usa el equipo como módem desde el móvil con apps que siguen el
+          estándar BLE-KISS (aprs.fi para iPhone y Android, PocketPacket, RadioMail).</span></label>
+        <p class="hint wide">APRSdroid todavía no sirve: solo habla con TNC por Bluetooth clásico, y esta placa
+          solo tiene Bluetooth LE. Se aplica al reiniciar el equipo.</p>
+        <label class="check wide"><input type="checkbox" name="battery.lowCut">
+          <span data-t><b>Protección de batería baja</b>: deja de transmitir si la batería baja del umbral y no vuelve
+          hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.</span></label>
+        <label data-when="battery.lowCut">Dejar de transmitir por debajo de (V)<input name="battery.lowV" type="number" step="0.05" min="2.8" max="4"></label>
+        <label data-when="battery.lowCut">Volver a transmitir por encima de (V)<input name="battery.resumeV" type="number" step="0.05" min="2.9" max="4.2"></label>
+      </div>
+    </div>
+
     <div class="card adv">
       <h2>Hardware</h2>
       <div class="grid">
@@ -277,6 +294,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 </main>
 
 <footer>Chirptenna LoRa APRS · AGPL-3.0 · <a href="manual.pdf">Manual de usuario (PDF)</a> · Web Serial / Web Bluetooth requieren Chrome o Edge</footer>
+<script src="idiomas/en.js"></script>
+<script src="i18n.js"></script>
 <script src="dfu.js"></script>
 <script src="app.js"></script>
 <script src="grillo.js"></script>
