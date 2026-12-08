@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2
+#include "lang.h"
 #include "display.h"
 #include "app.h"
 #include "aprs.h"
@@ -86,7 +87,7 @@ static const char* modeShort() {
 }
 
 static const char* modeLong() {
-  if (!ConfigStore::canTransmit()) return "Solo RX";
+  if (!ConfigStore::canTransmit()) return TR("Solo RX", "RX only");
   switch (cfg.mode) {
     case OpMode::Digi: return "Digi";
     case OpMode::TrackerDigi: return "Trk+Digi";
@@ -154,20 +155,20 @@ static void pageHome() {
   snprintf(b, sizeof(b), "%.3f MHz SF%u", cfg.radio.freq, cfg.radio.sf);
   textCenter(34, b);
   int s = App::secondsToBeacon();
-  if (!ConfigStore::canTransmit()) snprintf(b, sizeof(b), "Solo escucha");
-  else if (st.lowBat) snprintf(b, sizeof(b), "Batería baja: sin TX");
-  else if (s < 0) snprintf(b, sizeof(b), "Esperando GPS");
-  else if (s == 0) snprintf(b, sizeof(b), "Baliza ahora");
-  else snprintf(b, sizeof(b), "Baliza en %d:%02d", s / 60, s % 60);
+  if (!ConfigStore::canTransmit()) snprintf(b, sizeof(b), TR("Solo escucha", "Listen only"));
+  else if (st.lowBat) snprintf(b, sizeof(b), TR("Batería baja: sin TX", "Low batt: no TX"));
+  else if (s < 0) snprintf(b, sizeof(b), TR("Esperando GPS", "Waiting for GPS"));
+  else if (s == 0) snprintf(b, sizeof(b), TR("Baliza ahora", "Beacon now"));
+  else snprintf(b, sizeof(b), TR("Baliza en %d:%02d", "Beacon in %d:%02d"), s / 60, s % 60);
   textCenter(47, b);
 }
 
 static void pageMove() {
   char b[24];
   if (!Gps::hasFix()) {
-    titleCenter(17, "Sin posición", F_BIG);
+    titleCenter(17, TR("Sin posición", "No position"), F_BIG);
     oled->setFont(F_BODY);
-    snprintf(b, sizeof(b), "Satélites: %u", Gps::sats());
+    snprintf(b, sizeof(b), TR("Satélites: %u", "Satellites: %u"), Gps::sats());
     textCenter(40, b);
     return;
   }
@@ -194,15 +195,15 @@ static void label(const char* s, const char* right = nullptr) {
 
 static void pageLast() {
   if (!st.heardN) {
-    label("Último oído");
-    titleCenter(30, "Nada aún", F_TITLE);
+    label(TR("Último oído", "Last heard"));
+    titleCenter(30, TR("Nada aún", "Nothing yet"), F_TITLE);
     return;
   }
   const Heard& h = st.heard[0];
   char b[24], d[10], a[8];
   fmtAgo(a, sizeof(a), h.ms);
-  snprintf(b, sizeof(b), "hace %s", a);
-  label("Último oído", b);
+  snprintf(b, sizeof(b), TR("hace %s", "%s ago"), a);
+  label(TR("Último oído", "Last heard"), b);
   oled->setFont(F_BIG);
   if (textW(h.call) > 96) oled->setFont(F_BODY);
   text(0, 24, h.call);
@@ -211,14 +212,14 @@ static void pageLast() {
   fmtDist(d, sizeof(d), h.distKm);
   snprintf(b, sizeof(b), "%s %.0fdBm", d, h.rssi);
   text(0, 41, b);
-  snprintf(b, sizeof(b), "SNR%+.0f %s", h.snr, h.viaDigi ? "vía digi" : "directo");
+  snprintf(b, sizeof(b), "SNR%+.0f %s", h.snr, h.viaDigi ? TR("vía digi", "via digi") : TR("directo", "direct"));
   text(0, 52, b);
 }
 
 static void pageList() {
   oled->setFont(F_BODY);
   if (!st.heardN) {
-    textCenter(30, "Nada oído aún");
+    textCenter(30, TR("Nada oído aún", "Nothing heard yet"));
     return;
   }
   for (uint8_t i = 0; i < st.heardN && i < 4; ++i) {
@@ -240,16 +241,16 @@ static void pageDigi() {
   text(0, 13, b);
   int w = textW(b);
   oled->setFont(F_BODY);
-  text(w + 4, 14, "repetidos");
-  snprintf(b, sizeof(b), "%lu dupl.", (unsigned long)st.dupes);
+  text(w + 4, 14, TR("repetidos", "repeated"));
+  snprintf(b, sizeof(b), TR("%lu dupl.", "%lu dupes"), (unsigned long)st.dupes);
   text(w + 4, 25, b);
-  text(0, 39, "Último repetido:");
+  text(0, 39, TR("Último repetido:", "Last repeated:"));
   if (st.lastDigi[0]) {
     char a[8];
     fmtAgo(a, sizeof(a), st.lastDigiMs);
-    snprintf(b, sizeof(b), "%s hace %s", st.lastDigi, a);
+    snprintf(b, sizeof(b), TR("%s hace %s", "%s %s ago"), st.lastDigi, a);
   } else {
-    snprintf(b, sizeof(b), "ninguno aún");
+    snprintf(b, sizeof(b), TR("ninguno aún", "none yet"));
   }
   text(0, 51, b);
 }
@@ -279,8 +280,8 @@ static void pageWx() {
   else snprintf(b, sizeof(b), "%s", Sensors::name());
   text(0, 39, b);
   float tr = Sensors::pressureTrend3h();
-  if (isnan(tr)) snprintf(b, sizeof(b), "Tendencia: midiendo");
-  else snprintf(b, sizeof(b), "3h %+.1f %s", tr, tr > 1 ? "sube" : tr < -1 ? "baja" : "estable");
+  if (isnan(tr)) snprintf(b, sizeof(b), TR("Tendencia: midiendo", "Trend: measuring"));
+  else snprintf(b, sizeof(b), "3h %+.1f %s", tr, tr > 1 ? TR("sube", "rising") : tr < -1 ? TR("baja", "falling") : TR("estable", "steady"));
   text(0, 51, b);
 }
 
@@ -314,25 +315,25 @@ static void drawSosRx(uint32_t now) {
     oled->setDrawColor(0);
   }
   oled->setFont(F_POPT);
-  textCenter(0, "SOS RECIBIDO");
+  textCenter(0, TR("SOS RECIBIDO", "SOS RECEIVED"));
   titleCenter(13, s.call, F_BIG);
   oled->setFont(F_BODY);
   char b[28], d[10];
   float km, brg;
   if (!s.hasPos) {
-    textCenter(36, "Sin posición");
+    textCenter(36, TR("Sin posición", "No position"));
   } else {
     if (sosGeo(km, brg)) {
       fmtDist(d, sizeof(d), km);
       snprintf(b, sizeof(b), "%s %03.0f° %s", d, brg, cardinal(brg));
     } else {
-      snprintf(b, sizeof(b), "Tu posición: --");
+      snprintf(b, sizeof(b), TR("Tu posición: --", "Your position: --"));
     }
     textCenter(31, b);
     snprintf(b, sizeof(b), "%.5f %.5f", s.lat, s.lon);
     textCenter(42, b);
   }
-  textCenter(53, "Pulsa: visto");
+  textCenter(53, TR("Pulsa: visto", "Press: seen"));
   oled->setDrawColor(1);
 }
 
@@ -341,14 +342,14 @@ static void pageSosRx() {
   const SosHeard& s = st.sosRx;
   char b[28], d[10], a[8];
   fmtAgo(a, sizeof(a), s.ms);
-  snprintf(b, sizeof(b), "hace %s", a);
-  label("SOS oído", b);
+  snprintf(b, sizeof(b), TR("hace %s", "%s ago"), a);
+  label(TR("SOS oído", "SOS heard"), b);
   oled->setFont(F_BIG);
   if (textW(s.call) > 104) oled->setFont(F_BODY);
   text(0, 24, s.call);
   oled->setFont(F_BODY);
   if (!s.hasPos) {
-    text(0, 41, "Sin posición");
+    text(0, 41, TR("Sin posición", "No position"));
     return;
   }
   float km, brg;
@@ -357,7 +358,7 @@ static void pageSosRx() {
     fmtDist(d, sizeof(d), km);
     snprintf(b, sizeof(b), "%s %03.0f° %s", d, brg, cardinal(brg));
   } else {
-    snprintf(b, sizeof(b), "Tu posición: --");
+    snprintf(b, sizeof(b), TR("Tu posición: --", "Your position: --"));
   }
   text(0, 41, b);
   snprintf(b, sizeof(b), "%.5f %.5f", s.lat, s.lon);
@@ -379,11 +380,11 @@ static void pageSys() {
   text(0, 13, b);
   bool g24 = cfg.radio.freq > 1000.0f;
   if (Radio::ready() && !Radio::bandOk())
-    snprintf(b, sizeof(b), "%s sin %s", Radio::chipName(), g24 ? "2,4G" : "subGHz");
+    snprintf(b, sizeof(b), TR("%s sin %s", "%s no %s"), Radio::chipName(), g24 ? "2,4G" : "subGHz");
   else
     snprintf(b, sizeof(b), "%s %ddBm%s", Radio::chipName(), (int)effPower(), g24 ? " 2,4G" : "");
   text(0, 25, b);
-  snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? "apagado" : Comms::bleConnected() ? "conectado" : "visible");
+  snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? TR("apagado", "off") : Comms::bleConnected() ? TR("conectado", "connected") : "visible");
   text(0, 37, b);
   uint32_t up = millis() / 60000;
   snprintf(b, sizeof(b), "%lud%02luh%02lum v%s", (unsigned long)(up / 1440),
@@ -405,14 +406,14 @@ static const int8_t POWERS[] = {-9, -5, 0, 1, 5, 10, 14, 17, 20, 22};
 static const uint16_t RATES[] = {0, 60, 120, 300, 600, 1800};  // 0 = SmartBeaconing
 // Los mismos que el menú de la web (menos «Otro…»)
 static const char* const PATHS[] = {"WIDE1-1", "WIDE1-1,WIDE2-1", "WIDE1-1,WIDE2-2", ""};
-static const char* const PATH_LBL[] = {"1 salto", "2 saltos", "3 saltos", "Directo"};
+static const char* const PATH_LBL[] = {TR("1 salto", "1 hop"), TR("2 saltos", "2 hops"), TR("3 saltos", "3 hops"), TR("Directo", "Direct")};
 static constexpr uint8_t NPATHS = sizeof(PATHS) / sizeof(PATHS[0]);
 static const uint8_t BRIGHT[] = {40, 128, 255};
 
 static const char* itemLabel(uint8_t i) {
-  static const char* L[] = {"Baliza ahora", "Modo",     "Potencia",       "Baliza cada",
-                            "Ruta",         "GPS",      "Pantalla",       "Brillo",
-                            "Girar pantalla", "Bluetooth", "Reiniciar",   "Salir"};
+  static const char* L[] = {TR("Baliza ahora", "Beacon now"), TR("Modo", "Mode"),     TR("Potencia", "Power"),       TR("Baliza cada", "Beacon every"),
+                            TR("Ruta", "Path"),         "GPS",      TR("Pantalla", "Display"),       TR("Brillo", "Brightness"),
+                            TR("Girar pantalla", "Flip display"), "Bluetooth", TR("Reiniciar", "Restart"),   TR("Salir", "Exit")};
   return L[i];
 }
 
@@ -435,19 +436,19 @@ static void itemValue(uint8_t i, char* b, size_t n) {
     }
     case M_GPS: {
       // «Siempre encendido» sólo se elige desde la web; en el equipo se ve como On
-      static const char* const G[] = {"Off", "On", "Ahorro"};
+      static const char* const G[] = {"Off", "On", TR("Ahorro", "Saver")};
       uint8_t m = cfg.gps.mode;
       if (m > 2 || (m && !Gps::canSwitch())) m = 1;
       snprintf(b, n, "%s", G[m]);
       break;
     }
     case M_TIMEOUT:
-      if (!cfg.display.timeout) snprintf(b, n, "Siempre");
+      if (!cfg.display.timeout) snprintf(b, n, TR("Siempre", "Always"));
       else if (cfg.display.timeout < 60) snprintf(b, n, "%us", cfg.display.timeout);
       else snprintf(b, n, "%umin", cfg.display.timeout / 60);
       break;
     case M_BRIGHT:
-      snprintf(b, n, "%s", cfg.display.contrast <= 40 ? "Bajo" : cfg.display.contrast <= 128 ? "Medio" : "Alto");
+      snprintf(b, n, "%s", cfg.display.contrast <= 40 ? TR("Bajo", "Low") : cfg.display.contrast <= 128 ? TR("Medio", "Medium") : TR("Alto", "High"));
       break;
     case M_BLE: snprintf(b, n, "%s", cfg.ble.enabled ? "On" : "Off"); break;
     default: break;
@@ -481,7 +482,7 @@ static void menuSelect() {
   switch (menuSel) {
     case M_BEACON:
       inMenu = false;
-      flash("BALIZA", App::beaconNow() ? "Enviada" : "Sin posición o TX");
+      flash(TR("BALIZA", "BEACON"), App::beaconNow() ? TR("Enviada", "Sent") : TR("Sin posición o TX", "No position or TX"));
       break;
     case M_MODE:
       App::cycleMode();  // respeta el bloqueo sin indicativo
@@ -552,10 +553,10 @@ static void menuSelect() {
     case M_BLE:
       cfg.ble.enabled = !cfg.ble.enabled;
       ConfigStore::save();
-      flash("BLUETOOTH", "Al reiniciar");
+      flash("BLUETOOTH", TR("Al reiniciar", "On restart"));
       break;
     case M_REBOOT:
-      flash("REINICIANDO", "");
+      flash(TR("REINICIANDO", "RESTARTING"), "");
       update();
       delay(500);
       NVIC_SystemReset();
@@ -586,10 +587,10 @@ static void drawSos(uint32_t now) {
     oled->setFont(F_BIG);
     textCenter(26, b);
     oled->setFont(F_BODY);
-    textCenter(51, "Pulsa para cancelar");
+    textCenter(51, TR("Pulsa para cancelar", "Press to cancel"));
   } else {
     oled->setFont(F_BIG);
-    textCenter(28, sosOk ? "ENVIADO" : "FALLO");
+    textCenter(28, sosOk ? TR("ENVIADO", "SENT") : TR("FALLO", "FAILED"));
   }
   oled->setDrawColor(1);
 }
@@ -647,10 +648,10 @@ static void drawPopup(const char* title, const char* line, uint8_t dots) {
 // Lo que hará cada número de pulsaciones (se ve mientras aún pulsas)
 static void pressPreview(uint8_t n, const char*& title, const char*& line) {
   switch (n) {
-    case 2: title = "BALIZA"; line = "Enviar baliza"; break;
+    case 2: title = TR("BALIZA", "BEACON"); line = TR("Enviar baliza", "Send beacon"); break;
     case 3: title = "GPS"; line = "On / Off"; break;
-    case 4: title = "MODO"; line = "Cambiar de modo"; break;
-    default: title = "SOS"; line = "Emergencia"; break;  // luego pasa a la cuenta atrás
+    case 4: title = TR("MODO", "MODE"); line = TR("Cambiar de modo", "Change mode"); break;
+    default: title = "SOS"; line = TR("Emergencia", "Emergency"); break;  // luego pasa a la cuenta atrás
   }
 }
 
@@ -757,7 +758,7 @@ void onShortPress() {
 
 void onDoublePress() {
   if (consumeWake() || inMenu) return;
-  flash("BALIZA", App::beaconNow() ? "Enviada" : "Sin posición o TX");
+  flash(TR("BALIZA", "BEACON"), App::beaconNow() ? TR("Enviada", "Sent") : TR("Sin posición o TX", "No position or TX"));
 }
 
 void onLongPress() {

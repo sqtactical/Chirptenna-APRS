@@ -41,6 +41,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <label>Tu placa (mismo nombre que en Meshtastic / Jentastic)
       <select id="boardSelect"><option>Cargando lista…</option></select>
     </label>
+    <label>Idioma del equipo (pantalla y mensajes)
+      <select id="fwLang"><option value="es">Español</option><option value="en">English</option></select>
+    </label>
+    <p class="hint">Al conectar la placa se elige el idioma que ya tiene. Cámbialo aquí para pasarla a otro idioma: la configuración se conserva.</p>
   </div>
 
   <div class="card">
@@ -294,6 +298,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 </main>
 
 <footer>Chirptenna LoRa APRS · AGPL-3.0 · <a href="manual.pdf">Manual de usuario (PDF)</a> · Web Serial / Web Bluetooth requieren Chrome o Edge</footer>
+<script src="idiomas/es.js"></script>
 <script src="idiomas/en.js"></script>
 <script src="i18n.js"></script>
 <script src="dfu.js"></script>

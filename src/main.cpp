@@ -1,6 +1,7 @@
 // Chirptenna LoRa APRS — tracker / digipeater / solo RX para nRF52840
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+#include "lang.h"
 #include <Adafruit_TinyUSB.h>
 #include <Arduino.h>
 #include <Wire.h>
@@ -41,11 +42,11 @@ void setup() {
   Gps::begin();
 
   if (!Radio::begin()) {
-    Display::flash("ERROR RADIO", "chip no detectado", 10000);
+    Display::flash(TR("ERROR RADIO", "RADIO ERROR"), TR("chip no detectado", "chip not found"), 10000);
   }
   Comms::begin();
   App::begin();
-  Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + " en " + CHIRP_BOARD_NAME + ", radio " +
+  Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + TR(" en ", " on ") + CHIRP_BOARD_NAME + ", radio " +
              Radio::chipName());
 }
 

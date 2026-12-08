@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+#include "lang.h"
 #include "app.h"
 #include "aprs.h"
 #include "board.h"
@@ -87,7 +88,7 @@ static void digiPosTick() {
       dpos.alt = dpos.sAlt / dpos.n;
       dpos.locked = true;
       st.lastBeaconMs = 0;  // balizar enseguida con la posición nueva
-      Comms::log("Digi: posicion GPS fijada (" + String(dpos.n) + " muestras)");
+      Comms::log(TR("Digi: posicion GPS fijada (", "Digi: GPS position fixed (") + String(dpos.n) + TR(" muestras)", " samples)"));
     }
     return;
   }
@@ -97,7 +98,7 @@ static void digiPosTick() {
   } else if (!dpos.awaySince) {
     dpos.awaySince = now;
   } else if (now - dpos.awaySince >= DPOS_AWAY_MS) {
-    Comms::log("Digi: desplazado " + String((int)m) + " m, recalculando posicion");
+    Comms::log(TR("Digi: desplazado ", "Digi: moved ") + String((int)m) + TR(" m, recalculando posicion", " m, recalculating position"));
     digiPosReset();
   }
 }
@@ -163,8 +164,8 @@ static void symbolTick() {
   if (now - symCandSince >= SYM_HOLD_MS) {
     symBand = target;
     symCand = BAND_NONE;
-    static const char* const N[] = {"andando", "bici", "coche"};
-    Comms::log(String("Simbolo automatico: ") + N[target]);
+    static const char* const N[] = {TR("andando", "walking"), TR("bici", "bike"), TR("coche", "car")};
+    Comms::log(String(TR("Simbolo automatico: ", "Auto symbol: ")) + N[target]);
   }
 }
 
@@ -287,7 +288,7 @@ static void trackerTick() {
         Gps::setPower(false);
         st.lastBeaconMs = millis();  // siguiente intento en el próximo intervalo
         st.gpsSkipped++;
-        Comms::log("GPS sin fijar a tiempo: baliza omitida");
+        Comms::log(TR("GPS sin fijar a tiempo: baliza omitida", "GPS fix timed out: beacon skipped"));
         return;
       }
     }
@@ -398,9 +399,9 @@ static void checkSosRx(const Aprs::Packet& p, float rssi) {
   }
   char b[64];
   if (s.hasPos)
-    snprintf(b, sizeof(b), "SOS RECIBIDO de %s en %.5f %.5f", s.call, s.lat, s.lon);
+    snprintf(b, sizeof(b), TR("SOS RECIBIDO de %s en %.5f %.5f", "SOS RECEIVED from %s at %.5f %.5f"), s.call, s.lat, s.lon);
   else
-    snprintf(b, sizeof(b), "SOS RECIBIDO de %s (sin posicion)", s.call);
+    snprintf(b, sizeof(b), TR("SOS RECIBIDO de %s (sin posicion)", "SOS RECEIVED from %s (no position)"), s.call);
   Comms::log(b);
   if (alert && !s.alert) {
     s.alert = true;
@@ -424,7 +425,7 @@ static void handleRx() {
   if (!Radio::receive(raw, rssi, snr)) return;
   Aprs::Packet p;
   if (!Aprs::parse(raw, p)) {
-    Comms::log("RX no APRS (" + String(raw.length()) + " bytes)");
+    Comms::log(TR("RX no APRS (", "RX non-APRS (") + String(raw.length()) + " bytes)");
     return;
   }
   st.rx++;
@@ -493,14 +494,14 @@ void setMode(OpMode m, bool persist) {
   applyGpsPolicy();
   if (persist) ConfigStore::save();
   const char* name = m == OpMode::Digi ? "Digi" : m == OpMode::TrackerDigi ? "Tracker + Digi" : "Tracker";
-  Display::flash("MODO", ConfigStore::canTransmit() ? name : "Solo RX");
+  Display::flash(TR("MODO", "MODE"), ConfigStore::canTransmit() ? name : TR("Solo RX", "RX only"));
   Comms::emitStatus();
 }
 
 void cycleMode() {
   if (!ConfigStore::canTransmit()) {
     if (!Aprs::callsignValid(cfg.callsign)) {
-      Display::flash("MODO", "Sin indicativo: ponlo en la web");
+      Display::flash(TR("MODO", "MODE"), TR("Sin indicativo: ponlo en la web", "No callsign: set it in the web"));
       return;
     }
     cfg.txEnabled = true;
@@ -537,16 +538,16 @@ bool sendRaw(const String& tnc2) {
 // ------------------------------------------------------------ GPS manual
 void toggleGps() {
   if (cfg.gps.mode == 0) {
-    Display::flash("GPS", "Desactivado en config");
+    Display::flash("GPS", TR("Desactivado en config", "Disabled in config"));
     return;
   }
   if (gpsAlwaysOn()) {
-    Display::flash("GPS", "Siempre encendido");
+    Display::flash("GPS", TR("Siempre encendido", "Always on"));
     return;
   }
   gpsUserOff = !gpsUserOff;
   applyGpsPolicy();
-  Display::flash("GPS", gpsUserOff ? "Apagado" : "Encendido");
+  Display::flash("GPS", gpsUserOff ? TR("Apagado", "Off") : TR("Encendido", "On"));
   Comms::emitStatus();
 }
 
@@ -595,7 +596,7 @@ static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
   info += sym;
   info += table;
   // Sin indicativo, que en el mapa se entienda qué es y por qué no lleva indicativo
-  info += Aprs::callsignValid(cfg.callsign) ? " SOS " CHIRP_NAME_SHORT : " SOS sin indicativo";
+  info += Aprs::callsignValid(cfg.callsign) ? " SOS " CHIRP_NAME_SHORT : TR(" SOS sin indicativo", " SOS no callsign");
 
   return sosCall() + ">" + dest + "," SOS_PATH ":" + info;
 }
@@ -622,7 +623,7 @@ static bool sosAllowed() { return Aprs::callsignValid(cfg.callsign) || cfg.sos.n
 
 void sosArm() {
   if (!sosAllowed()) {
-    Display::flash("SOS", "Sin indicativo: activa SOS en la web");
+    Display::flash("SOS", TR("Sin indicativo: activa SOS en la web", "No callsign: enable SOS in the web"));
     return;
   }
   // sin indicativo, más margen para cancelar una pulsación accidental
@@ -633,13 +634,13 @@ static void sosCancel() {
   sosAt = 0;
   sosLeftToSend = 0;
   Display::sosCountdown(0);
-  Display::flash("SOS", "Cancelado", 1500);
+  Display::flash("SOS", TR("Cancelado", "Cancelled"), 1500);
 }
 
 // Una pulsación entre los envíos para las repeticiones que faltan
 __attribute__((unused)) static void sosStopRepeats() {
   sosLeftToSend = 0;
-  Display::flash("SOS", "Sin más repeticiones", 2000);
+  Display::flash("SOS", TR("Sin más repeticiones", "No more repeats"), 2000);
 }
 
 static void sosSend() {
@@ -650,8 +651,8 @@ static void sosSend() {
     float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
     ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
   } else {
-    ok = transmit(sosCall() + ">" CHIRP_TOCALL "," SOS_PATH ":>EMERGENCY SOS sin posicion" +
-                  (Aprs::callsignValid(cfg.callsign) ? "" : " sin indicativo"), "sos", true);
+    ok = transmit(sosCall() + ">" CHIRP_TOCALL "," SOS_PATH TR(":>EMERGENCY SOS sin posicion", ":>EMERGENCY SOS no position") +
+                  (Aprs::callsignValid(cfg.callsign) ? "" : TR(" sin indicativo", " no callsign")), "sos", true);
   }
   Display::sosResult(ok);
   sosLeftToSend--;
@@ -813,15 +814,15 @@ static void batteryGuard() {
   char b[48];
   if (!st.lowBat && v < cfg.battery.lowV) {
     st.lowBat = true;
-    snprintf(b, sizeof(b), "Bateria baja (%.2f V): sin TX hasta %.2f V", v, cfg.battery.resumeV);
+    snprintf(b, sizeof(b), TR("Bateria baja (%.2f V): sin TX hasta %.2f V", "Low battery (%.2f V): no TX until %.2f V"), v, cfg.battery.resumeV);
     Comms::log(b);
-    Display::flash("BATERÍA BAJA", "Sin transmitir");
+    Display::flash(TR("BATERÍA BAJA", "LOW BATTERY"), TR("Sin transmitir", "TX stopped"));
   } else if (st.lowBat && v >= cfg.battery.resumeV) {
     st.lowBat = false;
     st.lastBeaconMs = 0;  // baliza en cuanto se pueda
-    snprintf(b, sizeof(b), "Bateria recuperada (%.2f V): TX de nuevo", v);
+    snprintf(b, sizeof(b), TR("Bateria recuperada (%.2f V): TX de nuevo", "Battery recovered (%.2f V): TX resumed"), v);
     Comms::log(b);
-    Display::flash("BATERÍA", "Transmite de nuevo");
+    Display::flash(TR("BATERÍA", "BATTERY"), TR("Transmite de nuevo", "TX resumed"));
   }
 }
 

@@ -30,7 +30,8 @@ const I18N = (() => {
   }
 
   const lang = elegir();
-  const cat = (lang !== 'es' && window.CHIRP_I18N && window.CHIRP_I18N[lang]) || {};
+  // En español la página no se traduce; su catálogo solo traduce respuestas del firmware en inglés
+  const cat = (window.CHIRP_I18N && window.CHIRP_I18N[lang]) || {};
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
 
   function T(clave, ...a) {

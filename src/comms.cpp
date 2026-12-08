@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+#include "lang.h"
 #include "comms.h"
 #include "app.h"
 #include "aprs.h"
@@ -63,12 +64,12 @@ static void kissPoll() {
     if (!kissDec.feed(b)) continue;
     Aprs::Packet p;
     if (!Kiss::fromAx25(kissDec.frame(), kissDec.length(), p)) {
-      log("KISS: trama no APRS, ignorada");
+      log(TR("KISS: trama no APRS, ignorada", "KISS: non-APRS frame, ignored"));
       continue;
     }
     String tnc2 = Aprs::toTnc2(p);
     bool ok = App::sendRaw(tnc2);
-    log(String(ok ? "KISS -> radio: " : "KISS sin enviar (solo RX, bateria o radio): ") + tnc2);
+    log(String(ok ? "KISS -> radio: " : TR("KISS sin enviar (solo RX, bateria o radio): ", "KISS not sent (RX only, battery or radio): ")) + tnc2);
   }
 }
 
@@ -160,7 +161,7 @@ static void sendConfig() {
 static void handle(const String& line) {
   JsonDocument in;
   if (deserializeJson(in, line)) {
-    reply("error", "JSON no valido");
+    reply("error", TR("JSON no valido", "invalid JSON"));
     return;
   }
   const char* cmd = in["cmd"] | "";
@@ -171,6 +172,7 @@ static void handle(const String& line) {
     d["fw"] = "chirptenna-aprs";
     d["name"] = CHIRP_NAME_LONG;
     d["version"] = CHIRP_FW_VERSION;
+    d["lang"] = CHIRP_LANG;  // idioma de la pantalla; la web actualiza al mismo
     d["board"] = CHIRP_BOARD_NAME;
     d["gpsSwitch"] = Gps::canSwitch();  // si no, la web sólo ofrece «siempre encendido» o sin GPS
     d["radio"] = Radio::chipName();
@@ -202,39 +204,39 @@ static void handle(const String& line) {
     if (!in["tx"].isNull()) {
       bool tx = in["tx"].as<bool>();
       if (tx && !Aprs::callsignValid(cfg.callsign)) {
-        reply("error", "sin indicativo valido: solo escucha");
+        reply("error", TR("sin indicativo valido: solo escucha", "no valid callsign: listen only"));
         return;
       }
       cfg.txEnabled = tx;
     }
     App::setMode(m);
   } else if (!strcmp(cmd, "beacon")) {
-    reply(App::beaconNow() ? "ok" : "error", "baliza");
+    reply(App::beaconNow() ? "ok" : "error", TR("baliza", "beacon"));
   } else if (!strcmp(cmd, "msg")) {
     bool ok = App::sendMessage(in["to"] | "", in["text"] | "");
-    reply(ok ? "ok" : "error", "mensaje");
+    reply(ok ? "ok" : "error", TR("mensaje", "message"));
   } else if (!strcmp(cmd, "raw")) {
     reply(App::sendRaw(in["tnc2"] | "") ? "ok" : "error", "raw");
   } else if (!strcmp(cmd, "reboot")) {
-    reply("ok", "reiniciando");
+    reply("ok", TR("reiniciando", "restarting"));
     delay(200);
     NVIC_SystemReset();
   } else if (!strcmp(cmd, "dfu")) {
     // "serial": bootloader por puerto serie (actualización automática desde la web)
     // "uf2" (por defecto): aparece la unidad USB para arrastrar el .uf2
     bool serialDfu = !strcmp(in["mode"] | "uf2", "serial");
-    reply("ok", serialDfu ? "bootloader serie" : "modo UF2");
+    reply("ok", serialDfu ? TR("bootloader serie", "serial bootloader") : TR("modo UF2", "UF2 mode"));
     Serial.flush();
     delay(300);
     if (serialDfu) enterSerialDfu();
     else enterUf2Dfu();
   } else if (!strcmp(cmd, "factory")) {
     ConfigStore::factoryReset();
-    reply("ok", "valores de fabrica; reiniciando");
+    reply("ok", TR("valores de fabrica; reiniciando", "factory defaults; restarting"));
     delay(200);
     NVIC_SystemReset();
   } else {
-    reply("error", "comando desconocido");
+    reply("error", TR("comando desconocido", "unknown command"));
   }
 }
 

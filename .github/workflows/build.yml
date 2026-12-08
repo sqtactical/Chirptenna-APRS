@@ -29,6 +29,11 @@ jobs:
       fail-fast: false
       matrix:
         board: ${{ fromJson(needs.boards.outputs.list) }}
+        lang: [es, en]
+    env:
+      # Idioma de la pantalla y los mensajes: español por defecto, inglés con CHIRP_LANG_EN
+      PLATFORMIO_BUILD_FLAGS: ${{ matrix.lang == 'en' && '-DCHIRP_LANG_EN' || '' }}
+      FW: chirptenna-aprs-${{ matrix.board }}${{ matrix.lang == 'en' && '-en' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,8 +58,8 @@ jobs:
           curl -fsSLo uf2families.json $UF2/uf2families.json
           mkdir -p out
           B=.pio/build/${{ matrix.board }}
-          python uf2conv.py $B/firmware.hex -c -f 0xADA52840 -o out/chirptenna-aprs-${{ matrix.board }}.uf2
-          python3 - "$B/firmware.zip" "out/chirptenna-aprs-${{ matrix.board }}" <<'EOF'
+          python uf2conv.py $B/firmware.hex -c -f 0xADA52840 -o out/$FW.uf2
+          python3 - "$B/firmware.zip" "out/$FW" <<'EOF'
           import sys, zipfile
           z = zipfile.ZipFile(sys.argv[1])
           for n in z.namelist():
@@ -64,7 +69,7 @@ jobs:
           EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: fw-${{ matrix.board }}
+          name: fw-${{ matrix.board }}-${{ matrix.lang }}
           path: out/*
 
   # En cada versión (tag v*), copia los .uf2 a firmware/ en main, para tenerlos también en el repo
@@ -110,13 +115,23 @@ jobs:
           python3 - "$VERSION" <<'EOF'
           import json, os, sys
           d = "docs/firmware"
-          boards = []
+          # Una entrada por placa; file/bin/dat son los de español (webs antiguas en caché) y
+          # langs tiene los de cada idioma (chirptenna-aprs-<placa>.uf2 y …-<placa>-en.uf2)
+          boards = {}
           for f in sorted(x for x in os.listdir(d) if x.endswith(".uf2")):
               stem = f[:-4]
-              b = {"name": stem[len("chirptenna-aprs-"):], "file": f}
+              name = stem[len("chirptenna-aprs-"):]
+              lang = "es"
+              if name.endswith("-en"):
+                  name, lang = name[:-3], "en"
+              e = {"file": f}
               if os.path.exists(f"{d}/{stem}.bin") and os.path.exists(f"{d}/{stem}.dat"):
-                  b["bin"], b["dat"] = stem + ".bin", stem + ".dat"
-              boards.append(b)
+                  e["bin"], e["dat"] = stem + ".bin", stem + ".dat"
+              b = boards.setdefault(name, {"name": name, "langs": {}})
+              b["langs"][lang] = e
+              if lang == "es":
+                  b.update(e)
+          boards = list(boards.values())
           json.dump({"version": sys.argv[1], "boards": boards},
                     open(f"{d}/manifest.json", "w"), indent=2)
           EOF
@@ -154,6 +169,10 @@ jobs:
             | `chirptenna-aprs-nrf52_promicro_diy_nicerf_lr2021.uf2` | Pro Micro DIY con NiceRF LR2021 |
             | `chirptenna-aprs-t-echo.uf2` | LilyGO T-Echo (sin pantalla: no maneja e-ink) |
             | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (sin pantalla: no maneja TFT) |
+
+            Cada placa tiene dos versiones: en **español** (`chirptenna-aprs-<placa>.uf2`) y en
+            **inglés** (`chirptenna-aprs-<placa>-en.uf2`, pantalla y mensajes en inglés). La
+            configuración es la misma y se conserva al cambiar de una a otra.
 
             Sin indicativo configurado el equipo solo escucha: ponlo desde la web.
 

@@ -259,6 +259,12 @@ un fichero \texttt{.uf2} dentro. La primera vez se hace así; las siguientes, la
 Los ficheros están en la web, en las \emph{releases} de GitHub y en la carpeta \texttt{firmware/} del
 repositorio.
 
+Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés} (pantalla, menú, avisos y
+mensajes): el inglés acaba en \texttt{-en.uf2}. En la web lo eliges con el desplegable
+\web{Idioma del equipo}; al conectar la placa se pone solo en el idioma que ya tiene, así que
+actualizar no te lo cambia. Para pasar a otro idioma, cámbialo ahí y actualiza: la configuración se
+conserva.
+
 \subsection{Primera instalación (por .uf2)}
 \begin{center}\includegraphics[width=0.88\linewidth]{web/web-flash}\end{center}
 \begin{enumerate}
@@ -984,7 +990,7 @@ Versión & Fecha & Cambios \\ \midrule
 0.1.1 beta 1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
   repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\
 En desarrollo & diciembre 2026 & TNC KISS por Bluetooth LE (aprs.fi y otras apps BLE-KISS), protección de
-  batería baja con histéresis y web en inglés. \\ \bottomrule
+  batería baja con histéresis, web en inglés y firmware en español o en inglés. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

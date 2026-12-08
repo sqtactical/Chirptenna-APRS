@@ -211,7 +211,9 @@ const app = {
         $('#devInfo').textContent = `${m.board} · radio ${m.radio} · fw ${m.version}`;
         updateBand();
         updateGps();
+        $('#fwLang').value = m.lang === 'en' ? 'en' : 'es';  // actualizar sin cambiarle el idioma
         selectBoardFromDevice(m.board);
+        $('#fwLang').dispatchEvent(new Event('change'));
         break;
       case 'config': {
         const first = !this.config;
@@ -430,18 +432,33 @@ function selectedBoard() {
   return manifest?.boards.find((b) => b.name === $('#boardSelect').value);
 }
 
+// Ficheros de la placa elegida en el idioma elegido (manifest antiguo: solo español)
+function selectedFirmware() {
+  const b = selectedBoard(), lang = $('#fwLang').value;
+  if (!b) return null;
+  return b.langs ? b.langs[lang] || null : lang === 'es' ? b : null;
+}
+
 async function loadBoards() {
   const sel = $('#boardSelect');
+  $('#fwLang').value = I18N.lang === 'en' ? 'en' : 'es';
   try {
     manifest = await (await fetch('firmware/manifest.json', { cache: 'no-store' })).json();
     sel.innerHTML = '';
     for (const b of manifest.boards) sel.add(new Option(b.label || b.name, b.name));
     const upd = () => {
-      const b = selectedBoard();
-      $('#dlLink').href = 'firmware/' + b.file;
-      $('#dlLink').textContent = T('Descargar {0} (v{1})', b.file, manifest.version);
+      const f = selectedFirmware();
+      if (f) {
+        $('#dlLink').href = 'firmware/' + f.file;
+        $('#dlLink').textContent = T('Descargar {0} (v{1})', f.file, manifest.version);
+      } else {
+        $('#dlLink').removeAttribute('href');
+        $('#dlLink').textContent = T('No hay firmware en ese idioma para esta placa');
+      }
     };
-    sel.addEventListener('change', upd); upd();
+    sel.addEventListener('change', upd);
+    $('#fwLang').addEventListener('change', upd);
+    upd();
   } catch {
     sel.innerHTML = `<option>${T('No hay firmware publicado todavía')}</option>`;
     $('#dlLink').removeAttribute('href');
@@ -464,7 +481,7 @@ const updater = {
   // Paso 1: descarga el firmware y reinicia la placa en el bootloader serie
   async start() {
     if (!('serial' in navigator)) return alert(T('Necesitas Chrome o Edge en escritorio (Web Serial).'));
-    const b = selectedBoard();
+    const b = selectedFirmware();
     if (!b?.bin || !b?.dat) return alert(T('No hay paquete de actualización para esta placa.'));
     try {
       this.setMsg(0, T('Descargando firmware…'));
