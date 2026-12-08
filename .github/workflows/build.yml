@@ -89,9 +89,10 @@ jobs:
             git push origin HEAD:main
           fi
 
+  # La web se publica desde main (el entorno github-pages no deja desplegar desde tags)
   pages:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -124,8 +125,16 @@ jobs:
         with: { path: docs }
       - id: deploy
         uses: actions/deploy-pages@v4
-      - name: Publicar release (en tags; con guion, p. ej. v0.1.0-beta.1, sale como pre-release)
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: docs/firmware, pattern: fw-*, merge-multiple: true }
+      - name: Publicar release (con guion, p. ej. v0.1.1-beta.1, sale como pre-release)
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
