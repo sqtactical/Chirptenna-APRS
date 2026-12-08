@@ -403,7 +403,7 @@ quema el amplificador. La casilla «el módulo lleva amplificador» viene marcad
 limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ejemplo E28-2G4M12S).
 \end{peligro}
 
-\subsection{Bluetooth y batería}
+\subsection{Bluetooth, batería y mensajes}
 \textbf{TNC KISS por Bluetooth} (marcado de fábrica): el equipo hace de módem para apps del móvil que
 siguen el estándar \emph{BLE-KISS}, como \textbf{aprs.fi} (iPhone y Android), PocketPacket o RadioMail.
 La app ve el mapa con lo que oye el equipo y envía por su radio tus balizas y mensajes. En la app,
@@ -426,6 +426,11 @@ Para un digi solar con LiPo, 3,2 y 3,4~V van bien. La segunda tiene que ser al m
 la web no deja guardarlo de otra forma.
 \end{consejo}
 
+\textbf{Avisar de mensajes nuevos} (marcado de fábrica): cuando llega un mensaje APRS para tu indicativo,
+la pantalla se enciende y lo enseña entero hasta que pulses (página~\pageref{sec:mensajes}). Desmarcado,
+solo aparece la carta en la barra de arriba. También se cambia en el menú del equipo
+(\emph{Avisos msg}).
+
 % ==================================================================
 \capitulo{El botón}{EL BOTÓN}
 \label{sec:boton}
@@ -442,7 +447,8 @@ Pulsaciones & Qué hace \\ \midrule
 3 & \textbf{GPS} encendido / apagado (no hace nada en «siempre encendido»). \\
 4 & \textbf{Siguiente modo}: Tracker → Digi → Tracker + Digi → Solo RX. \\
 5 o más & \textbf{SOS}: cuenta atrás de 5 s y baliza de emergencia (capítulo~\ref{sec:sos}). \\
-Larga (1 s) & Abre el \textbf{menú}. Dentro: corta = siguiente opción, larga = cambiar o elegir. \\
+Larga (1 s) & Abre el \textbf{menú}. Dentro: corta = siguiente opción, larga = cambiar o elegir.
+  En la página Mensajes abre el \textbf{lector} de mensajes. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -505,6 +511,8 @@ pulsación. Vamos a mirarlas con lupa: cada número rojo señala una cosa y abaj
   \item \textbf{Puntos de página}: uno por página; el más ancho es la que ves. Hay más o menos
         según el modo, el GPS y si hay sensor.
 \end{leyenda}
+Si tienes mensajes sin leer, tras los satélites sale además una \textbf{carta} con cuántos son
+(página~\pageref{sec:mensajes}).
 
 \subsection{Inicio}
 \begin{pantalla}{inicio}{%
@@ -571,6 +579,61 @@ Sin posición pone \emph{Sin posición} y los satélites que ve.
   \item \textbf{Hace cuánto}: \texttt{2m} minutos, \texttt{1h} horas.
 \end{leyenda}
 \end{pantalla}
+
+\subsection{Mensajes}
+\label{sec:mensajes}
+Cuando alguien te manda un \textbf{mensaje APRS} (a tu indicativo con SSID), el equipo lo guarda,
+contesta solo con el acuse (\emph{ack}, para que el otro sepa que llegó y deje de repetirlo) y te
+avisa. La página solo aparece cuando ha llegado alguno. Se guardan los 4 últimos, solo hasta reiniciar.
+
+\begin{pantalla}{mensaje-aviso}{%
+  \llamada{1}{-1}{7}{-16}{7}
+  \llamada{2}{128}{7}{146}{7}
+  \llamada{3}{-1}{30}{-16}{30}}
+\begin{leyenda}
+  \item \textbf{Aviso al llegar}: carta y quién lo manda.
+  \item Cuándo: \emph{ahora}, o hace cuánto si no lo has mirado.
+  \item El \textbf{mensaje entero}, en hasta 4 líneas. Una pulsación lo cierra y queda como leído;
+        sin pulsar se quita solo al minuto y sigue sin leer.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{mensajes}{%
+  \llamada{1}{50}{-1}{50}{-15}
+  \llamada{2}{-1}{17}{-16}{17}
+  \llamada{3}{70}{60}{70}{78}
+  \llamada{4}{128}{17}{146}{17}}
+\begin{leyenda}
+  \item \textbf{Carta}: hay mensajes sin leer (y cuántos, si son más de uno). Parpadea al llegar.
+  \item \textbf{Punto}: ese no lo has leído. Luego, el indicativo (sin SSID).
+  \item El \textbf{principio del mensaje}.
+  \item \textbf{Hace cuánto} llegó.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{mensaje-lector}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{26}{-16}{26}
+  \llamada{4}{128}{63}{146}{63}}
+\begin{leyenda}
+  \item \textbf{Lector}: se abre con una \textbf{pulsación larga} en la página Mensajes. Arriba, quién.
+  \item Hace cuánto llegó.
+  \item El mensaje entero.
+  \item Cuál de ellos estás leyendo (1 de 4, 2 de 4…).
+\end{leyenda}
+\end{pantalla}
+
+En el lector, una \textbf{pulsación corta} pasa al siguiente mensaje y una \textbf{larga} vuelve a la
+lista; si no tocas nada, se cierra a los 20~s. Cada mensaje que abres queda como leído; cuando no
+queda ninguno sin leer, la carta desaparece. Mientras estés en la página Mensajes, la pulsación
+larga abre el lector y no el menú: pasa de página y abre el menú desde cualquier otra.
+
+\begin{nota}
+El acuse sale siempre que el mensaje lleve número, aunque tengas los avisos desactivados, pero
+respeta las mismas reglas que todo lo demás: sin indicativo, en \emph{Solo escucha} o con la batería
+baja no se envía. Para contestar, usa la web (capítulo de Monitor) o una app por Bluetooth.
+\end{nota}
 
 \subsection{Digipeater (modos Digi y Tracker + Digi)}
 \begin{pantalla}{digi}{%
@@ -661,6 +724,7 @@ Ruta & El path: 1 salto (WIDE1-1), 2 saltos (WIDE1-1,WIDE2-1), 3 saltos (WIDE1-1
   Directo. Los mismos que el menú de la web; uno escrito a mano sale tal cual. \\
 GPS & Off, On, Ahorro. \\
 Pantalla & Se apaga a los 30 s, 1 min, 5 min o Siempre encendida. \\
+Avisos msg & On / Off: aviso a pantalla completa al llegar un mensaje. \\
 Brillo & Bajo, Medio, Alto. \\
 Girar pantalla & La pone del revés, para cajas montadas al revés. \\
 Bluetooth & On / Off. Se aplica al reiniciar. \\
@@ -840,7 +904,8 @@ contadores y tiempo encendido) y un registro en vivo:
 \begin{itemize}
   \item \textbf{TX}: lo que envía el equipo, y de qué tipo (baliza, digi, mensaje, sos).
   \item \textbf{RX}: lo que oye, con la señal (dBm) y el SNR.
-  \item \textbf{LOG}: avisos internos (GPS, radio…).
+  \item \textbf{LOG}: avisos internos (GPS, radio…) y los \textbf{mensajes que te llegan}
+        (\emph{Mensaje de…}), además de los acuses de los tuyos.
 \end{itemize}
 \boton{Enviar baliza ahora} hace lo mismo que 2 pulsaciones. Abajo puedes escribir un
 \textbf{mensaje APRS} a otro indicativo (hasta 67 caracteres).
@@ -908,6 +973,7 @@ un \emph{issue} en GitHub contando la placa, la radio y qué ha pasado. ¡Gracia
 5+ & SOS (5 s para cancelar) \\
 pulsar & SOS oído: visto \\
 larga & menú \\
+larga en Mensajes & leerlos \\
 \end{tabular}
 \end{chuleta}
 
@@ -1011,8 +1077,8 @@ Versión & Fecha & Cambios \\ \midrule
 0.1.1 beta 1 & diciembre 2026 & SOS sin indicativo, aviso de SOS recibido, 3 envíos del SOS y digi que
   repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\
 En desarrollo & diciembre 2026 & TNC KISS por Bluetooth LE (aprs.fi y otras apps BLE-KISS), protección de
-  batería baja con histéresis, web en inglés, firmware en español o en inglés y página «Canal»
-  con el uso del canal. \\ \bottomrule
+  batería baja con histéresis, web en inglés, firmware en español o en inglés, página «Canal»
+  con el uso del canal y mensajes recibidos en pantalla (aviso, página y lector). \\ \bottomrule
 \end{tabularx}
 \end{center}
 

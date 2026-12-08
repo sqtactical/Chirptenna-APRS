@@ -126,6 +126,45 @@ String message(const String& to, const String& text, uint16_t id) {
   return ":" + addr.substring(0, 9) + ":" + text.substring(0, 67) + "{" + String(id);
 }
 
+String ackFor(const String& to, const String& id) {
+  String addr = to;
+  addr.toUpperCase();
+  while (addr.length() < 9) addr += ' ';
+  return ":" + addr.substring(0, 9) + ":ack" + id;
+}
+
+bool parseMessage(const Packet& p, Msg& m) {
+  const String& s = p.info;
+  if (s.length() < 11 || s[0] != ':' || s[10] != ':') return false;
+  m = Msg();
+  m.to = s.substring(1, 10);
+  m.to.trim();
+  String body = s.substring(11);
+  // ack/rej: "ack12" (o "ack12}" del formato reply-ack)
+  if ((body.startsWith("ack") || body.startsWith("rej")) && body.indexOf('{') < 0) {
+    String id = body.substring(3);
+    int e = id.indexOf('}');
+    if (e >= 0) id = id.substring(0, e);
+    id.trim();
+    if (id.length() >= 1 && id.length() <= 5) {
+      m.ack = body[0] == 'a';
+      m.rej = !m.ack;
+      m.id = id;
+      return true;
+    }
+  }
+  int b = body.lastIndexOf('{');
+  if (b >= 0) {
+    m.id = body.substring(b + 1);
+    int e = m.id.indexOf('}');  // reply-ack: {MM}AA
+    if (e >= 0) m.id = m.id.substring(0, e);
+    if (m.id.length() > 5) m.id = m.id.substring(0, 5);
+    body = body.substring(0, b);
+  }
+  m.text = body;
+  return true;
+}
+
 static double numAt(const char* s, int n) {
   char tmp[12];
   if (n > 11) n = 11;

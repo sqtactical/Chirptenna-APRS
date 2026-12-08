@@ -402,7 +402,7 @@ the amplifier burns out. The ``the module has an amplifier'' box is ticked by de
 by itself. Untick it \emph{only} if your module has no amplifier (for example E28-2G4M12S).
 \end{peligro}
 
-\subsection{Bluetooth and battery}
+\subsection{Bluetooth, battery and messages}
 \textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
 follow the \emph{BLE-KISS} standard, such as \textbf{aprs.fi} (iPhone and Android), PocketPacket or
 RadioMail. The app shows the map with what the device hears and sends your beacons and messages
@@ -426,6 +426,10 @@ For a solar digi with a LiPo, 3.2 and 3.4~V work well. The second must be at lea
 web page won't let you save it otherwise.
 \end{consejo}
 
+\textbf{Alert on new messages} (on by default): when an APRS message for your callsign arrives, the
+display turns on and shows it in full until you press (page~\pageref{sec:mensajes}). Off, only the
+envelope shows in the top bar. It can also be changed in the device menu (\emph{Msg alerts}).
+
 % ==================================================================
 \capitulo{The button}{THE BUTTON}
 \label{sec:boton}
@@ -442,7 +446,8 @@ Presses & What it does \\ \midrule
 3 & \textbf{GPS} on / off (does nothing in ``always on''). \\
 4 & \textbf{Next mode}: Tracker → Digi → Tracker + Digi → RX only. \\
 5 or more & \textbf{SOS}: 5 s countdown and emergency beacon (chapter~\ref{sec:sos}). \\
-Long (1 s) & Opens the \textbf{menu}. Inside: short = next option, long = change or choose. \\
+Long (1 s) & Opens the \textbf{menu}. Inside: short = next option, long = change or choose.
+  On the Messages page it opens the message \textbf{reader}. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -506,6 +511,8 @@ it's explained below or beside it.}
   \item \textbf{Page dots}: one per page; the wider one is the page you see. There are more or fewer
         depending on the mode, the GPS and whether there's a sensor.
 \end{leyenda}
+If you have unread messages, an \textbf{envelope} also shows after the satellites, with how many
+(page~\pageref{sec:mensajes}).
 
 \subsection{Home}
 \begin{pantalla}{inicio}{%
@@ -572,6 +579,63 @@ Without a position it shows \emph{No position} and the satellites it sees.
   \item \textbf{How long ago}: \texttt{2m} minutes, \texttt{1h} hours.
 \end{leyenda}
 \end{pantalla}
+
+\subsection{Messages}
+\label{sec:mensajes}
+When someone sends you an \textbf{APRS message} (to your callsign with SSID), the device stores it,
+answers by itself with the acknowledgement (\emph{ack}, so the sender knows it arrived and stops
+repeating it) and lets you know. The page only appears once one has arrived. The last 4 are kept,
+until a restart.
+
+\begin{pantalla}{mensaje-aviso}{%
+  \llamada{1}{-1}{7}{-16}{7}
+  \llamada{2}{128}{7}{146}{7}
+  \llamada{3}{-1}{30}{-16}{30}}
+\begin{leyenda}
+  \item \textbf{Pop-up on arrival}: envelope and who sent it.
+  \item When: \emph{now}, or how long ago if you haven't looked.
+  \item The \textbf{whole message}, in up to 4 lines. A press closes it and marks it as read; without
+        a press it goes away after a minute and stays unread.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{mensajes}{%
+  \llamada{1}{50}{-1}{50}{-15}
+  \llamada{2}{-1}{17}{-16}{17}
+  \llamada{3}{70}{60}{70}{78}
+  \llamada{4}{128}{17}{146}{17}}
+\begin{leyenda}
+  \item \textbf{Envelope}: there are unread messages (and how many, if more than one). It blinks
+        when one arrives.
+  \item \textbf{Dot}: you haven't read that one. Then the callsign (without SSID).
+  \item The \textbf{start of the message}.
+  \item \textbf{How long ago} it arrived.
+\end{leyenda}
+\end{pantalla}
+
+\begin{pantalla}{mensaje-lector}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{26}{-16}{26}
+  \llamada{4}{128}{63}{146}{63}}
+\begin{leyenda}
+  \item \textbf{Reader}: opened with a \textbf{long press} on the Messages page. At the top, who.
+  \item How long ago it arrived.
+  \item The whole message.
+  \item Which one you're reading (1 of 4, 2 of 4…).
+\end{leyenda}
+\end{pantalla}
+
+In the reader, a \textbf{short press} moves to the next message and a \textbf{long} one goes back to
+the list; if you don't touch anything, it closes after 20~s. Every message you open is marked as read;
+when none is left unread, the envelope disappears. While you're on the Messages page, the long press
+opens the reader and not the menu: move to another page and open the menu from there.
+
+\begin{nota}
+The ack always goes out when the message carries a number, even with alerts off, but it follows the
+same rules as everything else: without a callsign, in \emph{Listen only} or with a low battery it isn't
+sent. To reply, use the web page (Monitor chapter) or an app over Bluetooth.
+\end{nota}
 
 \subsection{Digipeater (Digi and Tracker + Digi modes)}
 \begin{pantalla}{digi}{%
@@ -662,6 +726,7 @@ Path & 1 hop (WIDE1-1), 2 hops (WIDE1-1,WIDE2-1), 3 hops (WIDE1-1,WIDE2-2) or Di
   the web menu; a custom one goes out as written. \\
 GPS & Off, On, Saver. \\
 Display & Turns off after 30 s, 1 min, 5 min or Always on. \\
+Msg alerts & On / Off: full-screen pop-up when a message arrives. \\
 Brightness & Low, Medium, High. \\
 Flip display & Turns it upside down, for enclosures mounted that way. \\
 Bluetooth & On / Off. Takes effect after a restart. \\
@@ -845,7 +910,8 @@ channel use, counters and uptime) and a live log:
 \begin{itemize}
   \item \textbf{TX}: what the device sends, and of what kind (beacon, digi, msg, sos).
   \item \textbf{RX}: what it hears, with the signal (dBm) and the SNR.
-  \item \textbf{LOG}: internal notices (GPS, radio…).
+  \item \textbf{LOG}: internal notices (GPS, radio…) and the \textbf{messages you receive}
+        (\emph{Message from…}), plus the acks of yours.
 \end{itemize}
 \boton{Send beacon now} does the same as 2 presses. At the bottom you can write an
 \textbf{APRS message} to another callsign (up to 67 characters).
@@ -913,6 +979,7 @@ This firmware is \textbf{beta} and hasn't been tested on real hardware yet. If y
 5+ & SOS (5 s to cancel) \\
 press & SOS heard: seen \\
 long & menu \\
+long on Messages & read them \\
 \end{tabular}
 \end{chuleta}
 
@@ -1017,7 +1084,8 @@ Version & Date & Changes \\ \midrule
   always repeat SOS. Path menu on the web and on the device; Cricky, the web's cricket assistant. \\
 In development & December 2026 & KISS TNC over Bluetooth LE (aprs.fi and other BLE-KISS apps),
   low-battery protection with hysteresis, English web, firmware in Spanish or English, ``Channel''
-  page with channel use, and this English edition of the manual. \\ \bottomrule
+  page with channel use, received messages on the display (pop-up, page and reader), and this
+  English edition of the manual. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

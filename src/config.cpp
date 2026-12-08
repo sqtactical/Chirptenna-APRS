@@ -139,6 +139,7 @@ void toJson(JsonObject o) {
   o["ble"]["enabled"] = cfg.ble.enabled;
   o["ble"]["kiss"] = cfg.ble.kiss;
   o["sos"]["noCall"] = cfg.sos.noCall;
+  o["msg"]["popup"] = cfg.msg.popup;
 }
 
 bool fromJson(JsonObjectConst o) {
@@ -241,6 +242,7 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.ble.kiss, o["ble"]["kiss"]);
   }
   if (!o["sos"].isNull()) setNum(cfg.sos.noCall, o["sos"]["noCall"]);
+  if (!o["msg"].isNull()) setNum(cfg.msg.popup, o["msg"]["popup"]);
   // Sin indicativo válido no se puede activar TX, venga de donde venga la orden
   if (!Aprs::callsignValid(cfg.callsign)) cfg.txEnabled = false;
   return radioChanged;

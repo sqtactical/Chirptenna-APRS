@@ -39,6 +39,14 @@ static uint32_t rxUntil = 0;
 // ---------------------------------------------------------------- iconos 8x8
 static const uint8_t ICON_GPS[] = {0x3C, 0x7E, 0x66, 0x7E, 0x3C, 0x18, 0x18, 0x00};
 static const uint8_t ICON_BT[] = {0x08, 0x18, 0x2A, 0x1C, 0x1C, 0x2A, 0x18, 0x08};
+// carta 9x7 (mensajes sin leer)
+static const uint8_t ICON_MSG[] = {0xFF, 0x01, 0x83, 0x01, 0x45, 0x01, 0x29, 0x01, 0x11, 0x01, 0x01, 0x01, 0xFF, 0x01};
+
+static uint8_t unreadMsgs() {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < st.msgN; ++i) n += st.msgs[i].unread;
+  return n;
+}
 
 // ---------------------------------------------------------------- utilidades
 static int textW(const char* s) { return oled->getUTF8Width(s); }
@@ -115,6 +123,20 @@ static void statusBar() {
     text(x + 9, 0, b);
     x += 9 + textW(b) + 4;
   }
+  // carta: hay mensajes sin leer (parpadea los primeros 10 s tras llegar uno)
+  uint8_t un = unreadMsgs();
+  if (un) {
+    bool fresh = millis() - st.msgs[0].ms < 10000 && st.msgs[0].unread;
+    if (!fresh || (millis() / 500) % 2) oled->drawXBM(x, 1, 9, 7, ICON_MSG);
+    x += 11;
+    if (un > 1) {
+      char b[4];
+      snprintf(b, sizeof(b), "%u", un);
+      text(x, 0, b);
+      x += textW(b);
+    }
+    x += 3;
+  }
   if (Comms::bleConnected()) oled->drawXBM(x, 1, 8, 8, ICON_BT);
   // batería: icono + porcentaje
   int pct = Battery::percent();
@@ -131,8 +153,8 @@ static void statusBar() {
 }
 
 // ---------------------------------------------------------------- páginas
-enum Page : uint8_t { P_SOSRX, P_HOME, P_MOVE, P_LAST, P_LIST, P_DIGI, P_WX, P_CHAN, P_SYS };
-static const uint8_t MAX_PAGES = 9;
+enum Page : uint8_t { P_SOSRX, P_HOME, P_MOVE, P_LAST, P_LIST, P_MSG, P_DIGI, P_WX, P_CHAN, P_SYS };
+static const uint8_t MAX_PAGES = 10;
 static uint8_t pageIdx = 0;
 
 static uint8_t pages(Page* out) {
@@ -144,6 +166,7 @@ static uint8_t pages(Page* out) {
   if (trk && Gps::powered()) out[n++] = P_MOVE;
   out[n++] = P_LAST;
   out[n++] = P_LIST;
+  if (st.msgN) out[n++] = P_MSG;  // sólo si ha llegado alguno
   if (digi && ConfigStore::canTransmit()) out[n++] = P_DIGI;
   if (Sensors::hasTemp() || Sensors::hasPress()) out[n++] = P_WX;
   out[n++] = P_CHAN;
@@ -234,6 +257,156 @@ static void pageList() {
     textRight(100, y, d);
     fmtAgo(a, sizeof(a), h.ms);
     textRight(W, y, a);
+  }
+}
+
+// ---------------------------------------------------------------- mensajes
+// Quita el último carácter (entero, aunque sea UTF-8 de varios bytes)
+static void dropLastChar(char* s, size_t& len) {
+  if (!len) return;
+  do { len--; } while (len > 0 && ((uint8_t)s[len] & 0xC0) == 0x80);
+  s[len] = 0;
+}
+
+// Recorta s para que quepa en maxW; si no cabe entero, acaba en "..."
+static void fitEllipsis(char* out, size_t n, const char* s, int maxW) {
+  strlcpy(out, s, n);
+  if (textW(out) <= maxW) return;
+  size_t len = strlen(out);
+  while (len > 0) {
+    dropLastChar(out, len);
+    char t[72];
+    snprintf(t, sizeof(t), "%s...", out);
+    if (textW(t) <= maxW) {
+      strlcpy(out, t, n);
+      return;
+    }
+  }
+}
+
+// Parte el texto por palabras en hasta maxLines líneas de maxW píxeles (fuente actual);
+// si sobra, la última acaba en "...". Una palabra más larga que la línea se corta.
+static const uint8_t LINE_MAX = 40;
+static uint8_t wrapText(const char* s, int maxW, char (*out)[LINE_MAX], uint8_t maxLines) {
+  uint8_t n = 0;
+  const char* p = s;
+  while (*p && n < maxLines) {
+    while (*p == ' ') p++;
+    if (!*p) break;
+    char* line = out[n];
+    int len = 0, lastSp = -1;
+    const char* q = p;
+    while (*q && len < LINE_MAX - 1) {
+      line[len] = *q;
+      line[len + 1] = 0;
+      if (textW(line) > maxW) break;
+      if (*q == ' ') lastSp = len;
+      len++;
+      q++;
+    }
+    line[len] = 0;
+    if (*q && *q != ' ' && lastSp > 0) {  // partir en el último espacio
+      len = lastSp;
+      q = p + lastSp;
+      line[len] = 0;
+    }
+    while (len > 0 && ((uint8_t)*q & 0xC0) == 0x80) {  // ni a mitad de un carácter UTF-8
+      q--;
+      line[--len] = 0;
+    }
+    if (q == p) break;  // no cabe ni un carácter
+    n++;
+    p = q;
+  }
+  while (*p == ' ') p++;
+  if (*p && n) {  // sobra texto: la última línea acaba en "..."
+    char* last = out[n - 1];
+    size_t len = strlen(last);
+    char t[LINE_MAX + 4];
+    for (;;) {
+      snprintf(t, sizeof(t), "%s...", last);
+      if (textW(t) <= maxW || !len) break;
+      dropLastChar(last, len);
+    }
+    strlcpy(last, t, LINE_MAX);
+  }
+  return n;
+}
+
+// «ahora» los primeros 60 s, si no «hace 2m»
+static void fmtMsgAge(char* b, size_t n, uint32_t ms, bool withHace) {
+  if (millis() - ms < 60000) {
+    snprintf(b, n, TR("ahora", "now"));
+    return;
+  }
+  char a[8];
+  fmtAgo(a, sizeof(a), ms);
+  if (withHace) snprintf(b, n, TR("hace %s", "%s ago"), a);
+  else snprintf(b, n, "%s", a);
+}
+
+// Página: los últimos 4 (punto = sin leer), indicativo sin SSID, principio del texto y hace cuánto
+static void pageMsgs() {
+  oled->setFont(F_BODY);
+  for (uint8_t i = 0; i < st.msgN && i < 4; ++i) {
+    const InMsg& m = st.msgs[i];
+    int y = BAR + 2 + i * 12;
+    if (m.unread) oled->drawDisc(2, y + 4, 2);
+    char call[10], a[8], snip[40];
+    strlcpy(call, m.from, sizeof(call));
+    char* dash = strchr(call, '-');
+    if (dash) *dash = 0;
+    text(7, y, call);
+    fmtAgo(a, sizeof(a), m.ms);
+    textRight(W, y, a);
+    int x = 7 + textW(call) + 5;
+    fitEllipsis(snip, sizeof(snip), m.text, W - textW(a) - 3 - x);
+    text(x, y, snip);
+  }
+}
+
+// Aviso al llegar: barra con la carta, quién y cuándo; el mensaje entero en hasta 4 líneas
+static void drawMsgPopup() {
+  const InMsg& m = st.msgs[0];
+  oled->drawRFrame(0, 0, W, 64, 4);
+  oled->drawRBox(0, 0, W, 15, 4);
+  oled->drawBox(0, 8, W, 7);
+  oled->setDrawColor(0);
+  oled->drawXBM(4, 4, 9, 7, ICON_MSG);
+  oled->setFont(F_BODY);
+  text(17, 3, m.from);
+  char a[12];
+  fmtMsgAge(a, sizeof(a), m.ms, false);
+  textRight(W - 4, 3, a);
+  oled->setDrawColor(1);
+  char lines[4][LINE_MAX];
+  uint8_t n = wrapText(m.text, W - 8, lines, 4);
+  for (uint8_t i = 0; i < n; ++i) text(4, 17 + i * 11, lines[i]);
+}
+
+// Lector: un mensaje entero; puntos abajo = cuál de ellos
+static bool inReader = false;
+static uint8_t readIdx = 0;
+
+static void drawReader() {
+  if (readIdx >= st.msgN) readIdx = 0;
+  const InMsg& m = st.msgs[readIdx];
+  oled->setFont(F_BODY);
+  oled->drawBox(0, 0, W, BAR);
+  oled->setDrawColor(0);
+  oled->drawXBM(2, 2, 9, 7, ICON_MSG);
+  text(14, 1, m.from);
+  char a[14];
+  fmtMsgAge(a, sizeof(a), m.ms, true);
+  textRight(W - 2, 1, a);
+  oled->setDrawColor(1);
+  char lines[4][LINE_MAX];
+  uint8_t n = wrapText(m.text, W, lines, 4);
+  for (uint8_t i = 0; i < n; ++i) text(0, BAR + 2 + i * 10, lines[i]);
+  for (uint8_t i = 0; i < st.msgN; ++i) {
+    int x = W - (st.msgN - i) * 4;
+    if (i == readIdx) oled->drawBox(x, 62, 3, 2);
+    else oled->drawPixel(x + 1, 63);
   }
 }
 
@@ -429,7 +602,7 @@ static void pageSys() {
 
 // ---------------------------------------------------------------- menú
 enum Item : uint8_t {
-  M_BEACON, M_MODE, M_POWER, M_RATE, M_PATH, M_GPS, M_TIMEOUT, M_BRIGHT, M_FLIP, M_BLE,
+  M_BEACON, M_MODE, M_POWER, M_RATE, M_PATH, M_GPS, M_TIMEOUT, M_MSGPOP, M_BRIGHT, M_FLIP, M_BLE,
   M_REBOOT, M_EXIT, M_COUNT
 };
 static bool inMenu = false;
@@ -447,7 +620,8 @@ static const uint8_t BRIGHT[] = {40, 128, 255};
 
 static const char* itemLabel(uint8_t i) {
   static const char* L[] = {TR("Baliza ahora", "Beacon now"), TR("Modo", "Mode"),     TR("Potencia", "Power"),       TR("Baliza cada", "Beacon every"),
-                            TR("Ruta", "Path"),         "GPS",      TR("Pantalla", "Display"),       TR("Brillo", "Brightness"),
+                            TR("Ruta", "Path"),         "GPS",      TR("Pantalla", "Display"),       TR("Avisos msg", "Msg alerts"),
+                            TR("Brillo", "Brightness"),
                             TR("Girar pantalla", "Flip display"), "Bluetooth", TR("Reiniciar", "Restart"),   TR("Salir", "Exit")};
   return L[i];
 }
@@ -486,6 +660,7 @@ static void itemValue(uint8_t i, char* b, size_t n) {
       snprintf(b, n, "%s", cfg.display.contrast <= 40 ? TR("Bajo", "Low") : cfg.display.contrast <= 128 ? TR("Medio", "Medium") : TR("Alto", "High"));
       break;
     case M_BLE: snprintf(b, n, "%s", cfg.ble.enabled ? "On" : "Off"); break;
+    case M_MSGPOP: snprintf(b, n, "%s", cfg.msg.popup ? "On" : "Off"); break;
     default: break;
   }
 }
@@ -572,6 +747,10 @@ static void menuSelect() {
       ConfigStore::save();
       break;
     }
+    case M_MSGPOP:
+      cfg.msg.popup = !cfg.msg.popup;
+      ConfigStore::save();
+      break;
     case M_BRIGHT: {
       uint8_t i = 0;
       while (i < 2 && BRIGHT[i] < cfg.display.contrast) i++;
@@ -716,7 +895,37 @@ void begin() {
 }
 
 bool present() { return oled != nullptr; }
-bool menuOpen() { return inMenu && !asleep; }
+// en el menú y en el lector la pulsación corta no espera a la multipulsación
+bool menuOpen() { return (inMenu || inReader) && !asleep; }
+
+static bool msgPopup = false;
+static uint32_t msgPopupUntil = 0;
+static const uint32_t MSG_POPUP_MS = 60000;  // sin pulsar, se quita solo (y sigue sin leer)
+
+void onMessage() {
+  if (!oled) return;
+  if (cfg.msg.popup) {
+    msgPopup = true;
+    msgPopupUntil = millis() + MSG_POPUP_MS;
+    wake();
+  }
+  dirty = true;
+}
+
+bool msgPopupDismiss() {
+  if (!msgPopup) return false;
+  msgPopup = false;
+  if (st.msgN) st.msgs[0].unread = false;
+  wake();
+  return true;
+}
+
+static Page currentPage() {
+  Page p[MAX_PAGES];
+  uint8_t n = pages(p);
+  if (pageIdx >= n) pageIdx = 0;
+  return p[pageIdx];
+}
 
 void wake() {
   lastActivity = millis();
@@ -787,6 +996,13 @@ void onShortPress() {
     menuSel = (menuSel + 1) % M_COUNT;
     return;
   }
+  if (inReader) {
+    if (st.msgN) {
+      readIdx = (readIdx + 1) % st.msgN;
+      st.msgs[readIdx].unread = false;
+    }
+    return;
+  }
   Page p[MAX_PAGES];
   pageIdx = (pageIdx + 1) % pages(p);
 }
@@ -802,6 +1018,16 @@ void onLongPress() {
     return;
   }
   if (consumeWake()) return;
+  if (inReader) {  // larga en el lector: volver a la lista
+    inReader = false;
+    return;
+  }
+  if (!inMenu && st.msgN && currentPage() == P_MSG) {  // larga en Mensajes: el lector
+    inReader = true;
+    readIdx = 0;
+    st.msgs[0].unread = false;
+    return;
+  }
   if (!inMenu) {
     inMenu = true;
     menuSel = 0;
@@ -818,11 +1044,12 @@ void update() {
   dirty = false;
   lastDraw = now;
 
-  if (inMenu && now - lastActivity > 20000) inMenu = false;  // el menú se cierra solo
-  if (!sos && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
+  if ((inMenu || inReader) && now - lastActivity > 20000) inMenu = inReader = false;  // se cierran solos
+  if (msgPopup && (int32_t)(now - msgPopupUntil) >= 0) msgPopup = false;
+  if (!sos && !msgPopup && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
     oled->setPowerSave(1);
     asleep = true;
-    inMenu = false;
+    inMenu = inReader = false;
   }
   if (asleep) return;
 
@@ -837,8 +1064,12 @@ void update() {
     drawPopup(t, l, pressDots);
   } else if (now < flashUntil) {
     drawPopup(flashTitle.c_str(), flashLine.c_str(), flashDots);
+  } else if (msgPopup && st.msgN) {
+    drawMsgPopup();
   } else if (inMenu) {
     drawMenu();
+  } else if (inReader && st.msgN) {
+    drawReader();
   } else {
     Page p[MAX_PAGES];
     uint8_t n = pages(p);
@@ -850,6 +1081,7 @@ void update() {
       case P_MOVE: pageMove(); break;
       case P_LAST: pageLast(); break;
       case P_LIST: pageList(); break;
+      case P_MSG: pageMsgs(); break;
       case P_DIGI: pageDigi(); break;
       case P_WX: pageWx(); break;
       case P_CHAN: pageChannel(); break;

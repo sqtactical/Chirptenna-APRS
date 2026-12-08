@@ -29,6 +29,14 @@ String uncompressedPosition(double lat, double lon, char table, char sym);
 String weather(double lat, double lon, bool hasT, float tC, bool hasH, float hum,
                bool hasP, float hPa);
 String message(const String& to, const String& text, uint16_t id);
+String ackFor(const String& to, const String& id);  // ":EA1ABC-7 :ack12"
+
+// Mensaje APRS (":DESTINO  :texto{id"). ack/rej: acuse de uno nuestro (texto = id).
+struct Msg {
+  String to, text, id;
+  bool ack = false, rej = false;
+};
+bool parseMessage(const Packet& p, Msg& m);
 
 bool decodePosition(const String& info, double& lat, double& lon);
 

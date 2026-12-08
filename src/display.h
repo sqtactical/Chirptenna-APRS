@@ -9,7 +9,8 @@
 // Botón (igual que Meshtastic):
 //   corta  = siguiente página (en el menú: siguiente opción)
 //   doble  = baliza ahora
-//   larga  = abrir menú (en el menú: elegir opción)
+//   larga  = abrir menú (en el menú: elegir opción); en la página Mensajes abre el lector
+//            (en el lector: corta = siguiente mensaje, larga = volver)
 namespace Display {
 void begin();
 bool present();
@@ -29,4 +30,8 @@ void sosRxAlert();  // SOS de otra estación (st.sosRx): pantalla parpadeando ha
 void sosRxAck();    // visto: deja de parpadear y enseña su página (que se queda en la rotación)
 
 void onRx(const String& call, float distKm);  // aviso breve en la parte inferior
+
+// Mensaje nuevo en st.msgs[0]: aviso a pantalla completa (si cfg.msg.popup) hasta pulsar
+void onMessage();
+bool msgPopupDismiss();  // si el aviso estaba abierto lo cierra (leído) y devuelve true
 }

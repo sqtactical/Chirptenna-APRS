@@ -113,6 +113,10 @@ EN = {
     "Sin posición o TX": "No position or TX", "Apagado": "Off", "Siempre encendido": "Always on",
     "MODO": "MODE", "Cambiar de modo": "Change mode", "Emergencia": "Emergency",
     "Sin indicativo: ponlo en la web": "No callsign: set it in the web",
+    "ahora": "now", "hace 14m": "14m ago", "Avisos msg": "Msg alerts",
+    "Estoy en el refugio, bajamos a las 18h. Cambio y corto": "At the hut, heading down at 6pm. Over and out",
+    "Ok, nos vemos en el parking": "Ok, see you at the car park",
+    "Digi en marcha, me oyes?": "Digi is up, do you copy?", "Te oigo -98dBm": "Copy you -98dBm",
 }
 EN_RE = [(r"^en (\d+) s$", r"in \1 s"), (r"° SO$", "° SW"), (r"° O$", "° W"), (r"° NO$", "° NW")]
 
@@ -267,6 +271,7 @@ class Oled:
 
 ICON_GPS = [0x3C, 0x7E, 0x66, 0x7E, 0x3C, 0x18, 0x18, 0x00]
 ICON_BT = [0x08, 0x18, 0x2A, 0x1C, 0x1C, 0x2A, 0x18, 0x08]
+ICON_MSG = [0x1FF, 0x183, 0x145, 0x129, 0x111, 0x101, 0x1FF]  # carta 9x7
 
 
 # ------------------------------------------------------------------ pantallas (= display.cpp)
@@ -279,7 +284,7 @@ def compass(o, cx, cy, r, deg):
                 (int(cx + base * math.sin(a - 2.5)), int(cy - base * math.cos(a - 2.5)))])
 
 
-def barra(o, modo="TRK", sats=9, bt=False, pct=82):
+def barra(o, modo="TRK", sats=9, bt=False, pct=82, msgs=0):
     o.setFont("BODY")
     mw = o.textW(modo) + 4
     o.box(0, 0, mw, BAR - 1)
@@ -292,6 +297,13 @@ def barra(o, modo="TRK", sats=9, bt=False, pct=82):
         b = str(sats)
         o.text(x + 9, 0, b)
         x += 9 + o.textW(b) + 4
+    if msgs:  # carta: mensajes sin leer
+        o.xbm(x, 1, 9, 7, ICON_MSG)
+        x += 11
+        if msgs > 1:
+            o.text(x, 0, str(msgs))
+            x += o.textW(str(msgs))
+        x += 3
     if bt:
         o.xbm(x, 1, 8, 8, ICON_BT)
     bx = W - 15
@@ -439,7 +451,7 @@ def p_sistema(o):
 
 def menu(o, sel=2):
     items = [("Baliza ahora", ""), ("Modo", "Tracker"), ("Potencia", "20dBm"), ("Baliza cada", "Smart"),
-             ("Ruta", "1 salto"), ("GPS", "On"), ("Pantalla", "1min"), ("Brillo", "Medio"),
+             ("Ruta", "1 salto"), ("GPS", "On"), ("Pantalla", "1min"), ("Avisos msg", "On"), ("Brillo", "Medio"),
              ("Girar pantalla", ""), ("Bluetooth", "On"), ("Reiniciar", ""), ("Salir", "")]
     o.setFont("BODY")
     o.box(0, 0, W, BAR)
@@ -544,7 +556,90 @@ def p_sos_rx(o, s=SOSRX):
     puntos(o, 7, 0)
 
 
+# ------------------------------------------------------------------ mensajes (display.cpp)
+MSGS = [(True, "EA4XYZ-9", "Estoy en el refugio, bajamos a las 18h. Cambio y corto", "2m"),
+        (True, "EB1QRS-7", "Ok, nos vemos en el parking", "14m"),
+        (False, "EA1DIG-10", "Digi en marcha, me oyes?", "1h"),
+        (False, "EC2ABC-5", "Te oigo -98dBm", "3h")]
+
+
+def recortar(o, s, ancho):
+    """fitEllipsis: si no cabe, acaba en «...»."""
+    if o.textW(s) <= ancho:
+        return s
+    while s and o.textW(s + "...") > ancho:
+        s = s[:-1]
+    return s + "..."
+
+
+def partir(o, s, ancho, max_lineas):
+    """wrapText: por palabras; si sobra, la última línea acaba en «...»."""
+    lineas, act = [], ""
+    for p in s.split(" "):
+        prueba = (act + " " + p).strip()
+        if o.textW(prueba) <= ancho:
+            act = prueba
+        else:
+            lineas.append(act)
+            act = p
+    lineas.append(act)
+    if len(lineas) > max_lineas:
+        lineas = lineas[:max_lineas - 1] + [recortar(o, lineas[max_lineas - 1] + "...", ancho)]
+    return lineas
+
+
+def p_mensajes(o):
+    barra(o, msgs=2)
+    o.setFont("BODY")
+    for i, (nuevo, de, m, h) in enumerate(MSGS):
+        y = BAR + 2 + i * 12
+        if nuevo:
+            o.disc(2, y + 4, 2)
+        c = de.split("-")[0]
+        o.text(7, y, c)
+        o.textRight(W, y, h)
+        x = 7 + o.textW(c) + 5
+        o.text(x, y, recortar(o, tr(m), W - o.textW(h) - 3 - x))
+    puntos(o, 7, 4)
+
+
+def aviso_msg(o, i=0, cuando="ahora"):
+    _, de, m, _ = MSGS[i]
+    o.rframe(0, 0, W, 64, 4)
+    o.rbox(0, 0, W, 15, 4)
+    o.box(0, 8, W, 7)
+    o.color = 0
+    o.xbm(4, 4, 9, 7, ICON_MSG)
+    o.setFont("BODY")
+    o.text(17, 3, de)
+    o.textRight(W - 4, 3, cuando)
+    o.color = 1
+    for k, l in enumerate(partir(o, tr(m), W - 8, 4)):
+        o.text(4, 17 + k * 11, l)
+
+
+def lector(o, i=0, hace="hace 2m"):
+    _, de, m, _ = MSGS[i]
+    o.setFont("BODY")
+    o.box(0, 0, W, BAR)
+    o.color = 0
+    o.xbm(2, 2, 9, 7, ICON_MSG)
+    o.text(14, 1, de)
+    o.textRight(W - 2, 1, hace)
+    o.color = 1
+    for k, l in enumerate(partir(o, tr(m), W, 4)):
+        o.text(0, BAR + 2 + k * 10, l)
+    puntos(o, len(MSGS), i)
+
+
 PANTALLAS = {
+    "mensajes": p_mensajes,
+    "mensaje-aviso": aviso_msg,
+    "mensaje-lector": lector,
+    "mensaje-lector-2": lambda o: lector(o, 1, "hace 14m"),
+    "inicio-carta": lambda o: (barra(o, msgs=2), o.titleCenter(14, "EA1ABC-7", "BIG"), o.setFont("BODY"),
+                               o.textCenter(34, "433.775 MHz SF12"), o.textCenter(47, "Baliza en 1:42"),
+                               puntos(o, 7, 0)),
     "sosrx": sos_rx,
     "sosrx-normal": lambda o: sos_rx(o, invertida=False),
     "sosrx-pagina": p_sos_rx,

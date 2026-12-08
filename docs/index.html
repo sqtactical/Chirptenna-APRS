@@ -237,7 +237,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     </div>
 
     <div class="card">
-      <h2>Bluetooth y batería</h2>
+      <h2>Bluetooth, batería y mensajes</h2>
       <div class="grid">
         <label class="check wide"><input type="checkbox" name="ble.kiss">
           <span data-t><b>TNC KISS por Bluetooth</b>: usa el equipo como módem desde el móvil con apps que siguen el
@@ -249,6 +249,9 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.</span></label>
         <label data-when="battery.lowCut">Dejar de transmitir por debajo de (V)<input name="battery.lowV" type="number" step="0.05" min="2.8" max="4"></label>
         <label data-when="battery.lowCut">Volver a transmitir por encima de (V)<input name="battery.resumeV" type="number" step="0.05" min="2.9" max="4.2"></label>
+        <label class="check wide"><input type="checkbox" name="msg.popup" checked>
+          <span data-t><b>Avisar de mensajes nuevos</b>: al llegar un mensaje APRS para ti, la pantalla se enciende y lo
+          enseña entero hasta que pulses. Sin la casilla solo sale la carta en la barra; el acuse al que lo manda va siempre.</span></label>
       </div>
     </div>
 

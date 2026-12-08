@@ -98,6 +98,8 @@ struct Config {
   // SOS sin indicativo: en una emergencia cualquiera puede pedir ayuda con lo que tenga
   // (RR UIT 4.9). Sólo el SOS transmite; el origen es "SOS" + 3 cifras hex del chip.
   struct { bool noCall = true; } sos;
+  // Mensajes recibidos: aviso en pantalla al llegar (la página y el acuse van siempre)
+  struct { bool popup = true; } msg;
 };
 
 extern Config cfg;

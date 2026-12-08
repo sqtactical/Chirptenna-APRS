@@ -25,7 +25,18 @@ struct SosHeard {
   uint32_t ackMs = 0;   // cuándo se dio por visto
 };
 
+// Mensaje APRS recibido para nosotros (sólo en RAM: se pierden al reiniciar)
+struct InMsg {
+  char from[10];
+  char text[68];   // APRS: 67 caracteres como mucho
+  char id[6];      // número de mensaje ("" si no lo lleva)
+  uint32_t ms;
+  bool unread;
+};
+
 struct Status {
+  InMsg msgs[4];   // el más reciente, el primero
+  uint8_t msgN = 0;
   uint32_t rx = 0, tx = 0, digi = 0, dupes = 0, gpsSkipped = 0;
   char lastDigi[12] = "";   // último indicativo repetido
   uint32_t lastDigiMs = 0;

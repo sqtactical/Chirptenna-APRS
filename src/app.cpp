@@ -419,6 +419,43 @@ static void sosRxAck() {
   Display::sosRxAck();
 }
 
+// ------------------------------------------------------------ mensajes para nosotros
+static void ledConfirm(uint8_t n);
+
+static void checkMessage(const Aprs::Packet& p) {
+  if (!Aprs::callsignValid(cfg.callsign)) return;
+  Aprs::Msg m;
+  if (!Aprs::parseMessage(p, m)) return;
+  String me = ConfigStore::myCall();
+  if (!m.to.equalsIgnoreCase(me) || p.src.equalsIgnoreCase(me)) return;
+  if (m.ack || m.rej) {
+    Comms::log(String(m.ack ? TR("Acuse (ack) de ", "Ack from ") : TR("Rechazo (rej) de ", "Reject from ")) + p.src +
+               " {" + m.id + "}");
+    return;
+  }
+  // Acuse siempre que lleve número, también si es una repetición (el que lo manda no nos
+  // oyó el primer ack). transmit() ya respeta solo escucha y batería baja.
+  if (m.id.length()) transmit(header() + Aprs::ackFor(p.src, m.id), "ack");
+  // ¿Repetición de uno que ya tenemos?
+  for (uint8_t i = 0; i < st.msgN; ++i) {
+    const InMsg& o = st.msgs[i];
+    if (p.src.equalsIgnoreCase(o.from) && m.text == o.text && m.id == o.id) return;
+  }
+  const uint8_t cap = sizeof(st.msgs) / sizeof(st.msgs[0]);
+  uint8_t n = st.msgN < cap ? st.msgN : cap - 1;
+  for (int j = n; j > 0; --j) st.msgs[j] = st.msgs[j - 1];
+  InMsg& x = st.msgs[0];
+  strlcpy(x.from, p.src.c_str(), sizeof(x.from));
+  strlcpy(x.text, m.text.c_str(), sizeof(x.text));
+  strlcpy(x.id, m.id.c_str(), sizeof(x.id));
+  x.ms = millis();
+  x.unread = true;
+  st.msgN = n + 1;
+  Comms::log(String(TR("Mensaje de ", "Message from ")) + p.src + ": " + m.text);
+  ledConfirm(3);
+  Display::onMessage();
+}
+
 static void handleRx() {
   String raw;
   float rssi, snr;
@@ -448,6 +485,7 @@ static void handleRx() {
   if (digiOn && dupe) st.dupes++;
   Display::onRx(p.src, st.heard[0].distKm);
   checkSosRx(p, rssi);
+  if (!dupe) checkMessage(p);  // la copia repetida por un digi no cuenta (ni se acusa otra vez)
   if (!digiOn || dupe || !ConfigStore::canTransmit() || st.lowBat) return;
 
   Aprs::Packet out;
@@ -682,25 +720,18 @@ static void sosTick() {
 
 // ------------------------------------------------------------ botón
 // corta: pantalla | larga: menú | 2: baliza | 3: GPS on/off | 4: modo | 5: SOS
-#if defined(BUTTON_PIN)
-#ifndef BUTTON_ACTIVE_LOW
-#define BUTTON_ACTIVE_LOW true
-#endif
-static const uint16_t LONG_MS = 1000, MULTI_GAP_MS = 350, DEBOUNCE_MS = 30;
-static bool btnDown = false, longFired = false, swallow = false;
-static uint32_t btnSince = 0, lastClick = 0;
-static uint8_t clicks = 0;
-
 // LED: parpadea tantas veces como pulsaciones se han reconocido (2-4), para
-// confirmar la orden también sin mirar la pantalla o en placas sin OLED
-static uint8_t ledBlinks = 0;  // cambios de estado pendientes (2 por parpadeo)
-static uint32_t ledNext = 0;
+// confirmar la orden también sin mirar la pantalla o en placas sin OLED; 3 al llegar un mensaje
+__attribute__((unused)) static uint8_t ledBlinks = 0;  // cambios de estado pendientes (2 por parpadeo)
+__attribute__((unused)) static uint32_t ledNext = 0;
 
 static void ledConfirm(uint8_t n) {
 #ifdef PIN_LED1
   ledBlinks = n * 2;
   ledNext = millis() + 150;  // pequeña pausa para no confundirlo con el LED de TX/RX
   digitalWrite(PIN_LED1, !LED_STATE_ON);
+#else
+  (void)n;
 #endif
 }
 
@@ -713,6 +744,15 @@ static void ledTick() {
   ledNext = millis() + (on ? 150 : 250);
 #endif
 }
+
+#if defined(BUTTON_PIN)
+#ifndef BUTTON_ACTIVE_LOW
+#define BUTTON_ACTIVE_LOW true
+#endif
+static const uint16_t LONG_MS = 1000, MULTI_GAP_MS = 350, DEBOUNCE_MS = 30;
+static bool btnDown = false, longFired = false, swallow = false;
+static uint32_t btnSince = 0, lastClick = 0;
+static uint8_t clicks = 0;
 
 static void dispatchClicks(uint8_t n) {
   if (n == 1) { Display::onShortPress(); return; }
@@ -740,6 +780,7 @@ static void handleButton() {
     if (sosAt) { sosCancel(); used = true; }
     else if (sosLeftToSend) { sosStopRepeats(); used = true; }
     if (st.sosRx.alert) { sosRxAck(); used = true; }
+    else if (Display::msgPopupDismiss()) used = true;  // aviso de mensaje: lo cierra (leído)
     if (used) {
       swallow = true;
       clicks = 0;
@@ -832,8 +873,8 @@ void loop() {
   handleQueue();
 #if defined(BUTTON_PIN)
   handleButton();
-  ledTick();
 #endif
+  ledTick();
   sosTick();
   sosRxTick();
   digiPosTick();
