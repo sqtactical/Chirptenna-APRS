@@ -758,7 +758,7 @@ de nuevo} (protección de batería baja).
 \label{sec:modos}
 
 \subsection{Tracker}
-\dice{tracker}{Envía tu posición. Con \textbf{SmartBeaconing} (recomendado) decide solo: cada 30 min si
+\dice{tracker}{Envía tu posición. Con \textbf{SmartBeaconing} (recomendado) decide solo: cada 15 min si
 estás quieto, cada minuto si vas rápido, y además cuando giras. Con intervalo fijo, cada X minutos.
 Si activas \web{Cambiar el símbolo según la velocidad}, pasa de caminante a bici o coche según vas.}
 
@@ -805,8 +805,8 @@ verdad hay una emergencia.}
 \end{enumerate}
 
 \begin{nota}
-El SOS sale siempre con el camino \texttt{WIDE1-1,WIDE2-2}, sea cual sea el configurado: dos saltos,
-lo máximo recomendado en APRS. Más saltos no lo harían llegar mejor: en LoRa los digis que lo oyen a
+El SOS sale siempre con el camino \texttt{WIDE1-1,WIDE2-2}, sea cual sea el configurado: un salto de
+relleno y dos por la red grande, lo máximo recomendado en APRS. Más saltos no lo harían llegar mejor: en LoRa los digis que lo oyen a
 la vez chocan entre sí. Por eso se envía tres veces, que es lo que de verdad ayuda contra los choques.
 \end{nota}
 
@@ -1038,8 +1038,9 @@ La web habla con el equipo con una línea JSON por mensaje, por USB (115200 baud
 \{"cmd":"hello"\} & Placa, radio y versión \\
 \{"cmd":"get"\} & Devuelve la configuración \\
 \{"cmd":"set","config":\{…\}\} & Cambia la configuración (solo los campos enviados) \\
-\{"cmd":"status"\} & Estado: GPS, batería, contadores… \\
-\{"cmd":"mode","mode":"digi"\} & Cambia de modo (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}) \\
+\{"cmd":"status"\} & Estado: GPS, batería, canal, contadores… \\
+\{"cmd":"mode","mode":"digi"\} & Cambia de modo (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}); con
+  \texttt{"tx":false} pasa a solo escucha y con \texttt{"tx":true} vuelve a transmitir \\
 \{"cmd":"beacon"\} & Baliza ahora \\
 \{"cmd":"msg","to":"EA1ABC","text":"hola"\} & Mensaje APRS \\
 \{"cmd":"reboot"\} & Reinicia \\

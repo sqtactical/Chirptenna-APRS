@@ -761,7 +761,7 @@ change after a restart), \emph{LOW BATTERY / TX stopped} and \emph{BATTERY / TX 
 
 \subsection{Tracker}
 \dice{tracker}{Sends your position. With \textbf{SmartBeaconing} (recommended) it decides by itself:
-every 30 min if you're still, every minute if you're moving fast, and also when you turn. With a
+every 15 min if you're still, every minute if you're moving fast, and also when you turn. With a
 fixed interval, every X minutes. If you turn on \web{Change the symbol with speed}, it switches from
 walker to bike or car as you go.}
 
@@ -809,8 +809,8 @@ there really is an emergency.}
 \end{enumerate}
 
 \begin{nota}
-SOS always goes out with the \texttt{WIDE1-1,WIDE2-2} path, whatever is configured: two hops, the
-maximum recommended in APRS. More hops wouldn't help it get through: on LoRa, digis that hear it at
+SOS always goes out with the \texttt{WIDE1-1,WIDE2-2} path, whatever is configured: one fill-in hop
+and two across the wide-area network, the maximum recommended in APRS. More hops wouldn't help it get through: on LoRa, digis that hear it at
 the same time collide with each other. That's why it's sent three times, which is what really helps
 against collisions.
 \end{nota}
@@ -1046,7 +1046,8 @@ The web page talks to the device with one JSON line per message, over USB (11520
 \{"cmd":"get"\} & Returns the settings \\
 \{"cmd":"set","config":\{…\}\} & Changes the settings (only the fields sent) \\
 \{"cmd":"status"\} & Status: GPS, battery, channel, counters… \\
-\{"cmd":"mode","mode":"digi"\} & Changes mode (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}) \\
+\{"cmd":"mode","mode":"digi"\} & Changes mode (\texttt{tracker}, \texttt{digi}, \texttt{tracker\_digi}); with
+  \texttt{"tx":false} it goes to listen only and with \texttt{"tx":true} it transmits again \\
 \{"cmd":"beacon"\} & Beacon now \\
 \{"cmd":"msg","to":"EA1ABC","text":"hello"\} & APRS message \\
 \{"cmd":"reboot"\} & Restarts \\
