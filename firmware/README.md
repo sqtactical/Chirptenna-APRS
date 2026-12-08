@@ -3,7 +3,7 @@
 Copia de los `.uf2` de cada placa, por si la web o las *releases* no están disponibles. La forma
 normal de instalar y actualizar es el configurador: https://sqtactical.github.io/Chirptenna-APRS/
 
-> **Versión 0.1.1 (beta 1): compilada pero aún no probada en hardware real.** Úsala sabiendo que
+> **Versión 0.1.1 (beta 2): compilada pero aún no probada en hardware real.** Úsala sabiendo que
 > puede tener fallos y cuéntanos cómo va en un *issue*.
 
 | Fichero | Placa |
@@ -14,6 +14,9 @@ normal de instalar y actualizar es el configurador: https://sqtactical.github.io
 | `chirptenna-aprs-nrf52_promicro_diy_nicerf_lr2021.uf2` | Pro Micro DIY con NiceRF LR2021 |
 | `chirptenna-aprs-t-echo.uf2` | LilyGO T-Echo (sin pantalla: no maneja e-ink) |
 | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (sin pantalla: no maneja TFT) |
+
+Cada placa tiene también la versión en **inglés** (pantalla, menú y mensajes), que acaba en `-en.uf2`
+(p. ej. `chirptenna-aprs-rak4631-en.uf2`). La configuración es la misma en las dos.
 
 ## Instalar
 
