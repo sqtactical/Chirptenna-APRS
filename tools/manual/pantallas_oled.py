@@ -447,7 +447,7 @@ def p_sistema(o):
     o.text(0, 13, "Bat 3.98V  82%")
     o.text(0, 25, "SX1262 20dBm")
     o.text(0, 37, "BT visible")
-    o.text(0, 49, "0d02h37m v0.1.1b2")
+    o.text(0, 49, "0d02h37m v0.1.1b3")
     puntos(o, 6, 5)
 
 
@@ -694,7 +694,7 @@ PANTALLAS = {
     "sos": sos,
     "sos-normal": lambda o: sos(o, invertida=False),
     "sos-enviado": lambda o: sos(o, invertida=False, cuenta=0),
-    "arranque": lambda o: aviso(o, "Chirptenna", "LoRa APRS  v0.1.1b2", 0),
+    "arranque": lambda o: aviso(o, "Chirptenna", "LoRa APRS  v0.1.1b3", 0),
 }
 
 
