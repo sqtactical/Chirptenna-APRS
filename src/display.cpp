@@ -602,7 +602,7 @@ static void pageSys() {
 
 // ---------------------------------------------------------------- menú
 enum Item : uint8_t {
-  M_BEACON, M_MODE, M_POWER, M_RATE, M_PATH, M_GPS, M_TIMEOUT, M_MSGPOP, M_BRIGHT, M_FLIP, M_BLE,
+  M_BEACON, M_REPLY, M_MODE, M_POWER, M_RATE, M_PATH, M_GPS, M_TIMEOUT, M_MSGPOP, M_BRIGHT, M_FLIP, M_BLE,
   M_REBOOT, M_EXIT, M_COUNT
 };
 static bool inMenu = false;
@@ -619,7 +619,7 @@ static constexpr uint8_t NPATHS = sizeof(PATHS) / sizeof(PATHS[0]);
 static const uint8_t BRIGHT[] = {40, 128, 255};
 
 static const char* itemLabel(uint8_t i) {
-  static const char* L[] = {TR("Baliza ahora", "Beacon now"), TR("Modo", "Mode"),     TR("Potencia", "Power"),       TR("Baliza cada", "Beacon every"),
+  static const char* L[] = {TR("Baliza ahora", "Beacon now"), TR("Responder", "Reply"), TR("Modo", "Mode"),     TR("Potencia", "Power"),       TR("Baliza cada", "Beacon every"),
                             TR("Ruta", "Path"),         "GPS",      TR("Pantalla", "Display"),       TR("Avisos msg", "Msg alerts"),
                             TR("Brillo", "Brightness"),
                             TR("Girar pantalla", "Flip display"), "Bluetooth", TR("Reiniciar", "Restart"),   TR("Salir", "Exit")};
@@ -630,6 +630,7 @@ static void itemValue(uint8_t i, char* b, size_t n) {
   b[0] = 0;
   switch (i) {
     case M_MODE: snprintf(b, n, "%s", modeLong()); break;
+    case M_REPLY: if (st.msgN) snprintf(b, n, "%s", st.msgs[0].from); break;
     case M_POWER: snprintf(b, n, "%ddBm", effPower()); break;
     case M_RATE:
       if (cfg.tracker.smart) snprintf(b, n, "Smart");
@@ -688,11 +689,76 @@ static void drawMenu() {
   }
 }
 
+// ---------------------------------------------------------------- respuestas rápidas
+// Lista de las respuestas predefinidas (las no vacías) y «Cancelar» al final.
+// Corta = siguiente, larga = enviar a replyTo.
+static bool inReply = false;
+static uint8_t replySel = 0;
+static char replyTo[10] = "";
+
+static uint8_t quickList(const char* q[Config::QUICK_N]) {
+  uint8_t n = 0;
+  for (auto& s : cfg.msg.quick)
+    if (s[0]) q[n++] = s;
+  return n;
+}
+
+static void openReply(const char* to) {
+  inMenu = inReader = false;
+  if (!ConfigStore::canTransmit()) {
+    flash(TR("RESPONDER", "REPLY"), TR("Solo RX: sin transmitir", "RX only: no TX"));
+    return;
+  }
+  strlcpy(replyTo, to, sizeof(replyTo));
+  replySel = 0;
+  inReply = true;
+}
+
+static void drawReply() {
+  const char* q[Config::QUICK_N];
+  uint8_t n = quickList(q), total = n + 1;
+  if (replySel >= total) replySel = 0;
+  oled->setFont(F_BODY);
+  oled->drawBox(0, 0, W, BAR);
+  oled->setDrawColor(0);
+  char b[20];
+  snprintf(b, sizeof(b), TR("A %s", "To %s"), replyTo);
+  text(2, 1, b);
+  snprintf(b, sizeof(b), "%u/%u", replySel + 1, total);
+  textRight(W - 2, 1, b);
+  oled->setDrawColor(1);
+  uint8_t top = replySel > 3 ? replySel - 3 : 0;
+  for (uint8_t r = 0; r < 4 && top + r < total; ++r) {
+    uint8_t i = top + r;
+    int y = BAR + 1 + r * ROW;
+    bool sel = i == replySel;
+    if (sel) oled->drawBox(0, y, W, ROW);
+    oled->setDrawColor(sel ? 0 : 1);
+    char line[44];
+    fitEllipsis(line, sizeof(line), i < n ? q[i] : TR("Cancelar", "Cancel"), W - 6);
+    text(3, y + 2, line);
+    oled->setDrawColor(1);
+  }
+}
+
+static void replySelect() {
+  const char* q[Config::QUICK_N];
+  uint8_t n = quickList(q);
+  inReply = false;
+  if (replySel >= n) return;  // Cancelar
+  bool ok = App::sendMessage(replyTo, q[replySel]);
+  flash(ok ? TR("ENVIADO", "SENT") : TR("SIN ENVIAR", "NOT SENT"), ok ? String(replyTo) : TR("Solo RX, batería o radio", "RX only, battery or radio"));
+}
+
 static void menuSelect() {
   switch (menuSel) {
     case M_BEACON:
       inMenu = false;
       flash(TR("BALIZA", "BEACON"), App::beaconNow() ? TR("Enviada", "Sent") : TR("Sin posición o TX", "No position or TX"));
+      break;
+    case M_REPLY:
+      if (st.msgN) openReply(st.msgs[0].from);
+      else flash(TR("RESPONDER", "REPLY"), TR("No hay mensajes", "No messages"));
       break;
     case M_MODE:
       App::cycleMode();  // respeta el bloqueo sin indicativo
@@ -896,7 +962,7 @@ void begin() {
 
 bool present() { return oled != nullptr; }
 // en el menú y en el lector la pulsación corta no espera a la multipulsación
-bool menuOpen() { return (inMenu || inReader) && !asleep; }
+bool menuOpen() { return (inMenu || inReader || inReply) && !asleep; }
 
 static bool msgPopup = false;
 static uint32_t msgPopupUntil = 0;
@@ -965,7 +1031,7 @@ void sosResult(bool ok) {
 }
 
 void sosRxAlert() {
-  inMenu = false;
+  inMenu = inReply = false;
   wake();
 }
 
@@ -996,6 +1062,11 @@ void onShortPress() {
     menuSel = (menuSel + 1) % M_COUNT;
     return;
   }
+  if (inReply) {
+    const char* q[Config::QUICK_N];
+    replySel = (replySel + 1) % (quickList(q) + 1);  // tras «Cancelar», el primero
+    return;
+  }
   if (inReader) {
     if (st.msgN) {
       readIdx = (readIdx + 1) % st.msgN;
@@ -1018,8 +1089,12 @@ void onLongPress() {
     return;
   }
   if (consumeWake()) return;
-  if (inReader) {  // larga en el lector: volver a la lista
-    inReader = false;
+  if (inReply) {  // larga en las respuestas: enviar la elegida (o cancelar)
+    replySelect();
+    return;
+  }
+  if (inReader) {  // larga en el lector: responder a ese mensaje
+    if (st.msgN) openReply(st.msgs[readIdx].from);
     return;
   }
   if (!inMenu && st.msgN && currentPage() == P_MSG) {  // larga en Mensajes: el lector
@@ -1044,12 +1119,12 @@ void update() {
   dirty = false;
   lastDraw = now;
 
-  if ((inMenu || inReader) && now - lastActivity > 20000) inMenu = inReader = false;  // se cierran solos
+  if ((inMenu || inReader || inReply) && now - lastActivity > 20000) inMenu = inReader = inReply = false;  // se cierran solos
   if (msgPopup && (int32_t)(now - msgPopupUntil) >= 0) msgPopup = false;
   if (!sos && !msgPopup && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
     oled->setPowerSave(1);
     asleep = true;
-    inMenu = inReader = false;
+    inMenu = inReader = inReply = false;
   }
   if (asleep) return;
 
@@ -1066,6 +1141,8 @@ void update() {
     drawPopup(flashTitle.c_str(), flashLine.c_str(), flashDots);
   } else if (msgPopup && st.msgN) {
     drawMsgPopup();
+  } else if (inReply) {
+    drawReply();
   } else if (inMenu) {
     drawMenu();
   } else if (inReader && st.msgN) {

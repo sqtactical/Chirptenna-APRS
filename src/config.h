@@ -3,6 +3,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "lang.h"
 
 enum class OpMode : uint8_t { Tracker = 0, Digi = 1, TrackerDigi = 2 };
 
@@ -69,6 +70,10 @@ struct Config {
     uint16_t delayMs = 400;
     char alias[10] = "";
     bool wx = true;            // baliza meteo si hay sensor
+    // Telemetría APRS estándar (T# + PARM/UNIT/EQNS/BITS): batería, temperatura, paquetes
+    // oídos y repetidos, uso del canal. aprs.fi la dibuja en gráficas.
+    bool telem = false;
+    uint16_t telemInterval = 1800;  // s (mínimo 600)
   } digi;
 
   struct {
@@ -98,8 +103,19 @@ struct Config {
   // SOS sin indicativo: en una emergencia cualquiera puede pedir ayuda con lo que tenga
   // (RR UIT 4.9). Sólo el SOS transmite; el origen es "SOS" + 3 cifras hex del chip.
   struct { bool noCall = true; } sos;
-  // Mensajes recibidos: aviso en pantalla al llegar (la página y el acuse van siempre)
-  struct { bool popup = true; } msg;
+  // TNC KISS por USB al arrancar (APRSdroid por cable OTG). Si llega un comando JSON por USB
+  // (la web), ese puerto vuelve a JSON hasta reiniciar; un FEND (0xC0) lo pasa a KISS.
+  struct { bool kiss = false; } usb;
+  // Mensajes recibidos: aviso en pantalla al llegar (la página y el acuse van siempre).
+  // quick: respuestas predefinidas para contestar desde el equipo ("" = hueco libre).
+  static const uint8_t QUICK_N = 6, QUICK_LEN = 41;
+  struct {
+    bool popup = true;
+    // Sin tildes: en APRS lo seguro es ASCII (algunos equipos no muestran UTF-8)
+    char quick[QUICK_N][QUICK_LEN] = {"OK", TR("Recibido", "Copy"), TR("Voy de camino", "On my way"),
+                                      TR("Llego en 10 min", "There in 10 min"), TR("Estoy bien", "I'm OK"),
+                                      TR("Necesito ayuda", "Need help")};
+  } msg;
 };
 
 extern Config cfg;

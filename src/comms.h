@@ -19,6 +19,7 @@ void emitTx(const String& tnc2, const char* kind);
 void emitStatus();
 void log(const String& msg);
 bool bleConnected();
-// TNC KISS por BLE: cada paquete oído va también a la app (si hay una suscrita)
+// TNC KISS por BLE y USB: cada paquete oído va también a la app (si hay una suscrita, o
+// si el USB está en KISS). En KISS el USB no habla JSON: una línea JSON lo devuelve a JSON.
 void kissRxPacket(const Aprs::Packet& p);
 }

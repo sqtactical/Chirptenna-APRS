@@ -117,6 +117,8 @@ EN = {
     "Estoy en el refugio, bajamos a las 18h. Cambio y corto": "At the hut, heading down at 6pm. Over and out",
     "Ok, nos vemos en el parking": "Ok, see you at the car park",
     "Digi en marcha, me oyes?": "Digi is up, do you copy?", "Te oigo -98dBm": "Copy you -98dBm",
+    "Responder": "Reply", "Recibido": "Copy", "Voy de camino": "On my way", "Llego en 10 min": "There in 10 min",
+    "Estoy bien": "I'm OK", "Necesito ayuda": "Need help", "Cancelar": "Cancel", "RECIBIDO": "RECEIVED",
 }
 EN_RE = [(r"^en (\d+) s$", r"in \1 s"), (r"° SO$", "° SW"), (r"° O$", "° W"), (r"° NO$", "° NW")]
 
@@ -450,7 +452,7 @@ def p_sistema(o):
 
 
 def menu(o, sel=2):
-    items = [("Baliza ahora", ""), ("Modo", "Tracker"), ("Potencia", "20dBm"), ("Baliza cada", "Smart"),
+    items = [("Baliza ahora", ""), ("Responder", "EA4XYZ-9"), ("Modo", "Tracker"), ("Potencia", "20dBm"), ("Baliza cada", "Smart"),
              ("Ruta", "1 salto"), ("GPS", "On"), ("Pantalla", "1min"), ("Avisos msg", "On"), ("Brillo", "Medio"),
              ("Girar pantalla", ""), ("Bluetooth", "On"), ("Reiniciar", ""), ("Salir", "")]
     o.setFont("BODY")
@@ -469,6 +471,28 @@ def menu(o, sel=2):
         o.text(3, y + 2, items[i][0])
         if items[i][1]:
             o.textRight(W - 3, y + 2, items[i][1])
+        o.color = 1
+
+
+# Respuestas rápidas (drawReply): las de fábrica y «Cancelar»; corta = siguiente, larga = enviar
+QUICK = ["OK", "Recibido", "Voy de camino", "Llego en 10 min", "Estoy bien", "Necesito ayuda", "Cancelar"]
+
+
+def respuestas(o, sel=1, a="EB1QRS-7"):
+    o.setFont("BODY")
+    o.box(0, 0, W, BAR)
+    o.color = 0
+    o.text(2, 1, ("To " if LANG == "en" else "A ") + a)
+    o.textRight(W - 2, 1, f"{sel + 1}/{len(QUICK)}")
+    o.color = 1
+    top = sel - 3 if sel > 3 else 0
+    for r in range(4):
+        i = top + r
+        y = BAR + 1 + r * ROW
+        if i == sel:
+            o.box(0, y, W, ROW)
+        o.color = 0 if i == sel else 1
+        o.text(3, y + 2, QUICK[i])
         o.color = 1
 
 
@@ -655,6 +679,8 @@ PANTALLAS = {
     "canal": p_canal,
     "sistema": p_sistema,
     "menu": menu,
+    "respuestas": respuestas,
+    "aviso-recibido": lambda o: aviso(o, "RECIBIDO", "EB1QRS-7", 0),
     "aviso-baliza-pulsando": lambda o: aviso(o, "BALIZA", "Enviar baliza", 2),
     "aviso-baliza": lambda o: aviso(o, "BALIZA", "Enviada", 2),
     "aviso-baliza-no": lambda o: aviso(o, "BALIZA", "Sin posición o TX", 2),

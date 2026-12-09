@@ -118,6 +118,8 @@ void toJson(JsonObject o) {
   d["delayMs"] = cfg.digi.delayMs;
   d["alias"] = cfg.digi.alias;
   d["wx"] = cfg.digi.wx;
+  d["telem"] = cfg.digi.telem;
+  d["telemInterval"] = cfg.digi.telemInterval;
 
   JsonObject g = o["gps"].to<JsonObject>();
   g["mode"] = cfg.gps.mode;
@@ -140,6 +142,9 @@ void toJson(JsonObject o) {
   o["ble"]["kiss"] = cfg.ble.kiss;
   o["sos"]["noCall"] = cfg.sos.noCall;
   o["msg"]["popup"] = cfg.msg.popup;
+  JsonArray q = o["msg"]["quick"].to<JsonArray>();
+  for (auto& s : cfg.msg.quick) q.add(s);
+  o["usb"]["kiss"] = cfg.usb.kiss;
 }
 
 bool fromJson(JsonObjectConst o) {
@@ -209,6 +214,9 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.digi.delayMs, d["delayMs"]);
     setStr(cfg.digi.alias, sizeof(cfg.digi.alias), d["alias"], true);
     setNum(cfg.digi.wx, d["wx"]);
+    setNum(cfg.digi.telem, d["telem"]);
+    setNum(cfg.digi.telemInterval, d["telemInterval"]);
+    if (cfg.digi.telemInterval < 600) cfg.digi.telemInterval = 600;  // es un canal compartido
   }
 
   JsonObjectConst g = o["gps"];
@@ -242,7 +250,21 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.ble.kiss, o["ble"]["kiss"]);
   }
   if (!o["sos"].isNull()) setNum(cfg.sos.noCall, o["sos"]["noCall"]);
-  if (!o["msg"].isNull()) setNum(cfg.msg.popup, o["msg"]["popup"]);
+  if (!o["msg"].isNull()) {
+    setNum(cfg.msg.popup, o["msg"]["popup"]);
+    JsonArrayConst q = o["msg"]["quick"];
+    if (!q.isNull()) {
+      for (uint8_t i = 0; i < Config::QUICK_N; ++i) {
+        char* s = cfg.msg.quick[i];
+        setStr(s, Config::QUICK_LEN, q[i]);
+        if (q[i].isNull()) s[0] = 0;  // la lista nueva es más corta: el resto, vacío
+        // '|', '~' y '{' no valen en un mensaje APRS ('{' abriría el número de mensaje)
+        for (char* p = s; *p; ++p)
+          if (*p == '|' || *p == '~' || *p == '{') *p = ' ';
+      }
+    }
+  }
+  if (!o["usb"].isNull()) setNum(cfg.usb.kiss, o["usb"]["kiss"]);
   // Sin indicativo válido no se puede activar TX, venga de donde venga la orden
   if (!Aprs::callsignValid(cfg.callsign)) cfg.txEnabled = false;
   return radioChanged;

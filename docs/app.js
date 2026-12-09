@@ -260,6 +260,7 @@ const form = {
     $('[name="tracker.smart"]').addEventListener('change', () => this.updateVisibility());
     $('[name="tracker.autoSymbol"]').addEventListener('change', () => this.updateVisibility());
     $('[name="battery.lowCut"]').addEventListener('change', () => this.updateVisibility());
+    $('[name="digi.telem"]').addEventListener('change', () => this.updateVisibility());
     // Path: menú con los habituales; «Otro…» muestra el campo libre
     const pathIn = this.input('path'), pathSel = $('#pathPreset');
     const syncPath = () => {
@@ -369,6 +370,8 @@ const form = {
     const ts = $('#trkSymbol').value, ds = $('#digiSymbol').value;
     out.tracker.table = ts[0]; out.tracker.symbol = ts[1];
     out.digi.table = ds[0]; out.digi.symbol = ds[1];
+    // msg.quick.0..5 -> lista (los nombres con número salen como objeto)
+    if (out.msg?.quick) out.msg.quick = Object.keys(out.msg.quick).sort((a, b) => a - b).map((k) => out.msg.quick[k].trim());
     return out;
   },
 

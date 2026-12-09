@@ -31,8 +31,12 @@ configuration, the button and every element on the display.
 | Mode change | Web, `mode` command, display menu or **4 presses** of the button (Tracker → Digi → Tracker+Digi → RX only) |
 | GPS | TinyGPSPlus on `Serial1`, power MOSFET/pin control (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Four modes: on (can be turned off with 3 presses or the menu), power saving (only for each beacon), **always on** (web only, for boards or modules with no way to switch it off) and no GPS. Boards without `PIN_GPS_EN` or `PIN_GPS_STANDBY` always treat it as "always on" |
 | Battery | Same macros as Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) and LiPo OCV curve. Optional **low-battery protection** with hysteresis (default: stops transmitting below 3.2 V and resumes above 3.4 V, for solar devices); it keeps listening and SOS still goes out |
-| KISS TNC over BLE | Standard BLE-KISS service (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, RadioMail… use the device as a modem. What the app sends respects the TX lock and the battery protection. APRSdroid does not work yet (classic Bluetooth only) |
+| KISS TNC over BLE | Standard BLE-KISS service (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, RadioMail… use the device as a modem. What the app sends respects the TX lock and the battery protection. APRSdroid does not work over Bluetooth (classic Bluetooth only): use KISS over USB |
+| KISS TNC over USB | For APRSdroid with an OTG cable (KISS protocol, USB connection). Option `usb.kiss`: USB starts in KISS; a JSON line (the web page) switches it back to JSON until restart and a FEND (`0xC0`) switches it to KISS. In KISS no JSON goes out over USB |
 | I2C sensors | BME280, BMP280, BME680 (auto-detected at 0x76 and 0x77). Telemetry in the comment or a weather beacon (`_`) in digi mode |
+| Digi telemetry | Optional (`digi.telem`, every 30 min by default, 10 min minimum): standard `T#` with battery, temperature (sensor or chip), packets heard and digipeated and channel use, plus `PARM`/`UNIT`/`EQNS`/`BITS` at the start and every 6th. aprs.fi draws it as graphs |
+| Quick replies | Up to 6 configurable texts (by default: OK, Copy, On my way, There in 10 min, I'm OK, Need help). Picked with the button: long press in the reader or «Reply» in the menu |
+| Sent messages | Repeated until acked (waits of 30 s, 1 min and 2 min; 4 sends). When the ack arrives, a «RECEIVED» alert shows on the display |
 | I2C OLED | SSD1306 / SH1106 128x64 (0x3C and 0x3D). Pages depending on the mode: home, movement (tracker with GPS), last heard, heard list, messages (the last 4 received; long press to read them in full), digi, weather (with sensor), channel (channel use and own TX over the last hour, with a graph, like Meshtastic's ChUtil / AirUtilTX) and system. Menu, framed pop-ups and automatic switch-off. When an APRS message for you arrives: pop-up with the whole text (can be turned off), envelope in the bar and automatic ack |
 | Configuration | JSON in internal flash, JSON-line protocol over USB (Web Serial) and BLE (Nordic UART, Web Bluetooth) |
 | Extras | APRS messages from the web, live packet monitor, settings export and import |
@@ -48,7 +52,7 @@ configuration, the button and every element on the display.
 | 5 or more | **SOS**: 5 s countdown and Mic-E emergency beacon with the emergency symbol (`\!`). Any press cancels it. It also works without a callsign (`sos.noCall` option, on by default): it goes out as `SOSxxx` with the text "SOS sin indicativo" (or "SOS no callsign" in the English firmware) and a 10 s countdown; it is the only thing transmitted without a callsign |
 | (SOS, network) | SOS always uses path `WIDE1-1,WIDE2-2` and is sent 3 times (0, 45 and 90 s; one press stops the repeats). A digi always repeats any SOS once, even when the normal rules would not, without lengthening the path |
 | (SOS heard) | When someone else's SOS is heard (Mic-E *Emergency*), the display flashes with callsign, distance, bearing and coordinates, and the LED double-flashes. One press marks it as seen and it stays as the first page |
-| Long (1 s) | Opens the menu. Inside: short = next option, long = change or choose |
+| Long (1 s) | Opens the menu. Inside: short = next option, long = change or choose. On the Messages page it opens the reader; in the reader, it opens the quick replies |
 
 From the second press, the display shows a pop-up with one dot per press and what it will do, so you
 can check it counted them right. About 350 ms after the last press the command runs, the pop-up
@@ -56,7 +60,7 @@ shows the result and the LED (`PIN_LED1`, the red one on the Pro Micro) blinks a
 presses were recognised, so it can also be used without a display. On boards without a display, the
 long press changes the mode.
 
-Menu: beacon now, mode, power, beacon interval, path, GPS (Off / On / Saver), display timeout,
+Menu: beacon now, reply, mode, power, beacon interval, path, GPS (Off / On / Saver), display timeout,
 brightness, flip display, Bluetooth, restart and exit. It closes by itself after 20 s.
 
 ## Building

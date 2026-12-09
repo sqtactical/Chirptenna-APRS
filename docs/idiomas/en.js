@@ -104,7 +104,7 @@ window.CHIRP_I18N.en = {
   "Ahorro: lo enciende solo para cada baliza (intervalo fijo)": "Power saving: on only for each beacon (fixed interval)",
   "Sin GPS": "No GPS",
   "<b>TNC KISS por Bluetooth</b>: usa el equipo como módem desde el móvil con apps que siguen el estándar BLE-KISS (aprs.fi para iPhone y Android, PocketPacket, RadioMail).": "<b>KISS TNC over Bluetooth</b>: use the device as a modem from your phone with apps that follow the BLE-KISS standard (aprs.fi for iPhone and Android, PocketPacket, RadioMail).",
-  "APRSdroid todavía no sirve: solo habla con TNC por Bluetooth clásico, y esta placa solo tiene Bluetooth LE. Se aplica al reiniciar el equipo.": "APRSdroid does not work yet: it only talks to TNCs over classic Bluetooth, and this board only has Bluetooth LE. Takes effect after restarting the device.",
+  "APRSdroid no sirve por Bluetooth: solo habla con TNC por Bluetooth clásico, y esta placa solo tiene Bluetooth LE. Para APRSdroid, usa el KISS por USB de abajo. Se aplica al reiniciar el equipo.": "APRSdroid does not work over Bluetooth: it only talks to TNCs over classic Bluetooth, and this board only has Bluetooth LE. For APRSdroid, use KISS over USB below. Takes effect after restarting the device.",
   "<b>Protección de batería baja</b>: deja de transmitir si la batería baja del umbral y no vuelve hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.": "<b>Low-battery protection</b>: stops transmitting when the battery drops below the threshold and does not resume until it rises above the resume level (for solar-powered devices). It keeps listening; SOS still goes out.",
   "<b>Avisar de mensajes nuevos</b>: al llegar un mensaje APRS para ti, la pantalla se enciende y lo enseña entero hasta que pulses. Sin la casilla solo sale la carta en la barra; el acuse al que lo manda va siempre.": "<b>Alert on new messages</b>: when an APRS message for you arrives, the display turns on and shows it in full until you press. Without it only the envelope shows in the bar; the ack to the sender always goes out.",
   "Bluetooth, batería y mensajes": "Bluetooth, battery and messages",
@@ -263,5 +263,18 @@ window.CHIRP_I18N.en = {
   "valores de fabrica; reiniciando": "factory defaults; restarting",
   "JSON no valido": "invalid JSON",
   "comando desconocido": "unknown command",
-  "sin indicativo valido: solo escucha": "no valid callsign: listen only"
+  "sin indicativo valido: solo escucha": "no valid callsign: listen only",
+  "<b>Telemetría</b>: manda batería, temperatura, paquetes oídos y repetidos y uso del canal en formato APRS estándar; aprs.fi lo dibuja en gráficas (en <code>aprs.fi/telemetry/a/</code> + tu indicativo).": "<b>Telemetry</b>: sends battery, temperature, packets heard and digipeated, and channel use in standard APRS format; aprs.fi draws it as graphs (at <code>aprs.fi/telemetry/a/</code> + your callsign).",
+  "Telemetría cada (s)": "Telemetry every (s)",
+  "<b>TNC KISS por USB</b>: con un cable OTG, APRSdroid (protocolo KISS, conexión USB) usa el equipo como módem.": "<b>KISS TNC over USB</b>: with an OTG cable, APRSdroid (KISS protocol, USB connection) uses the device as a modem.",
+  "Con la casilla, el USB arranca en KISS. Esta web sigue funcionando por USB: al conectarla, el puerto vuelve a la configuración hasta que reinicies el equipo.": "When ticked, USB starts in KISS mode. This web page still works over USB: when you connect it, the port goes back to configuration mode until you restart the device.",
+  "Respuestas rápidas: se eligen en el equipo (pulsación larga sobre un mensaje en el lector, o «Responder» en el menú). Hasta 40 caracteres; mejor sin tildes. Vacías no salen.": "Quick replies: picked on the device (long press on a message in the reader, or «Reply» in the menu). Up to 40 characters; plain ASCII is safest. Empty ones are skipped.",
+  "Respuesta 1": "Reply 1",
+  "Respuesta 2": "Reply 2",
+  "Respuesta 3": "Reply 3",
+  "Respuesta 4": "Reply 4",
+  "Respuesta 5": "Reply 5",
+  "Respuesta 6": "Reply 6",
+  "Con KISS por USB, APRSdroid usa el equipo como módem por cable OTG. Elige KISS y conexión USB en APRSdroid.": "With KISS over USB, APRSdroid uses the device as a modem over an OTG cable. Pick KISS and USB connection in APRSdroid.",
+  "Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.": "With telemetry you can watch the digi's battery and traffic from home in aprs.fi graphs. It costs 1 packet per interval and 4 more now and then."
 };

@@ -219,6 +219,12 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label data-show="digi">Intervalo baliza (s)<input name="digi.interval" type="number" min="600"></label>
         <label class="check" data-show="digi" title="Promedia 2 min y congela la posición; sólo la actualiza si el equipo se mueve más de 200 m durante 5 min"><input type="checkbox" name="digi.useGps"> Posición del GPS (promediada y fija)</label>
       </div>
+      <div class="grid" data-show="digi">
+        <label class="check wide"><input type="checkbox" name="digi.telem">
+          <span data-t><b>Telemetría</b>: manda batería, temperatura, paquetes oídos y repetidos y uso del canal en
+          formato APRS estándar; aprs.fi lo dibuja en gráficas (en <code>aprs.fi/telemetry/a/</code> + tu indicativo).</span></label>
+        <label data-when="digi.telem">Telemetría cada (s)<input name="digi.telemInterval" type="number" min="600"></label>
+      </div>
     </div>
 
     <div class="card">
@@ -242,8 +248,13 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label class="check wide"><input type="checkbox" name="ble.kiss">
           <span data-t><b>TNC KISS por Bluetooth</b>: usa el equipo como módem desde el móvil con apps que siguen el
           estándar BLE-KISS (aprs.fi para iPhone y Android, PocketPacket, RadioMail).</span></label>
-        <p class="hint wide">APRSdroid todavía no sirve: solo habla con TNC por Bluetooth clásico, y esta placa
-          solo tiene Bluetooth LE. Se aplica al reiniciar el equipo.</p>
+        <p class="hint wide">APRSdroid no sirve por Bluetooth: solo habla con TNC por Bluetooth clásico, y esta placa
+          solo tiene Bluetooth LE. Para APRSdroid, usa el KISS por USB de abajo. Se aplica al reiniciar el equipo.</p>
+        <label class="check wide"><input type="checkbox" name="usb.kiss">
+          <span data-t><b>TNC KISS por USB</b>: con un cable OTG, APRSdroid (protocolo KISS, conexión USB) usa el
+          equipo como módem.</span></label>
+        <p class="hint wide">Con la casilla, el USB arranca en KISS. Esta web sigue funcionando por USB: al conectarla,
+          el puerto vuelve a la configuración hasta que reinicies el equipo.</p>
         <label class="check wide"><input type="checkbox" name="battery.lowCut">
           <span data-t><b>Protección de batería baja</b>: deja de transmitir si la batería baja del umbral y no vuelve
           hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.</span></label>
@@ -252,6 +263,14 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label class="check wide"><input type="checkbox" name="msg.popup" checked>
           <span data-t><b>Avisar de mensajes nuevos</b>: al llegar un mensaje APRS para ti, la pantalla se enciende y lo
           enseña entero hasta que pulses. Sin la casilla solo sale la carta en la barra; el acuse al que lo manda va siempre.</span></label>
+        <p class="hint wide" style="grid-column: 1 / -1">Respuestas rápidas: se eligen en el equipo (pulsación larga sobre un mensaje en el lector, o
+          «Responder» en el menú). Hasta 40 caracteres; mejor sin tildes. Vacías no salen.</p>
+        <label>Respuesta 1<input name="msg.quick.0" maxlength="40"></label>
+        <label>Respuesta 2<input name="msg.quick.1" maxlength="40"></label>
+        <label>Respuesta 3<input name="msg.quick.2" maxlength="40"></label>
+        <label>Respuesta 4<input name="msg.quick.3" maxlength="40"></label>
+        <label>Respuesta 5<input name="msg.quick.4" maxlength="40"></label>
+        <label>Respuesta 6<input name="msg.quick.5" maxlength="40"></label>
       </div>
     </div>
 

@@ -388,6 +388,14 @@ Sin GPS & Para digis fijos o placas sin GPS. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
+\textbf{Telemetría} (solo en modo digi, desmarcada de fábrica): cada \web{Telemetría cada} (30~min de
+fábrica, 10~min como mínimo) el digi manda un paquete de telemetría APRS estándar con la tensión de la
+batería, la temperatura (la del sensor o, si no hay, la del chip), los paquetes oídos y repetidos desde
+el anterior y el uso del canal. Al empezar, y luego cada seis, manda también cuatro mensajes con los
+nombres, unidades y escalas, para que aprs.fi lo dibuje en gráficas: las ves en
+\texttt{aprs.fi/telemetry/a/} seguido de tu indicativo. Sirve para vigilar desde casa un digi solar en un
+monte.
+
 Cuando esté todo, pulsa \boton{Guardar en el equipo}. Se guarda en la placa y \textbf{sobrevive a las
 actualizaciones}. Con \boton{Exportar JSON} te llevas una copia; con \boton{Importar JSON} la cargas en
 otro equipo.
@@ -404,16 +412,24 @@ limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ej
 \end{peligro}
 
 \subsection{Bluetooth, batería y mensajes}
+\label{sec:web-mensajes}
 \textbf{TNC KISS por Bluetooth} (marcado de fábrica): el equipo hace de módem para apps del móvil que
 siguen el estándar \emph{BLE-KISS}, como \textbf{aprs.fi} (iPhone y Android), PocketPacket o RadioMail.
 La app ve el mapa con lo que oye el equipo y envía por su radio tus balizas y mensajes. En la app,
 busca un TNC Bluetooth y elige el \emph{Chirptenna…}. Se aplica al reiniciar el equipo.
 
 \begin{nota}
-\textbf{APRSdroid todavía no sirve}: solo habla con TNC por Bluetooth clásico, y estas placas solo
-tienen Bluetooth LE. Lo que manda la app respeta las mismas reglas que el equipo: sin indicativo, en
-solo escucha o con la batería baja no sale nada.
+\textbf{APRSdroid no sirve por Bluetooth}: solo habla con TNC por Bluetooth clásico, y estas placas
+solo tienen Bluetooth LE; con APRSdroid usa el KISS por USB. Lo que manda la app respeta las mismas
+reglas que el equipo: sin indicativo, en solo escucha o con la batería baja no sale nada.
 \end{nota}
+
+\textbf{TNC KISS por USB} (desmarcado de fábrica): con un cable OTG, el equipo hace de módem para
+\textbf{APRSdroid} en Android. En APRSdroid, en \emph{Preferencias → Conexión}, elige el protocolo
+\emph{KISS} y la conexión \emph{USB}. Con la casilla marcada, el USB arranca en KISS; esta web sigue
+funcionando por el mismo cable: al conectarla, el puerto vuelve a la configuración hasta que reinicies
+el equipo. Sin la casilla también vale: en cuanto APRSdroid envía algo, el puerto pasa a KISS, pero
+hasta entonces no le llega lo que oye el equipo.
 
 \textbf{Protección de batería baja} (desmarcada de fábrica): si la batería baja de
 \web{Dejar de transmitir por debajo de} (3,2~V), el equipo deja de transmitir hasta que sube de
@@ -430,6 +446,11 @@ la web no deja guardarlo de otra forma.
 la pantalla se enciende y lo enseña entero hasta que pulses (página~\pageref{sec:mensajes}). Desmarcado,
 solo aparece la carta en la barra de arriba. También se cambia en el menú del equipo
 (\emph{Avisos msg}).
+
+\textbf{Respuestas rápidas}: hasta seis textos cortos (40 caracteres) para contestar desde el propio
+equipo, sin móvil (página~\pageref{sec:respuestas}). De fábrica: \emph{OK}, \emph{Recibido},
+\emph{Voy de camino}, \emph{Llego en 10 min}, \emph{Estoy bien} y \emph{Necesito ayuda}. Mejor sin
+tildes: no todos los equipos APRS las enseñan bien. Las que dejes vacías no salen.
 
 % ==================================================================
 \capitulo{El botón}{EL BOTÓN}
@@ -624,16 +645,42 @@ avisa. La página solo aparece cuando ha llegado alguno. Se guardan los 4 últim
 \end{leyenda}
 \end{pantalla}
 
-En el lector, una \textbf{pulsación corta} pasa al siguiente mensaje y una \textbf{larga} vuelve a la
-lista; si no tocas nada, se cierra a los 20~s. Cada mensaje que abres queda como leído; cuando no
+En el lector, una \textbf{pulsación corta} pasa al siguiente mensaje y una \textbf{larga} abre las
+\textbf{respuestas rápidas} para contestar a ese mensaje; si no tocas nada, se cierra a los 20~s. Cada mensaje que abres queda como leído; cuando no
 queda ninguno sin leer, la carta desaparece. Mientras estés en la página Mensajes, la pulsación
 larga abre el lector y no el menú: pasa de página y abre el menú desde cualquier otra.
 
 \begin{nota}
 El acuse sale siempre que el mensaje lleve número, aunque tengas los avisos desactivados, pero
 respeta las mismas reglas que todo lo demás: sin indicativo, en \emph{Solo escucha} o con la batería
-baja no se envía. Para contestar, usa la web (capítulo de Monitor) o una app por Bluetooth.
+baja no se envía. Para contestar, usa las respuestas rápidas de abajo, la web (capítulo de Monitor)
+o una app.
 \end{nota}
+
+\subsection{Responder desde el equipo}
+\label{sec:respuestas}
+\begin{pantalla}{respuestas}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{31}{-16}{31}}
+\begin{leyenda}
+  \item A quién contestas.
+  \item Respuesta marcada / total (la última es \emph{Cancelar}).
+  \item La \textbf{respuesta marcada}. Pulsación corta: la siguiente. Pulsación larga: la envía.
+\end{leyenda}
+\end{pantalla}
+
+Se abre con una \textbf{pulsación larga en el lector} (contesta al mensaje que estás leyendo) o con
+\emph{Responder} en el menú (contesta al último que te llegó). Las respuestas se cambian en la web
+(página~\pageref{sec:web-mensajes}). \emph{Cancelar}, o no tocar nada en 20~s, la cierra sin enviar.
+
+Como hacen las apps, el mensaje se \textbf{repite hasta que llega el acuse}, con esperas de 30~s,
+1~min y 2~min entre envíos (cuatro en total). Cuando el otro lo recibe, sale el aviso \emph{RECIBIDO} con su indicativo:
+
+\begin{center}\oled[0.42\linewidth]{aviso-recibido}{}\end{center}
+
+Si no llega el acuse tras el último envío, el registro de la web lo dice. Lo mismo vale para los
+mensajes que mandas desde la web.
 
 \subsection{Digipeater (modos Digi y Tracker + Digi)}
 \begin{pantalla}{digi}{%
@@ -718,6 +765,7 @@ ser algo mayor. Recién encendido, la gráfica se va llenando por la derecha.
 \toprule
 Opción & Valores (la pulsación larga pasa al siguiente) \\ \midrule
 Baliza ahora & Envía la baliza y cierra el menú. \\
+Responder & Abre las respuestas rápidas para contestar al último mensaje recibido (a la derecha, de quién). \\
 Modo & Tracker → Digi → Trk+Digi → Solo RX (sin indicativo, no pasa de Solo RX). \\
 Potencia & −9, −5, 0, 1, 5, 10, 14, 17, 20, 22 dBm, recortado a lo que admite tu chip. \\
 Baliza cada & Smart (SmartBeaconing), 1, 2, 5, 10 y 30 min. \\
@@ -976,6 +1024,7 @@ un \emph{issue} en GitHub contando la placa, la radio y qué ha pasado. ¡Gracia
 pulsar & SOS oído: visto \\
 larga & menú \\
 larga en Mensajes & leerlos \\
+larga leyendo & responder \\
 \end{tabular}
 \end{chuleta}
 
@@ -1052,6 +1101,10 @@ La web habla con el equipo con una línea JSON por mensaje, por USB (115200 baud
 El equipo responde con \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
 \texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} o \texttt{error}.
 
+Por el mismo USB puede hablar \textbf{KISS} (opción \web{TNC KISS por USB} de la web):
+tramas AX.25 entre \texttt{0xC0}. En KISS no sale ningún JSON; la primera línea que empiece por
+\texttt{\{} lo devuelve a JSON y un \texttt{0xC0} lo pasa otra vez a KISS.
+
 \subsection{Licencia y créditos}
 Chirptenna LoRa APRS es software libre bajo la licencia \textbf{AGPL-3.0-or-later}. Se apoya en el
 trabajo de otros proyectos, y lo dice:
@@ -1081,7 +1134,9 @@ Versión & Fecha & Cambios \\ \midrule
   repite siempre los SOS. Menú de path en la web y en el equipo; Cricky, el grillo asistente de la web. \\
 0.1.1 beta 2 & diciembre 2026 & TNC KISS por Bluetooth LE (aprs.fi y otras apps BLE-KISS), protección de
   batería baja con histéresis, web en inglés, firmware en español o en inglés, página «Canal»
-  con el uso del canal y mensajes recibidos en pantalla (aviso, página y lector). \\ \bottomrule
+  con el uso del canal y mensajes recibidos en pantalla (aviso, página y lector). \\
+0.1.1 beta 3 & diciembre 2026 & Respuestas rápidas desde el equipo, mensajes enviados que se repiten
+  hasta el acuse, TNC KISS por USB (APRSdroid) y telemetría del digi. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

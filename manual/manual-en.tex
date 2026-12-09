@@ -387,6 +387,13 @@ No GPS & For fixed digis or boards without GPS. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
+\textbf{Telemetry} (Digi mode only, off by default): every \web{Telemetry every} (30~min by default,
+10~min at least) the digi sends a standard APRS telemetry packet with the battery voltage, the
+temperature (the sensor's or, without one, the chip's), the packets heard and digipeated since the last
+one and the channel use. At the start, and then every sixth time, it also sends four messages with the
+names, units and scales, so aprs.fi can draw graphs: see them at \texttt{aprs.fi/telemetry/a/} followed
+by your callsign. Handy for keeping an eye on a solar digi on a hilltop from home.
+
 When everything is set, press \boton{Save to device}. It's stored on the board and \textbf{survives
 updates}. With \boton{Export JSON} you take a copy; with \boton{Import JSON} you load it on another
 device.
@@ -403,6 +410,7 @@ by itself. Untick it \emph{only} if your module has no amplifier (for example E2
 \end{peligro}
 
 \subsection{Bluetooth, battery and messages}
+\label{sec:web-mensajes}
 \textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
 follow the \emph{BLE-KISS} standard, such as \textbf{aprs.fi} (iPhone and Android), PocketPacket or
 RadioMail. The app shows the map with what the device hears and sends your beacons and messages
@@ -410,10 +418,17 @@ through its radio. In the app, look for a Bluetooth TNC and choose the \emph{Chi
 effect after restarting the device.
 
 \begin{nota}
-\textbf{APRSdroid doesn't work yet}: it only talks to TNCs over classic Bluetooth, and these boards
-only have Bluetooth LE. What the app sends follows the same rules as the device: without a callsign,
-in listen only or with a low battery, nothing goes out.
+\textbf{APRSdroid doesn't work over Bluetooth}: it only talks to TNCs over classic Bluetooth, and these
+boards only have Bluetooth LE; with APRSdroid, use KISS over USB. What the app sends follows the same
+rules as the device: without a callsign, in listen only or with a low battery, nothing goes out.
 \end{nota}
+
+\textbf{KISS TNC over USB} (off by default): with an OTG cable, the device acts as a modem for
+\textbf{APRSdroid} on Android. In APRSdroid, under \emph{Preferences → Connection}, pick the \emph{KISS}
+protocol and the \emph{USB} connection. When ticked, USB starts in KISS mode; this web page still works
+over the same cable: when you connect it, the port goes back to configuration mode until you restart
+the device. It also works unticked: as soon as APRSdroid sends something the port switches to KISS,
+but until then it doesn't get what the device hears.
 
 \textbf{Low-battery protection} (off by default): if the battery drops below \web{Stop transmitting
 below} (3.2~V), the device stops transmitting until it rises above \web{Resume transmitting above}
@@ -429,6 +444,11 @@ web page won't let you save it otherwise.
 \textbf{Alert on new messages} (on by default): when an APRS message for your callsign arrives, the
 display turns on and shows it in full until you press (page~\pageref{sec:mensajes}). Off, only the
 envelope shows in the top bar. It can also be changed in the device menu (\emph{Msg alerts}).
+
+\textbf{Quick replies}: up to six short texts (40 characters) to answer from the device itself, without
+a phone (page~\pageref{sec:respuestas}). By default: \emph{OK}, \emph{Copy}, \emph{On my way},
+\emph{There in 10 min}, \emph{I'm OK} and \emph{Need help}. Plain ASCII is safest: not every APRS
+device shows accents properly. Empty ones are skipped.
 
 % ==================================================================
 \capitulo{The button}{THE BUTTON}
@@ -626,16 +646,42 @@ until a restart.
 \end{leyenda}
 \end{pantalla}
 
-In the reader, a \textbf{short press} moves to the next message and a \textbf{long} one goes back to
-the list; if you don't touch anything, it closes after 20~s. Every message you open is marked as read;
+In the reader, a \textbf{short press} moves to the next message and a \textbf{long} one opens the
+\textbf{quick replies} to answer that message; if you don't touch anything, it closes after 20~s. Every message you open is marked as read;
 when none is left unread, the envelope disappears. While you're on the Messages page, the long press
 opens the reader and not the menu: move to another page and open the menu from there.
 
 \begin{nota}
 The ack always goes out when the message carries a number, even with alerts off, but it follows the
 same rules as everything else: without a callsign, in \emph{Listen only} or with a low battery it isn't
-sent. To reply, use the web page (Monitor chapter) or an app over Bluetooth.
+sent. To reply, use the quick replies below, the web page (Monitor chapter) or an app.
 \end{nota}
+
+\subsection{Replying from the device}
+\label{sec:respuestas}
+\begin{pantalla}{respuestas}{%
+  \llamada{1}{-1}{5}{-16}{5}
+  \llamada{2}{128}{5}{146}{5}
+  \llamada{3}{-1}{31}{-16}{31}}
+\begin{leyenda}
+  \item Who you're replying to.
+  \item Selected reply / total (the last one is \emph{Cancel}).
+  \item The \textbf{selected reply}. Short press: next. Long press: sends it.
+\end{leyenda}
+\end{pantalla}
+
+It opens with a \textbf{long press in the reader} (replies to the message you're reading) or with
+\emph{Reply} in the menu (replies to the last one you got). The replies are set on the web page
+(page~\pageref{sec:web-mensajes}). \emph{Cancel}, or not touching anything for 20~s, closes it
+without sending.
+
+Like the apps do, the message is \textbf{repeated until the ack arrives}, waiting 30~s, 1~min and
+2~min between sends (four in all). When the other station gets it, the \emph{RECEIVED} alert shows with its callsign:
+
+\begin{center}\oled[0.42\linewidth]{aviso-recibido}{}\end{center}
+
+If no ack arrives after the last send, the web page log says so. The same goes for messages you send
+from the web page.
 
 \subsection{Digipeater (Digi and Tracker + Digi modes)}
 \begin{pantalla}{digi}{%
@@ -720,6 +766,7 @@ Right after start-up, the graph fills in from the right.
 \toprule
 Option & Values (the long press moves to the next) \\ \midrule
 Beacon now & Sends the beacon and closes the menu. \\
+Reply & Opens the quick replies to answer the last message received (on the right, who sent it). \\
 Mode & Tracker → Digi → Trk+Digi → RX only (without a callsign, it stays at RX only). \\
 Power & −9, −5, 0, 1, 5, 10, 14, 17, 20, 22 dBm, capped to what your chip allows. \\
 Beacon every & Smart (SmartBeaconing), 1, 2, 5, 10 and 30 min. \\
@@ -982,6 +1029,7 @@ This firmware is \textbf{beta} and hasn't been tested on real hardware yet. If y
 press & SOS heard: seen \\
 long & menu \\
 long on Messages & read them \\
+long while reading & reply \\
 \end{tabular}
 \end{chuleta}
 
@@ -1059,6 +1107,10 @@ The web page talks to the device with one JSON line per message, over USB (11520
 The device answers with \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
 \texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} or \texttt{error}.
 
+The same USB port can speak \textbf{KISS} (the \web{KISS TNC over USB} option on the web page): AX.25
+frames between \texttt{0xC0}. In KISS mode no JSON goes out; the first line starting with \texttt{\{}
+switches it back to JSON and a \texttt{0xC0} switches it to KISS again.
+
 \subsection{License and credits}
 Chirptenna LoRa APRS is free software under the \textbf{AGPL-3.0-or-later} license. It builds on other
 projects' work, and says so:
@@ -1088,7 +1140,9 @@ Version & Date & Changes \\ \midrule
 0.1.1 beta 2 & December 2026 & KISS TNC over Bluetooth LE (aprs.fi and other BLE-KISS apps),
   low-battery protection with hysteresis, English web, firmware in Spanish or English, ``Channel''
   page with channel use, received messages on the display (pop-up, page and reader), and this
-  English edition of the manual. \\ \bottomrule
+  English edition of the manual. \\
+0.1.1 beta 3 & December 2026 & Quick replies from the device, sent messages repeated until acked, KISS
+  TNC over USB (APRSdroid) and digi telemetry. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

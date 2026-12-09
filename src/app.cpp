@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "lang.h"
 #include "app.h"
+#include "airtime.h"
 #include "aprs.h"
 #include "board.h"
 #include "comms.h"
@@ -331,6 +332,73 @@ static void digiTick() {
   }
 }
 
+// ------------------------------------------------------------ telemetría del digi
+// Formato APRS 1.0 (cap. 13): T#nnn con 5 analógicos de 0 a 255 y 8 bits. Las etiquetas,
+// unidades y escalas van en mensajes a uno mismo (PARM, UNIT, EQNS, BITS); aprs.fi las usa
+// para las gráficas. Se mandan al empezar y luego cada 6 telemetrías, una cada 10 s para no
+// ocupar el canal de golpe. Sin path, como la baliza del digi.
+//   A1 batería (V)     = 0,02·x       (0..5,1 V)
+//   A2 temperatura (C) = 0,5·x − 50   (−50..77,5 °C; la del sensor, o la del chip si no hay)
+//   A3 paquetes oídos en el intervalo, A4 repetidos (hasta 255)
+//   A5 uso del canal en la última hora (%) = 0,5·x
+// Los bits van a 0 (con batería baja el digi no transmite, así que no tendría sentido avisarlo).
+static const uint8_t TELEM_DEFS_EVERY = 6;
+static const uint32_t TELEM_DEF_GAP_MS = 10000;
+static struct {
+  uint16_t seq = 0;
+  uint32_t lastMs = 0, rx0 = 0, digi0 = 0;
+  uint8_t sinceDefs = TELEM_DEFS_EVERY;  // la primera vez, con definiciones
+  uint8_t defsLeft = 0;
+  uint32_t defNextAt = 0;
+} tel;
+
+static String toSelf(const char* text) {
+  String addr = ConfigStore::myCall();
+  while (addr.length() < 9) addr += ' ';
+  return ConfigStore::myCall() + ">" CHIRP_TOCALL "::" + addr + ":" + text;
+}
+
+static uint8_t clamp255(float v) { return (uint8_t)constrain((int)lroundf(v), 0, 255); }
+
+static bool telemSend() {
+  float t = Sensors::hasTemp() ? Sensors::tempC() : readCPUTemperature();
+  uint32_t rx = st.rx - tel.rx0, dg = st.digi - tel.digi0;
+  char b[64];
+  snprintf(b, sizeof(b), "T#%03u,%03u,%03u,%03u,%03u,%03u,00000000", tel.seq,
+           clamp255(Battery::volts() / 0.02f), clamp255((t + 50) / 0.5f), rx > 255 ? 255u : (unsigned)rx,
+           dg > 255 ? 255u : (unsigned)dg, clamp255(Airtime::channelPct() / 0.5f));
+  if (!transmit(ConfigStore::myCall() + ">" CHIRP_TOCALL ":" + b, "telem")) return false;
+  tel.seq = (tel.seq + 1) % 1000;
+  tel.rx0 = st.rx;
+  tel.digi0 = st.digi;
+  return true;
+}
+
+static void telemTick() {
+  uint32_t now = millis();
+  if (tel.defsLeft && (int32_t)(now - tel.defNextAt) >= 0) {
+    static const char* const DEFS[] = {
+        TR("PARM.Bat,Temp,RxPkt,Digi,Canal", "PARM.Batt,Temp,RxPkt,Digi,ChUse"),
+        "UNIT.V,C,pkt,pkt,%",
+        "EQNS.0,0.02,0,0,0.5,-50,0,1,0,0,1,0,0,0.5,0",
+        "BITS.00000000," CHIRP_NAME_SHORT};
+    transmit(toSelf(DEFS[4 - tel.defsLeft]), "telem");
+    tel.defsLeft--;
+    tel.defNextAt = now + TELEM_DEF_GAP_MS;
+  }
+  // La primera, 2 min después de la primera baliza del digi (que sale a los 30 s)
+  uint32_t interval = cfg.digi.telemInterval * 1000UL;
+  bool due = tel.lastMs ? now - tel.lastMs >= interval : now > 150000;
+  if (!due) return;
+  tel.lastMs = now;  // si no sale (canal, radio), se reintenta en el próximo intervalo
+  if (!telemSend()) return;
+  if (++tel.sinceDefs >= TELEM_DEFS_EVERY) {
+    tel.sinceDefs = 0;
+    tel.defsLeft = 4;
+    tel.defNextAt = now + TELEM_DEF_GAP_MS;
+  }
+}
+
 // ------------------------------------------------------------ recepción
 static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
   Heard h{};
@@ -421,6 +489,7 @@ static void sosRxAck() {
 
 // ------------------------------------------------------------ mensajes para nosotros
 static void ledConfirm(uint8_t n);
+static void outAck(const String& from, const String& id, bool rej);
 
 static void checkMessage(const Aprs::Packet& p) {
   if (!Aprs::callsignValid(cfg.callsign)) return;
@@ -431,6 +500,7 @@ static void checkMessage(const Aprs::Packet& p) {
   if (m.ack || m.rej) {
     Comms::log(String(m.ack ? TR("Acuse (ack) de ", "Ack from ") : TR("Rechazo (rej) de ", "Reject from ")) + p.src +
                " {" + m.id + "}");
+    outAck(p.src, m.id, m.rej);
     return;
   }
   // Acuse siempre que lleve número, también si es una repetición (el que lo manda no nos
@@ -562,9 +632,58 @@ void onConfigChanged(bool radioChanged) {
   st.lastBeaconMs = 0;
 }
 
+// ------------------------------------------------------------ mensajes enviados
+// Como hacen las apps: se repite hasta que llega el acuse, con esperas crecientes (30, 60 y
+// 120 s; 4 envíos en total, y 4 min más antes de avisar de que no llegó). Sólo se sigue uno:
+// uno nuevo sustituye al anterior.
+static const uint8_t OUT_SENDS = 4;
+static const uint32_t OUT_FIRST_GAP_MS = 30000;
+static struct {
+  String to, tnc2;
+  char id[6] = "";
+  uint8_t left = 0;     // reenvíos que faltan + la espera final
+  uint32_t gap = 0, nextAt = 0;
+} om;  // mensaje enviado en curso
+
 bool sendMessage(const String& to, const String& text) {
   static uint16_t id = 1;
-  return transmit(header() + Aprs::message(to, text, id++), "msg");
+  String dest = to;
+  dest.trim();
+  dest.toUpperCase();
+  String t = text;
+  t.trim();
+  if (!dest.length() || !t.length()) return false;
+  uint16_t n = id;
+  id = id >= 999 ? 1 : id + 1;
+  String pkt = header() + Aprs::message(dest, t, n);
+  if (!transmit(pkt, "msg")) return false;
+  om.to = dest;
+  om.tnc2 = pkt;
+  snprintf(om.id, sizeof(om.id), "%u", n);
+  om.left = OUT_SENDS;  // 3 reenvíos y, tras el último, una espera más antes de darlo por perdido
+  om.gap = OUT_FIRST_GAP_MS;
+  om.nextAt = millis() + om.gap;
+  return true;
+}
+
+static void outTick() {
+  if (!om.left || (int32_t)(millis() - om.nextAt) < 0) return;
+  if (--om.left == 0) {  // tras el último envío ha pasado otra espera sin acuse
+    Comms::log(String(TR("Sin acuse de ", "No ack from ")) + om.to + " {" + om.id + "}");
+    return;
+  }
+  transmit(om.tnc2, "msg");  // con solo RX o batería baja no sale, pero cuenta igual
+  om.gap *= 2;
+  om.nextAt = millis() + om.gap;
+}
+
+// Acuse (o rechazo) de nuestro mensaje en curso: se dejan de repetir
+static void outAck(const String& from, const String& id, bool rej) {
+  // tnc2 se guarda tras el último envío: un acuse tardío también se enseña
+  if (!om.tnc2.length() || !from.equalsIgnoreCase(om.to) || id != om.id) return;
+  om.left = 0;
+  om.tnc2 = "";
+  Display::flash(rej ? TR("RECHAZADO", "REJECTED") : TR("RECIBIDO", "RECEIVED"), from, 3000);
 }
 
 bool sendRaw(const String& tnc2) {
@@ -879,9 +998,14 @@ void loop() {
   sosRxTick();
   digiPosTick();
   symbolTick();
+  outTick();
   if (ConfigStore::canTransmit() && !st.lowBat) {
-    if (cfg.mode == OpMode::Digi) digiTick();
-    else trackerTick();
+    if (cfg.mode == OpMode::Digi) {
+      digiTick();
+      if (cfg.digi.telem) telemTick();
+    } else {
+      trackerTick();
+    }
   }
   uint32_t now = millis();
   if (now - tBat > 10000) { tBat = now; Battery::update(); batteryGuard(); }

@@ -98,6 +98,10 @@
         return el.checked ? null : { id: 'sos-off', img: 'sos', texto: T('Sin esta casilla, un equipo sin indicativo no puede pedir ayuda. Te recomiendo dejarla marcada: solo actúa con 5 pulsaciones.') };
       case 'ble.kiss':
         return el.checked ? { id: 'kiss', img: 'portatil', texto: T('Con el TNC KISS, la app aprs.fi del móvil usa el equipo como módem: ves el mapa y mandas mensajes desde el teléfono. Reinicia el equipo para que aparezca.') } : null;
+      case 'usb.kiss':
+        return el.checked ? { id: 'usbkiss', img: 'portatil', texto: T('Con KISS por USB, APRSdroid usa el equipo como módem por cable OTG. Elige KISS y conexión USB en APRSdroid.') } : null;
+      case 'digi.telem':
+        return el.checked ? { id: 'telem', img: 'portatil', texto: T('Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.') } : null;
       case 'battery.lowCut':
         return el.checked ? { id: 'lowcut', img: 'cara-consejo', texto: T('Para una LiPo con placa solar van bien 3,2 V para cortar y 3,4 V para volver: así no se enciende y apaga cada vez que pasa una nube.') } : null;
       case 'gps.mode':

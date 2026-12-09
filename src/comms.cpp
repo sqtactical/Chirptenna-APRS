@@ -48,29 +48,46 @@ static void onKissWrite(uint16_t, BLECharacteristic*, uint8_t* data, uint16_t le
 
 static bool kissOn() { return cfg.ble.enabled && cfg.ble.kiss; }
 
+// ---------------------------------------------------------------- TNC KISS por USB
+// Para APRSdroid por cable OTG (y cualquier programa KISS por puerto serie). El mismo puerto
+// sirve a la web: arranca en KISS si usb.kiss; una línea JSON lo pasa a JSON y un FEND a KISS.
+// En KISS no sale ningún JSON por USB (el programa lo tomaría por tramas rotas).
+static bool usbKiss = false;
+static Kiss::Decoder usbDec;
+static uint16_t usbKissBytes = 0;  // bytes de la trama KISS en curso (0 = fuera de trama)
+static bool usbInKiss = false;
+
+static void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
+  Aprs::Packet p;
+  if (!Kiss::fromAx25(f, len, p)) {
+    log(String(via) + TR(": trama no APRS, ignorada", ": non-APRS frame, ignored"));
+    return;
+  }
+  String tnc2 = Aprs::toTnc2(p);
+  bool ok = App::sendRaw(tnc2);
+  log(String(via) + (ok ? " -> radio: " : TR(" sin enviar (solo RX, bateria o radio): ", " not sent (RX only, battery or radio): ")) + tnc2);
+}
+
 void kissRxPacket(const Aprs::Packet& p) {
-  if (!kissOn() || !Bluefruit.connected() || !kissRx.notifyEnabled()) return;
+  bool ble = kissOn() && Bluefruit.connected() && kissRx.notifyEnabled();
+  bool usb = usbKiss && Serial;
+  if (!ble && !usb) return;
   uint8_t ax[340], k[2 * 340 + 3];
   size_t n;
   if (!Kiss::toAx25(p, ax, sizeof(ax), n)) return;  // p.ej. origen de más de 6 letras
   size_t kn = Kiss::encode(ax, n, k, sizeof(k));
+  if (!kn) return;
+  if (usb) Serial.write(k, kn);
   // notify() recorta a maxLen (244) antes de trocear según el MTU: los trozos, aquí
-  for (size_t i = 0; i < kn; i += 244) kissRx.notify(k + i, min((size_t)244, kn - i));
+  if (ble)
+    for (size_t i = 0; i < kn; i += 244) kissRx.notify(k + i, min((size_t)244, kn - i));
 }
 
 static void kissPoll() {
   while (kissTail != kissHead) {
     uint8_t b = kissIn[kissTail];
     kissTail = (kissTail + 1) % sizeof(kissIn);
-    if (!kissDec.feed(b)) continue;
-    Aprs::Packet p;
-    if (!Kiss::fromAx25(kissDec.frame(), kissDec.length(), p)) {
-      log(TR("KISS: trama no APRS, ignorada", "KISS: non-APRS frame, ignored"));
-      continue;
-    }
-    String tnc2 = Aprs::toTnc2(p);
-    bool ok = App::sendRaw(tnc2);
-    log(String(ok ? "KISS -> radio: " : TR("KISS sin enviar (solo RX, bateria o radio): ", "KISS not sent (RX only, battery or radio): ")) + tnc2);
+    if (kissDec.feed(b)) kissFrameIn(kissDec.frame(), kissDec.length(), "KISS BLE");
   }
 }
 
@@ -78,7 +95,7 @@ static void send(JsonDocument& doc) {
   String out;
   serializeJson(doc, out);
   out += '\n';
-  if (Serial) Serial.print(out);
+  if (Serial && !usbKiss) Serial.print(out);
   if (cfg.ble.enabled && Bluefruit.connected() && bleuart.notifyEnabled())
     bleuart.write((const uint8_t*)out.c_str(), out.length());
 }
@@ -257,6 +274,7 @@ static void feed(String& buf, int c) {
 bool bleConnected() { return cfg.ble.enabled && Bluefruit.connected(); }
 
 void begin() {
+  usbKiss = cfg.usb.kiss;
   if (!cfg.ble.enabled) return;
   Bluefruit.configPrphBandwidth(BANDWIDTH_MAX);
   Bluefruit.begin();
@@ -290,8 +308,39 @@ void begin() {
   Bluefruit.Advertising.start(0);
 }
 
+// Byte del USB: a la trama KISS si estamos dentro de una (empieza con FEND); si no, a la
+// línea JSON. Un FEND que cierra trama (con bytes dentro) la entrega; uno suelto la abre.
+static void usbByte(uint8_t c) {
+  const uint8_t FEND = 0xC0;
+  if (c == FEND) {
+    if (!usbKiss) {
+      usbKiss = true;
+      usbLine = "";
+    }
+    bool closing = usbInKiss && usbKissBytes;
+    bool done = usbDec.feed(c);
+    if (closing) {
+      if (done) kissFrameIn(usbDec.frame(), usbDec.length(), "KISS USB");
+      usbInKiss = false;
+      usbKissBytes = 0;
+    } else {
+      usbInKiss = true;
+    }
+    return;
+  }
+  if (usbInKiss) {
+    usbDec.feed(c);
+    usbKissBytes++;
+    return;
+  }
+  // Fuera de trama: JSON. La primera línea que empiece por '{' devuelve el puerto a JSON.
+  if (usbKiss && !usbLine.length() && c != '{') return;  // basura entre tramas
+  if ((c == '\n' || c == '\r') && usbKiss && usbLine.startsWith("{")) usbKiss = false;
+  feed(usbLine, c);
+}
+
 void poll() {
-  while (Serial.available()) feed(usbLine, Serial.read());
+  while (Serial.available()) usbByte(Serial.read());
   if (cfg.ble.enabled)
     while (bleuart.available()) feed(bleLine, bleuart.read());
   if (kissOn()) kissPoll();
