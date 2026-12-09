@@ -18,7 +18,7 @@ jobs:
     outputs:
       list: ${{ steps.b.outputs.list }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: b
         run: echo "list=$(jq -c '[.[].name]' tools/boards.json)" >> "$GITHUB_OUTPUT"
 
@@ -35,10 +35,10 @@ jobs:
       PLATFORMIO_BUILD_FLAGS: ${{ matrix.lang == 'en' && '-DCHIRP_LANG_EN' || '' }}
       FW: chirptenna-aprs-${{ matrix.board }}${{ matrix.lang == 'en' && '-en' || '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: pio-${{ hashFiles('platformio.ini') }}
@@ -67,7 +67,7 @@ jobs:
                   if n.endswith(ext):
                       open(sys.argv[2] + ext, "wb").write(z.read(n))
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fw-${{ matrix.board }}-${{ matrix.lang }}
           path: out/*
@@ -78,9 +78,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: main }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: fw, merge-multiple: true }
       - name: Actualizar firmware/ y subirlo a main
         run: |
@@ -99,12 +99,14 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    # Un despliegue cada vez: si llegan dos pushes seguidos, el segundo espera al primero
+    concurrency: { group: pages, cancel-in-progress: false }
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { path: fw, pattern: fw-*, merge-multiple: true }
       - name: Montar web + manifest
         run: |
@@ -136,19 +138,19 @@ jobs:
           json.dump({"version": sys.argv[1], "boards": boards},
                     open(f"{d}/manifest.json", "w"), indent=2)
           EOF
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with: { path: docs }
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { path: docs/firmware, pattern: fw-*, merge-multiple: true }
       - name: Publicar release (con guion, p. ej. v0.1.1-beta.1, sale como pre-release)
         uses: softprops/action-gh-release@v2
