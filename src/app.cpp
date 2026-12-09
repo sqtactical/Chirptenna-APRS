@@ -591,7 +591,7 @@ void toggleGps() {
 
 // ------------------------------------------------------------ SOS
 // Baliza de emergencia en Mic-E (mensaje "Emergency", bits A/B/C = 0), que es la
-// forma estándar en APRS: aprs.fi y los clientes la resaltan como emergencia.
+// forma estándar en APRS de marcar una emergencia (aprs.fi la enseña como texto en el globo).
 static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
   char dest[7];
   double alat = fabs(lat), alon = fabs(lon);
@@ -629,10 +629,10 @@ static String micEEmergency(double lat, double lon, float spdKmh, float crs) {
   info += (char)(sp < 20 ? sp + 108 : sp + 28);
   info += (char)((kn % 10) * 10 + c / 100 + 32);
   info += (char)(c % 100 + 28);
-  char table, sym;
-  mySymbol(table, sym);
-  info += sym;
-  info += table;
+  // Símbolo «Emergency» (\!): aprs.fi lo dibuja como un triángulo de peligro amarillo. El
+  // estado Mic-E Emergency sólo sale como texto en el globo, no destaca en el mapa.
+  info += '!';
+  info += '\\';
   // Sin indicativo, que en el mapa se entienda qué es y por qué no lleva indicativo
   info += Aprs::callsignValid(cfg.callsign) ? " SOS " CHIRP_NAME_SHORT : TR(" SOS sin indicativo", " SOS no callsign");
 

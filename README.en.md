@@ -45,7 +45,7 @@ configuration, the button and every element on the display.
 | 2 | Beacon now |
 | 3 | GPS on / off (does nothing in "always on") |
 | 4 | Next mode: Tracker → Digi → Tracker+Digi → RX only |
-| 5 or more | **SOS**: 5 s countdown and Mic-E emergency beacon. Any press cancels it. It also works without a callsign (`sos.noCall` option, on by default): it goes out as `SOSxxx` with the text "SOS sin indicativo" (or "SOS no callsign" in the English firmware) and a 10 s countdown; it is the only thing transmitted without a callsign |
+| 5 or more | **SOS**: 5 s countdown and Mic-E emergency beacon with the emergency symbol (`\!`). Any press cancels it. It also works without a callsign (`sos.noCall` option, on by default): it goes out as `SOSxxx` with the text "SOS sin indicativo" (or "SOS no callsign" in the English firmware) and a 10 s countdown; it is the only thing transmitted without a callsign |
 | (SOS, network) | SOS always uses path `WIDE1-1,WIDE2-2` and is sent 3 times (0, 45 and 90 s; one press stops the repeats). A digi always repeats any SOS once, even when the normal rules would not, without lengthening the path |
 | (SOS heard) | When someone else's SOS is heard (Mic-E *Emergency*), the display flashes with callsign, distance, bearing and coordinates, and the LED double-flashes. One press marks it as seen and it stays as the first page |
 | Long (1 s) | Opens the menu. Inside: short = next option, long = change or choose |

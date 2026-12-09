@@ -796,8 +796,9 @@ verdad hay una emergencia.}
   \item Al soltar empieza una \textbf{cuenta atrás de 5 segundos} (10 sin indicativo) con la pantalla
         entera parpadeando y el LED destellando rápido.
   \item \textbf{Cualquier pulsación la cancela} (sale \emph{Cancelado}).
-  \item Al llegar a cero envía una baliza Mic-E con el estado \emph{Emergency}, que los mapas APRS
-        destacan, con tu posición y el texto \texttt{SOS}. Si no hay posición, envía un aviso
+  \item Al llegar a cero envía una baliza Mic-E con el estado \emph{Emergency}, tu posición, el
+        texto \texttt{SOS} y el símbolo de emergencia, que en \texttt{aprs.fi} sale como un
+        triángulo amarillo de peligro. Si no hay posición, envía un aviso
         \texttt{EMERGENCY SOS sin posicion}.
   \item La pantalla dice \emph{ENVIADO} (o \emph{FALLO}) durante 5 segundos.
   \item Lo \textbf{repite dos veces más}, a los 45 y a los 90 segundos, con la posición del momento.

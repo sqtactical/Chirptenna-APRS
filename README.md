@@ -45,7 +45,7 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | 2 | Baliza ahora |
 | 3 | GPS encendido / apagado (no hace nada en «siempre encendido») |
 | 4 | Siguiente modo: Tracker → Digi → Tracker+Digi → Solo RX |
-| 5 o más | **SOS**: cuenta atrás de 5 s y baliza de emergencia Mic-E. Cualquier pulsación la cancela. Sin indicativo también funciona (opción `sos.noCall`, de fábrica activada): sale como `SOSxxx` con el texto «SOS sin indicativo» y 10 s de cuenta atrás; es lo único que transmite sin indicativo |
+| 5 o más | **SOS**: cuenta atrás de 5 s y baliza de emergencia Mic-E con el símbolo de emergencia (`\!`). Cualquier pulsación la cancela. Sin indicativo también funciona (opción `sos.noCall`, de fábrica activada): sale como `SOSxxx` con el texto «SOS sin indicativo» y 10 s de cuenta atrás; es lo único que transmite sin indicativo |
 | (SOS, red) | El SOS sale siempre con path `WIDE1-1,WIDE2-2` y se envía 3 veces (0, 45 y 90 s; una pulsación corta las repeticiones). Un digi repite siempre una vez cualquier SOS, aunque las reglas normales no lo harían, sin alargar el path |
 | (SOS oído) | Si se oye un SOS de otro (Mic-E *Emergency*), la pantalla parpadea con indicativo, distancia, rumbo y coordenadas, y el LED da un doble destello. Una pulsación lo da por visto y queda como primera página |
 | Larga (1 s) | Abre el menú. Dentro: corta = siguiente opción, larga = cambiar o elegir |

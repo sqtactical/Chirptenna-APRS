@@ -800,8 +800,9 @@ there really is an emergency.}
   \item When you let go, a \textbf{5-second countdown} starts (10 without a callsign) with the whole
         display flashing and the LED blinking fast.
   \item \textbf{Any press cancels it} (\emph{Cancelled} appears).
-  \item When it reaches zero it sends a Mic-E beacon with the \emph{Emergency} status, which APRS maps
-        highlight, with your position and the text \texttt{SOS}. If there's no position, it sends an
+  \item When it reaches zero it sends a Mic-E beacon with the \emph{Emergency} status, your position, the
+        text \texttt{SOS} and the emergency symbol, which \texttt{aprs.fi} draws as a yellow
+        warning triangle. If there's no position, it sends an
         \texttt{EMERGENCY SOS no position} notice.
   \item The display says \emph{SENT} (or \emph{FAILED}) for 5 seconds.
   \item It \textbf{repeats it twice more}, at 45 and 90 seconds, with the position at that moment. A
