@@ -53,6 +53,25 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 
 El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers nRF52840 de CA2RXU, así que cualquier app que funcione con ellos debería funcionar con Chirptenna. En el equipo, deja marcada «TNC KISS por Bluetooth» (viene así de fábrica); para USB, marca «TNC KISS por USB».
 
+## Nodos DIY
+
+Casi cualquier nodo nRF52840 de Meshtastic sirve, porque Chirptenna usa sus mismos pines. Si te montas el tuyo, la vía más sencilla es un **Pro Micro nRF52840** (también vendido como nice!nano o SuperMini) con un módulo LoRa, y el firmware `nrf52_promicro_diy_tcxo`. Ese firmware detecta la radio solo:
+
+| Módulo | Chip | Notas |
+|---|---|---|
+| EBYTE E22 / E22P (400, 868, 900 MHz) | SX1262 / SX1268 | La opción de más alcance. RXEN en P0.17, como en Meshtastic |
+| Heltec HT-RA62 | SX1262 | Compacto y de bajo consumo |
+| Ai-Thinker RA-01SH | SX1262 sin TCXO | El firmware prueba primero con TCXO y, si falla, con cristal |
+| EBYTE E80 | LR1121 | Sub-GHz y 2,4 GHz |
+| EBYTE E28-2G4M27S / M27SX | SX1280 / SX1281 | 2,4 GHz. TXEN en **P1.06**. Lleva amplificador: deja marcada la casilla «El módulo SX1280 lleva amplificador» de la web, que limita el chip a 1 dBm |
+| NiceRF LR2021 | LR2021 | Con su propio firmware, `nrf52_promicro_diy_nicerf_lr2021` |
+
+PCBs probadas con este montaje:
+- **[Mesh Configurator](https://sqtactical.github.io/mesh-configurator/)**: configurador 3D de PCBs para Pro Micro (Albatastic Scout, Compact y Micro, Scho Ka Mesh y FakeTec 2.4G). Eliges radio y opciones, y te da el BOM y el montaje paso a paso. Todas llevan Pro Micro, así que usan el firmware `nrf52_promicro_diy_tcxo`.
+- **[FakeTec](https://github.com/gargomoma/fakeTec_pcb)**: Pro Micro con HT-RA62 o RA-01SH en formato Heltec, por unos 10 €.
+
+Para otra placa de Meshtastic que no esté en la lista, mira [Compilar](#compilar): basta con el nombre de su carpeta de variante.
+
 ## Botón
 
 | Pulsación | Acción |

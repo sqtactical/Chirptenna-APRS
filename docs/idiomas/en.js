@@ -276,5 +276,6 @@ window.CHIRP_I18N.en = {
   "Respuesta 5": "Reply 5",
   "Respuesta 6": "Reply 6",
   "Con KISS por USB, APRSdroid usa el equipo como módem por cable OTG. Elige KISS y conexión USB en APRSdroid.": "With KISS over USB, APRSdroid uses the device as a modem over an OTG cable. Pick KISS and USB connection in APRSdroid.",
-  "Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.": "With telemetry you can watch the digi's battery and traffic from home in aprs.fi graphs. It costs 1 packet per interval and 4 more now and then."
+  "Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.": "With telemetry you can watch the digi's battery and traffic from home in aprs.fi graphs. It costs 1 packet per interval and 4 more now and then.",
+  "¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.": "Building your own node? With a Pro Micro and an E22, HT-RA62, E80 or E28, pick <b>nrf52_promicro_diy_tcxo</b>. The <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> PCBs come with a BOM and step-by-step assembly."
 };
