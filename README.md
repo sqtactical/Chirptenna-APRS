@@ -31,8 +31,8 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | Cambio de modo | Web, comando `mode`, menú de la pantalla o **4 pulsaciones** del botón (Tracker → Digi → Tracker+Digi → Solo RX) |
 | GPS | TinyGPSPlus por `Serial1`, control del MOSFET/pin de alimentación (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Cuatro modos: encendido (apagable con 3 pulsaciones o el menú), ahorro (solo para cada baliza), **siempre encendido** (solo desde la web, para placas o módulos sin forma de apagarlo) y sin GPS. Las placas sin `PIN_GPS_EN` ni `PIN_GPS_STANDBY` lo tratan siempre como «siempre encendido» |
 | Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo. **Protección de batería baja** opcional con histéresis (de fábrica: deja de transmitir por debajo de 3,2 V y vuelve por encima de 3,4 V, para equipos solares); sigue escuchando y el SOS sale igual |
-| TNC KISS por BLE | Servicio BLE-KISS estándar (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, RadioMail… usan el equipo como módem. Lo que envía la app respeta el bloqueo de TX y la protección de batería. APRSdroid no sirve por Bluetooth (solo Bluetooth clásico): usa el KISS por USB |
-| TNC KISS por USB | Para APRSdroid con cable OTG (protocolo KISS, conexión USB). Opción `usb.kiss`: el USB arranca en KISS; una línea JSON (la web) lo devuelve a JSON hasta reiniciar y un FEND (`0xC0`) lo pasa a KISS. En KISS no sale JSON por USB |
+| TNC KISS por BLE | Servicio BLE-KISS estándar (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, APRSdroid de NA7Q… usan el equipo como módem (ver [Apps compatibles](#apps-compatibles)). Lo que envía la app respeta el bloqueo de TX y la protección de batería. El APRSdroid oficial no sirve por Bluetooth (solo Bluetooth clásico): usa el KISS por USB |
+| TNC KISS por USB | Para el APRSdroid oficial o aprs.fi de Android con cable OTG (protocolo KISS, conexión USB). Opción `usb.kiss`: el USB arranca en KISS; una línea JSON (la web) lo devuelve a JSON hasta reiniciar y un FEND (`0xC0`) lo pasa a KISS. En KISS no sale JSON por USB |
 | Sensores I2C | BME280, BMP280, BME680 (autodetección en 0x76 y 0x77). Telemetría en el comentario o baliza meteo (`_`) en modo digi |
 | Telemetría del digi | Opcional (`digi.telem`, cada 30 min de fábrica, mínimo 10): `T#` estándar con batería, temperatura (sensor o chip), paquetes oídos y repetidos y uso del canal, más `PARM`/`UNIT`/`EQNS`/`BITS` al empezar y cada 6. aprs.fi lo dibuja en gráficas |
 | Respuestas rápidas | Hasta 6 textos configurables (de fábrica: OK, Recibido, Voy de camino, Llego en 10 min, Estoy bien, Necesito ayuda). Se eligen con el botón: pulsación larga en el lector o «Responder» en el menú |
@@ -40,6 +40,18 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | OLED I2C | SSD1306 / SH1106 128x64 (0x3C y 0x3D). Páginas según el modo: inicio, movimiento (tracker con GPS), último oído, lista de oídos, mensajes (los 4 últimos recibidos; pulsación larga para leerlos enteros), digi, meteo (con sensor), canal (uso del canal y TX propio en la última hora, con gráfica, como el ChUtil / AirUtilTX de Meshtastic) y sistema. Menú, avisos con marco y apagado automático. Al llegar un mensaje APRS para ti: aviso con el texto entero (se puede desactivar), carta en la barra y acuse automático |
 | Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |
 | Extras | Mensajes APRS desde la web, monitor de paquetes en vivo, exportar e importar la configuración |
+
+## Apps compatibles
+
+| Sistema | App | Conexión | Notas |
+|---|---|---|---|
+| iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | La más probada con TNC BLE-KISS |
+| iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | De pago |
+| Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth o USB (OTG) | Android 11 o posterior, con Google Play |
+| Android | [APRSdroid de NA7Q](https://github.com/na7q/aprsdroid) | Bluetooth | Versión modificada de APRSdroid con Bluetooth LE (APK en su repositorio; desinstala antes el oficial). En desarrollo |
+| Android | [APRSdroid oficial](https://play.google.com/store/apps/details?id=org.aprsdroid.app) | Solo USB (OTG) | Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. Protocolo KISS, conexión USB |
+
+El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers nRF52840 de CA2RXU, así que cualquier app que funcione con ellos debería funcionar con Chirptenna. En el equipo, deja marcada «TNC KISS por Bluetooth» (viene así de fábrica); para USB, marca «TNC KISS por USB».
 
 ## Botón
 

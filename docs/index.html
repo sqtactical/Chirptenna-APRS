@@ -247,9 +247,13 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <div class="grid">
         <label class="check wide"><input type="checkbox" name="ble.kiss">
           <span data-t><b>TNC KISS por Bluetooth</b>: usa el equipo como módem desde el móvil con apps que siguen el
-          estándar BLE-KISS (aprs.fi para iPhone y Android, PocketPacket, RadioMail).</span></label>
-        <p class="hint wide">APRSdroid no sirve por Bluetooth: solo habla con TNC por Bluetooth clásico, y esta placa
-          solo tiene Bluetooth LE. Para APRSdroid, usa el KISS por USB de abajo. Se aplica al reiniciar el equipo.</p>
+          estándar BLE-KISS. Se aplica al reiniciar el equipo.</span></label>
+        <p class="hint wide apps" data-t><b>Apps recomendadas.</b> iPhone: <a href="https://apps.apple.com/app/id922155038" target="_blank" rel="noopener">aprs.fi</a>
+          o <a href="https://apps.apple.com/app/id336500866" target="_blank" rel="noopener">PocketPacket</a>, por Bluetooth.
+          Android: <a href="https://play.google.com/store/apps/details?id=fi.aprs.android" target="_blank" rel="noopener">aprs.fi</a>,
+          por Bluetooth o USB, o <a href="https://github.com/na7q/aprsdroid" target="_blank" rel="noopener">APRSdroid de NA7Q</a>,
+          por Bluetooth. El <a href="https://play.google.com/store/apps/details?id=org.aprsdroid.app" target="_blank" rel="noopener">APRSdroid oficial</a>
+          solo funciona por USB: usa Bluetooth clásico, y esta placa solo tiene Bluetooth LE.</p>
         <label class="check wide"><input type="checkbox" name="usb.kiss">
           <span data-t><b>TNC KISS por USB</b>: con un cable OTG, APRSdroid (protocolo KISS, conexión USB) usa el
           equipo como módem.</span></label>

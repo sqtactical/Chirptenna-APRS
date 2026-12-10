@@ -102,6 +102,7 @@ body.custom-radio #radioAdv { display: grid !important; }
 .switch { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; }
 .muted { color: var(--muted); font-size: .85rem; }
 .hint { color: var(--muted); font-size: .85rem; }
+.hint a { color: var(--logo-tenna); }
 .warn { background: var(--warn-bg); color: var(--warn-ink); padding: 10px 12px; border-radius: 8px; font-size: .9rem; }
 .notice { margin-top: 14px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); text-align: center; }
 form.disabled { opacity: .45; pointer-events: none; }

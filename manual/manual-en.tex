@@ -413,22 +413,40 @@ by itself. Untick it \emph{only} if your module has no amplifier (for example E2
 \label{sec:web-mensajes}
 \textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
 follow the \emph{BLE-KISS} standard, such as \textbf{aprs.fi} (iPhone and Android), PocketPacket or
-RadioMail. The app shows the map with what the device hears and sends your beacons and messages
+NA7Q's APRSdroid. The app shows the map with what the device hears and sends your beacons and messages
 through its radio. In the app, look for a Bluetooth TNC and choose the \emph{Chirptenna…} one. Takes
 effect after restarting the device.
 
 \begin{nota}
-\textbf{APRSdroid doesn't work over Bluetooth}: it only talks to TNCs over classic Bluetooth, and these
-boards only have Bluetooth LE; with APRSdroid, use KISS over USB. What the app sends follows the same
+\textbf{The official APRSdroid doesn't work over Bluetooth}: it only talks to TNCs over classic
+Bluetooth, and these boards only have Bluetooth LE; with it, use KISS over USB, or NA7Q's APRSdroid,
+which does speak Bluetooth LE. What the app sends follows the same
 rules as the device: without a callsign, in listen only or with a low battery, nothing goes out.
 \end{nota}
 
 \textbf{KISS TNC over USB} (off by default): with an OTG cable, the device acts as a modem for
-\textbf{APRSdroid} on Android. In APRSdroid, under \emph{Preferences → Connection}, pick the \emph{KISS}
+the \textbf{official APRSdroid} or \textbf{aprs.fi} on Android. In APRSdroid, under \emph{Preferences → Connection}, pick the \emph{KISS}
 protocol and the \emph{USB} connection. When ticked, USB starts in KISS mode; this web page still works
 over the same cable: when you connect it, the port goes back to configuration mode until you restart
 the device. It also works unticked: as soon as APRSdroid sends something the port switches to KISS,
 but until then it doesn't get what the device hears.
+
+\subsubsection*{Recommended apps}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textbf{App} & \textbf{Connection} & \textbf{Notes} \\ \midrule
+\multicolumn{3}{@{}l}{\emph{iPhone / iPad}} \\
+\href{https://apps.apple.com/app/id922155038}{\textbf{aprs.fi}} & Bluetooth & The most tested with BLE-KISS TNCs. \\
+\href{https://apps.apple.com/app/id336500866}{\textbf{PocketPacket}} & Bluetooth & Paid. \\ \midrule
+\multicolumn{3}{@{}l}{\emph{Android}} \\
+\href{https://play.google.com/store/apps/details?id=fi.aprs.android}{\textbf{aprs.fi}} & Bluetooth or USB & Android 11 or later, with Google Play. \\
+\href{https://github.com/na7q/aprsdroid}{\textbf{NA7Q's APRSdroid}} & Bluetooth & Modified APRSdroid with Bluetooth LE. The APK is in its repository; uninstall the official one first. Work in progress. \\
+\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{Official APRSdroid}} & USB only & Over Bluetooth it only talks classic Bluetooth, which these boards don't have. \\ \bottomrule
+\end{tabularx}
+\end{center}
+In the PDF, the names link to the store or, for NA7Q's, to its repository. The device's Bluetooth is the standard BLE-KISS service, the
+same one CA2RXU's nRF52840 trackers use: any app that works with them should work with this one.
 
 \textbf{Low-battery protection} (off by default): if the battery drops below \web{Stop transmitting
 below} (3.2~V), the device stops transmitting until it rises above \web{Resume transmitting above}
