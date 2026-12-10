@@ -55,22 +55,47 @@ El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers n
 
 ## Nodos DIY
 
-Casi cualquier nodo nRF52840 de Meshtastic sirve, porque Chirptenna usa sus mismos pines. Si te montas el tuyo, la vía más sencilla es un **Pro Micro nRF52840** (también vendido como nice!nano o SuperMini) con un módulo LoRa, y el firmware `nrf52_promicro_diy_tcxo`. Ese firmware detecta la radio solo:
+Casi cualquier nodo nRF52840 de Meshtastic sirve, porque Chirptenna usa sus mismos pines. Si te montas el tuyo, la vía más sencilla es un **Pro Micro nRF52840** (también vendido como nice!nano o SuperMini) con un módulo LoRa, y el firmware `nrf52_promicro_diy_tcxo`. Ese firmware detecta la radio solo y vale con o sin TCXO.
 
-| Módulo | Chip | Notas |
+### Módulos
+
+Pines de la radio, los de Meshtastic: NSS P1.13, SCK P1.11, MOSI P1.15, MISO P0.02, RST P0.09, DIO1 P0.10, BUSY P0.29 y RXEN P0.17. Los módulos con conmutador externo llevan además el TXEN unido a DIO2.
+
+| Módulo | Chip | Bandas | Notas |
+|---|---|---|---|
+| EBYTE E22-xxxM22S / MM22S | SX1262 / SX1268 | 433, 868/915 | Conmutador externo: TXEN a DIO2 y RXEN a P0.17 |
+| EBYTE E22-xxxM30S / M33S | SX1262 + amplificador | 433, 868/915 | Igual que el anterior. **Baja la «Potencia (dBm)» de la web a 8 o menos**, como recomienda Meshtastic: es la potencia del chip, y el amplificador la multiplica |
+| EBYTE E22P-xxxM30S | SX1262 + amplificador | 433, 868, 915 | Mismo cableado y misma precaución con la potencia |
+| EBYTE E220-900M22S | LLCC68 | 868/915 | Conmutador externo, como el E22 |
+| Heltec HT-RA62 | SX1262 | 433/470, 868/915 | Conmutador interno: no necesita RXEN |
+| Ai-Thinker RA-01SH / RA-01SH-P | SX1262 sin TCXO | 868/915 | Conmutador interno. El -P necesita 5 V en VCCPA para dar toda su potencia |
+| Seeed Wio-SX1262 | SX1262 | 868/915 | DIO2 ya va unido a TXEN; su pad RF_SW (RXEN) a P0.17 |
+| Waveshare Core1262-HF / -LF | SX1262 | 868/915 / 433 | Comprueba en su esquema cómo va el conmutador |
+| NiceRF LoRa1262 | SX1262 | 433, 868/915 | Conmutador interno |
+| EBYTE E80-xxxM2213S | LR1121 | Sub-GHz y 2,4 GHz | Conmutador interno |
+| Seeed Wio-LR1121 | LR1121 | Sub-GHz y 2,4 GHz | Necesita su propia tabla de conmutador: compílalo con `-D LR1121_MODULE_WIO` |
+| HopeRF RFM95 / Ai-Thinker RA-02 | SX1276 / SX1278 | 868/915 / 433 | Sin probar. DIO0 en P0.29 |
+| EBYTE E28-2G4M27S / M27SX | SX1280 / SX1281 | 2,4 GHz | **TXEN en P1.06** (añadido de Chirptenna, Meshtastic no lo trae) y RXEN en P0.17. Lleva amplificador: deja marcada la casilla «El módulo SX1280 lleva amplificador» de la web, que limita el chip a 1 dBm |
+| VG239 | SX1280 | 2,4 GHz | Como el E28. Si tu versión no lleva amplificador, desmarca esa casilla para no quedarte en 1 dBm |
+| NiceRF LoRa2021 | LR2021 | Sub-GHz y 2,4 GHz | Con su propio firmware, `nrf52_promicro_diy_nicerf_lr2021` |
+
+### PCBs
+
+Todas llevan Pro Micro y usan el firmware `nrf52_promicro_diy_tcxo`.
+
+| PCB | Autor | Módulos |
 |---|---|---|
-| EBYTE E22 / E22P (400, 868, 900 MHz) | SX1262 / SX1268 | La opción de más alcance. RXEN en P0.17, como en Meshtastic |
-| Heltec HT-RA62 | SX1262 | Compacto y de bajo consumo |
-| Ai-Thinker RA-01SH | SX1262 sin TCXO | El firmware prueba primero con TCXO y, si falla, con cristal |
-| EBYTE E80 | LR1121 | Sub-GHz y 2,4 GHz |
-| EBYTE E28-2G4M27S / M27SX | SX1280 / SX1281 | 2,4 GHz. TXEN en **P1.06**. Lleva amplificador: deja marcada la casilla «El módulo SX1280 lleva amplificador» de la web, que limita el chip a 1 dBm |
-| NiceRF LR2021 | LR2021 | Con su propio firmware, `nrf52_promicro_diy_nicerf_lr2021` |
+| [Mesh Configurator](https://sqtactical.github.io/mesh-configurator/): Albatastic Scout, Compact y Micro, Scho Ka Mesh y FakeTec 2.4G | sqtactical | E22, E22P, E80, HT-RA62, E28, VG239. Configurador 3D: eliges radio y opciones, y te da el BOM y el montaje paso a paso |
+| [FakeTec](https://github.com/gargomoma/fakeTec_pcb) | gargomoma | HT-RA62, RA-01SH. Formato Heltec, unos 10 € |
+| [xiaoWa](https://github.com/gargomoma/xiaoWa_pcb) | gargomoma | E22, E22P, E80 |
+| [SlotRa](https://github.com/MagnusKos/SlotRa_PCB) | MagnusKos | HT-RA62, RA-01SH, E22, E220 |
+| [BirbMesh-One](https://github.com/KokoSoft/BirbMesh-One) | KokoSoft | E22, RA-01SH-P, HT-RA62. 1 W |
+| [MichTastic Node](https://github.com/Hamspiced/MichTastic_Node) | Hamspiced | E22 M30S |
+| [NiceRa](https://github.com/NomDeTom/NiceRa) | NomDeTom | Módulos SX1262. Su [tabla de módulos](https://github.com/NomDeTom/NiceRa/blob/main/Lora_Modules.md) es muy completa |
+| [Ebytastic](https://github.com/Sobollion/Ebytastic) | Sobollion | E22-900M30S / M33S, con alimentación de 5 V |
+| [e80_promicro](https://github.com/mrekin/MeshtasticCustomBoards/tree/main/Gerbers/e80_promicro) | mrekin | E80. En su [catálogo](https://github.com/mrekin/MeshtasticCustomBoards) hay más placas |
 
-PCBs probadas con este montaje:
-- **[Mesh Configurator](https://sqtactical.github.io/mesh-configurator/)**: configurador 3D de PCBs para Pro Micro (Albatastic Scout, Compact y Micro, Scho Ka Mesh y FakeTec 2.4G). Eliges radio y opciones, y te da el BOM y el montaje paso a paso. Todas llevan Pro Micro, así que usan el firmware `nrf52_promicro_diy_tcxo`.
-- **[FakeTec](https://github.com/gargomoma/fakeTec_pcb)**: Pro Micro con HT-RA62 o RA-01SH en formato Heltec, por unos 10 €.
-
-Para otra placa de Meshtastic que no esté en la lista, mira [Compilar](#compilar): basta con el nombre de su carpeta de variante.
+Ojo con las placas que usan otra variante de Meshtastic, como la [easy_E22](https://github.com/brad112358/easy_E22) (`nrf52_promicro_diy-easypromicro`, con DIO1 y BUSY en otros pines): necesitan compilar su variante, como cualquier otra placa. Para eso mira [Compilar](#compilar): basta con el nombre de su carpeta de variante.
 
 ## Botón
 
