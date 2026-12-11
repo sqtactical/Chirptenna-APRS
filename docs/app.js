@@ -221,7 +221,7 @@ const app = {
         if (first) avisar('conectado', { callOk: form.callsignOk() });
         break;
       }
-      case 'status': monitor.status(m); break;
+      case 'status': monitor.status(m); this.onStatus?.(m); break;
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
@@ -230,6 +230,35 @@ const app = {
     }
   },
 };
+
+// Calibración de la batería: el multiplicador que usa el equipo es el guardado o, con 0, el
+// ADC_MULTIPLIER de la variante. El firmware no lo dice, así que va aquí (sale de variants/*/variant.h).
+const ADC_MULT = {
+  heltec_mesh_node_t114: 4.916, nrf52_promicro_diy_tcxo: 1.73, nrf52_promicro_diy_nicerf_lr2021: 1.73,
+  rak3401_lr2021: 1.73, rak4631: 1.73, 't-echo': 2.0,
+};
+
+async function calibrarBateria() {
+  const info = $('#calInfo');
+  const medida = parseFloat($('#calV').value);
+  if (!app.t || !app.config) return (info.textContent = T('Conecta el equipo primero.'));
+  if (!(medida >= 2.5 && medida <= 5)) return (info.textContent = T('Escribe la tensión del polímetro, entre 2,5 y 5 V.'));
+  const guardado = app.config.battery?.multiplier > 0 ? app.config.battery.multiplier : 0;
+  const actual = guardado || ADC_MULT[app.hello?.board];
+  if (!actual) return (info.textContent = T('No sé el multiplicador de esta placa: escríbelo a mano.'));
+  const s = await new Promise((ok) => {
+    const t = setTimeout(() => { app.onStatus = null; ok(null); }, 3000);
+    app.onStatus = (m) => { clearTimeout(t); app.onStatus = null; ok(m); };
+    app.cmd({ cmd: 'status' });
+  });
+  const leida = s?.battery?.v;
+  if (!(leida >= 1)) return (info.textContent = T('El equipo no lee tensión de batería: esta placa no tiene el divisor conectado o no lleva batería.'));
+  const ratio = medida / leida;
+  if (ratio < 0.5 || ratio > 2) return (info.textContent = T('El equipo marca {0} V y el polímetro {1} V: demasiada diferencia. Comprueba la medida.', leida.toFixed(2), medida.toFixed(2)));
+  const nuevo = Math.round(actual * ratio * 1000) / 1000;
+  form.set('battery.multiplier', nuevo);
+  info.textContent = T('El equipo marcaba {0} V. Multiplicador {1} → {2}. Pulsa «Guardar en el equipo»; la lectura tarda unos segundos en asentarse.', leida.toFixed(2), actual, nuevo);
+}
 
 // ------------------------------------------------------------------ formulario
 const form = {
@@ -285,6 +314,7 @@ const form = {
         if (p.coords.altitude) this.set('digi.alt', Math.round(p.coords.altitude));
       }, (e) => alert(T('No se pudo obtener la ubicación: {0}', e.message)));
     });
+    $('#btnCal').addEventListener('click', calibrarBateria);
     this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
   },
 

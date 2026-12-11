@@ -277,5 +277,14 @@ window.CHIRP_I18N.en = {
   "Respuesta 6": "Reply 6",
   "Con KISS por USB, APRSdroid usa el equipo como módem por cable OTG. Elige KISS y conexión USB en APRSdroid.": "With KISS over USB, APRSdroid uses the device as a modem over an OTG cable. Pick KISS and USB connection in APRSdroid.",
   "Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.": "With telemetry you can watch the digi's battery and traffic from home in aprs.fi graphs. It costs 1 packet per interval and 4 more now and then.",
-  "¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.": "Building your own node? With a Pro Micro and an E22, HT-RA62, E80 or E28, pick <b>nrf52_promicro_diy_tcxo</b>. The <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> PCBs come with a BOM and step-by-step assembly."
+  "¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.": "Building your own node? With a Pro Micro and an E22, HT-RA62, E80 or E28, pick <b>nrf52_promicro_diy_tcxo</b>. The <a href=\"https://sqtactical.github.io/mesh-configurator/\" target=\"_blank\" rel=\"noopener\">Mesh Configurator</a> PCBs come with a BOM and step-by-step assembly.",
+  "Tensión medida con polímetro (V)": "Voltage measured with a multimeter (V)",
+  "Calibrar": "Calibrate",
+  "Para calibrar la batería, mídela con un polímetro con el equipo encendido, escribe la tensión y pulsa «Calibrar»: la web ajusta el multiplicador. Luego pulsa «Guardar en el equipo».": "To calibrate the battery, measure it with a multimeter while the device is on, type the voltage and press «Calibrate»: the page adjusts the multiplier. Then press «Save to device».",
+  "Conecta el equipo primero.": "Connect the device first.",
+  "Escribe la tensión del polímetro, entre 2,5 y 5 V.": "Type the multimeter voltage, between 2.5 and 5 V.",
+  "No sé el multiplicador de esta placa: escríbelo a mano.": "I don't know this board's multiplier: type it in by hand.",
+  "El equipo no lee tensión de batería: esta placa no tiene el divisor conectado o no lleva batería.": "The device reads no battery voltage: this board has no divider connected or no battery.",
+  "El equipo marca {0} V y el polímetro {1} V: demasiada diferencia. Comprueba la medida.": "The device reads {0} V and the multimeter {1} V: too far apart. Check the measurement.",
+  "El equipo marcaba {0} V. Multiplicador {1} → {2}. Pulsa «Guardar en el equipo»; la lectura tarda unos segundos en asentarse.": "The device read {0} V. Multiplier {1} → {2}. Press «Save to device»; the reading takes a few seconds to settle."
 };

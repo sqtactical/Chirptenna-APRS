@@ -459,6 +459,29 @@ For a solar digi with a LiPo, 3.2 and 3.4~V work well. The second must be at lea
 web page won't let you save it otherwise.
 \end{consejo}
 
+\subsubsection*{Calibrating the battery reading}
+\label{sec:calibrar}
+Each board reads the battery through a resistor divider, and the tolerance of those resistors means
+the voltage the device shows can be off by a few tenths. It matters most if you use low-battery
+protection: with a reading that is too high, the device would keep transmitting below the threshold.
+To adjust it:
+
+\begin{enumerate}
+\item Turn on \emph{Advanced mode} and go to the \emph{Hardware} section.
+\item With the device on and connected to the web page, measure the battery with a multimeter, at
+  its terminals.
+\item Type that voltage in \web{Voltage measured with a multimeter (V)} and press \web{Calibrate}.
+  The page asks the device what it reads, works out the new value and puts it in
+  \web{Battery multiplier (0 = board default)}.
+\item Press \web{Save to device}. The reading takes a few seconds to settle: the device averages its
+  measurements.
+\end{enumerate}
+
+The formula is \emph{new multiplier = current multiplier × multimeter voltage ÷ voltage the device
+shows}. With the field at 0, the board's multiplier is used, the same as in Meshtastic. If the page
+doesn't know your board, it asks you to type the value by hand. To go back to the default, type 0
+and save.
+
 \textbf{Alert on new messages} (on by default): when an APRS message for your callsign arrives, the
 display turns on and shows it in full until you press (page~\pageref{sec:mensajes}). Off, only the
 envelope shows in the top bar. It can also be changed in the device menu (\emph{Msg alerts}).

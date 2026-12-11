@@ -285,6 +285,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label>Ahorro: tiempo máx. para fijar (s)<input name="gps.fixTimeout" type="number" min="30" max="900"></label>
         <label>Baudios GPS<select name="gps.baud"><option>9600</option><option>38400</option><option>115200</option></select></label>
         <label>Multiplicador batería (0 = de la placa)<input name="battery.multiplier" type="number" step="0.001"></label>
+        <label>Tensión medida con polímetro (V)
+          <span class="inline"><input id="calV" type="number" step="0.01" min="2.5" max="5"><button type="button" id="btnCal">Calibrar</button></span>
+        </label>
+        <p class="hint wide" id="calInfo">Para calibrar la batería, mídela con un polímetro con el equipo encendido, escribe la tensión y pulsa «Calibrar»: la web ajusta el multiplicador. Luego pulsa «Guardar en el equipo».</p>
         <label>Pantalla
           <select name="display.type"><option value="0">Auto (SSD1306)</option><option value="1">SSD1306</option><option value="2">SH1106</option><option value="3">Ninguna</option></select>
         </label>

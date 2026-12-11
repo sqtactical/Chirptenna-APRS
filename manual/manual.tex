@@ -460,6 +460,28 @@ Para un digi solar con LiPo, 3,2 y 3,4~V van bien. La segunda tiene que ser al m
 la web no deja guardarlo de otra forma.
 \end{consejo}
 
+\subsubsection*{Calibrar la lectura de la batería}
+\label{sec:calibrar}
+Cada placa lee la batería con un divisor de resistencias, y la tolerancia de esas resistencias hace
+que la tensión que marca el equipo pueda desviarse unas décimas. Importa sobre todo si usas la
+protección de batería baja: con una lectura alta, el equipo seguiría transmitiendo por debajo del
+umbral. Para ajustarla:
+
+\begin{enumerate}
+\item Activa el \emph{Modo avanzado} y ve al apartado \emph{Hardware}.
+\item Con el equipo encendido y conectado a la web, mide la batería con un polímetro, en sus bornes.
+\item Escribe esa tensión en \web{Tensión medida con polímetro (V)} y pulsa \web{Calibrar}. La web
+  pide al equipo lo que marca, calcula el nuevo valor y lo pone en
+  \web{Multiplicador batería (0 = de la placa)}.
+\item Pulsa \web{Guardar en el equipo}. La lectura tarda unos segundos en asentarse: el equipo
+  promedia las medidas.
+\end{enumerate}
+
+La cuenta es \emph{multiplicador nuevo = multiplicador actual × tensión del polímetro ÷ tensión que
+marca el equipo}. Con el campo en 0 se usa el multiplicador de la placa, el mismo que en Meshtastic.
+Si la web no conoce tu placa, te pedirá que pongas el valor a mano. Para volver al de fábrica,
+escribe 0 y guarda.
+
 \textbf{Avisar de mensajes nuevos} (marcado de fábrica): cuando llega un mensaje APRS para tu indicativo,
 la pantalla se enciende y lo enseña entero hasta que pulses (página~\pageref{sec:mensajes}). Desmarcado,
 solo aparece la carta en la barra de arriba. También se cambia en el menú del equipo
