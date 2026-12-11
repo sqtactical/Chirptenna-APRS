@@ -41,7 +41,16 @@ struct Config {
     uint8_t highSpeed = 90;    // km/h
     uint8_t turnMin = 25;      // grados
     uint16_t turnSlope = 240;  // grados*km/h
-    uint16_t minTurnTime = 15; // s
+    // Por perfil, según la velocidad (andando < bikeKmh <= bici < carKmh <= coche, como el
+    // símbolo automático): sin moverse esa distancia desde la última baliza no sale ninguna por
+    // velocidad ni por giro, solo la lenta (el ruido del GPS a cubierto no basta). 0 = sin mínimo.
+    uint16_t minDistWalk = 40;  // m
+    uint16_t minDistBike = 75;  // m
+    uint16_t minDistCar = 100;  // m
+    uint16_t turnTimeWalk = 10; // s mínimos entre balizas por giro
+    uint16_t turnTimeBike = 15; // s
+    uint16_t turnTimeCar = 20;  // s
+    uint8_t minSats = 4;        // con menos, la velocidad y el rumbo no cuentan (0 = sin mínimo)
     bool compressed = true;
     bool altitude = true;
     bool battery = true;

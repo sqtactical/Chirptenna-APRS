@@ -79,7 +79,6 @@ window.CHIRP_I18N.en = {
   "Vel. alta (km/h)": "High speed (km/h)",
   "Giro mín. (°)": "Min. turn (°)",
   "Pendiente giro": "Turn slope",
-  "Tiempo mín. giro (s)": "Min. turn time (s)",
   "Posición comprimida": "Compressed position",
   "Enviar altitud": "Send altitude",
   "Enviar batería": "Send battery",
@@ -286,5 +285,13 @@ window.CHIRP_I18N.en = {
   "No sé el multiplicador de esta placa: escríbelo a mano.": "I don't know this board's multiplier: type it in by hand.",
   "El equipo no lee tensión de batería: esta placa no tiene el divisor conectado o no lleva batería.": "The device reads no battery voltage: this board has no divider connected or no battery.",
   "El equipo marca {0} V y el polímetro {1} V: demasiada diferencia. Comprueba la medida.": "The device reads {0} V and the multimeter {1} V: too far apart. Check the measurement.",
-  "El equipo marcaba {0} V. Multiplicador {1} → {2}. Pulsa «Guardar en el equipo»; la lectura tarda unos segundos en asentarse.": "The device read {0} V. Multiplier {1} → {2}. Press «Save to device»; the reading takes a few seconds to settle."
+  "El equipo marcaba {0} V. Multiplicador {1} → {2}. Pulsa «Guardar en el equipo»; la lectura tarda unos segundos en asentarse.": "The device read {0} V. Multiplier {1} → {2}. Press «Save to device»; the reading takes a few seconds to settle.",
+  "Distancia mín. andando (m)": "Min. distance walking (m)",
+  "Distancia mín. bici (m)": "Min. distance bike (m)",
+  "Distancia mín. coche (m)": "Min. distance car (m)",
+  "Satélites mín.": "Min. satellites",
+  "Entre giros andando (s)": "Between turns walking (s)",
+  "Entre giros bici (s)": "Between turns bike (s)",
+  "Entre giros coche (s)": "Between turns car (s)",
+  "Andando, en bici y en coche según las velocidades del símbolo automático (de fábrica, bici desde 7 km/h y coche desde 30). Sin moverte la distancia mínima desde la última baliza, o con menos satélites de los pedidos, solo sale la baliza lenta: así el GPS a cubierto no manda balizas sin parar.": "Walking, bike and car follow the auto-symbol speeds (by default, bike from 7 km/h and car from 30). If you have not moved the minimum distance since the last beacon, or there are fewer satellites than required, only the slow beacon goes out: that way an indoor GPS does not send beacons non-stop."
 };

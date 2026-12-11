@@ -90,7 +90,13 @@ void toJson(JsonObject o) {
   t["highSpeed"] = cfg.tracker.highSpeed;
   t["turnMin"] = cfg.tracker.turnMin;
   t["turnSlope"] = cfg.tracker.turnSlope;
-  t["minTurnTime"] = cfg.tracker.minTurnTime;
+  t["minDistWalk"] = cfg.tracker.minDistWalk;
+  t["minDistBike"] = cfg.tracker.minDistBike;
+  t["minDistCar"] = cfg.tracker.minDistCar;
+  t["turnTimeWalk"] = cfg.tracker.turnTimeWalk;
+  t["turnTimeBike"] = cfg.tracker.turnTimeBike;
+  t["turnTimeCar"] = cfg.tracker.turnTimeCar;
+  t["minSats"] = cfg.tracker.minSats;
   t["compressed"] = cfg.tracker.compressed;
   t["altitude"] = cfg.tracker.altitude;
   t["battery"] = cfg.tracker.battery;
@@ -183,7 +189,18 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.tracker.highSpeed, t["highSpeed"]);
     setNum(cfg.tracker.turnMin, t["turnMin"]);
     setNum(cfg.tracker.turnSlope, t["turnSlope"]);
-    setNum(cfg.tracker.minTurnTime, t["minTurnTime"]);
+    setNum(cfg.tracker.minDistWalk, t["minDistWalk"]);
+    setNum(cfg.tracker.minDistBike, t["minDistBike"]);
+    setNum(cfg.tracker.minDistCar, t["minDistCar"]);
+    setNum(cfg.tracker.turnTimeWalk, t["turnTimeWalk"]);
+    setNum(cfg.tracker.turnTimeBike, t["turnTimeBike"]);
+    setNum(cfg.tracker.turnTimeCar, t["turnTimeCar"]);
+    setNum(cfg.tracker.minSats, t["minSats"]);
+    for (uint16_t* d : {&cfg.tracker.minDistWalk, &cfg.tracker.minDistBike, &cfg.tracker.minDistCar})
+      if (*d > 2000) *d = 2000;
+    for (uint16_t* s : {&cfg.tracker.turnTimeWalk, &cfg.tracker.turnTimeBike, &cfg.tracker.turnTimeCar})
+      *s = constrain(*s, (uint16_t)5, (uint16_t)600);
+    if (cfg.tracker.minSats > 12) cfg.tracker.minSats = 12;
     setNum(cfg.tracker.compressed, t["compressed"]);
     setNum(cfg.tracker.altitude, t["altitude"]);
     setNum(cfg.tracker.battery, t["battery"]);

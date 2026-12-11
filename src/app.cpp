@@ -178,6 +178,11 @@ static void mySymbol(char& table, char& sym) {
   if (strlen(s) == 2) { table = s[0]; sym = s[1]; }
 }
 
+// Posición y rumbo de la última baliza del tracker (para la distancia mínima y los giros)
+static double lastBLat = 0, lastBLon = 0;
+static float lastCourse = 0;
+static bool lastBValid = false;
+
 static bool trackerBeacon() {
   if (!Gps::hasFix()) return false;
   double lat = Gps::lat(), lon = Gps::lon();
@@ -195,7 +200,12 @@ static bool trackerBeacon() {
   }
   body += cfg.tracker.comment;
   body += telemetryComment(cfg.tracker.altitude, Gps::altM());
-  return transmit(header() + body, "beacon");
+  if (!transmit(header() + body, "beacon")) return false;
+  lastBLat = lat;
+  lastBLon = lon;
+  lastCourse = crs;
+  lastBValid = true;
+  return true;
 }
 
 static bool digiBeacon() {
@@ -227,8 +237,42 @@ bool beaconNow() {
 }
 
 // ------------------------------------------------------------ SmartBeaconing
-static float lastCourse = 0;
+// Como CA2RXU y Meshtastic: la velocidad y los giros solo cuentan si de verdad te has movido
+// (distancia mínima desde la última baliza, por perfil) y con satélites suficientes. Si no,
+// solo sale la baliza lenta, que hace de «sigo aquí». Así el ruido del GPS a cubierto no
+// dispara balizas cada pocos segundos.
 static uint32_t lastTurnMs = 0;
+
+static uint8_t speedProfile(float spd) {  // 0 andando, 1 bici, 2 coche
+  return spd < cfg.tracker.bikeKmh ? 0 : spd < cfg.tracker.carKmh ? 1 : 2;
+}
+
+static float metersFromLastBeacon() {
+  if (!lastBValid) return 1e9f;
+  const double k = 0.017453292519943295;  // grados a radianes
+  double dLat = (Gps::lat() - lastBLat) * k;
+  double dLon = (Gps::lon() - lastBLon) * k * cos((Gps::lat() + lastBLat) * 0.5 * k);
+  return (float)(6371000.0 * sqrt(dLat * dLat + dLon * dLon));
+}
+
+// ¿Cuenta el movimiento? Satélites suficientes y distancia mínima de su perfil
+static bool reallyMoving(float spd) {
+  auto& t = cfg.tracker;
+  if (t.minSats && Gps::sats() < t.minSats) return false;
+  uint8_t p = speedProfile(spd);
+  uint16_t minD = p == 0 ? t.minDistWalk : p == 1 ? t.minDistBike : t.minDistCar;
+  return metersFromLastBeacon() >= minD;
+}
+
+// Intervalo según la velocidad, nunca más largo que el lento (antes, justo por encima de la
+// velocidad baja, salía más largo que parado: 60 × 90 / 5 = 1080 s > 900 s)
+static uint32_t smartRate(float spd, bool moving) {
+  auto& t = cfg.tracker;
+  if (!moving || spd < t.lowSpeed) return t.slowRate;
+  if (spd > t.highSpeed) return t.fastRate;
+  uint32_t r = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
+  return r < t.slowRate ? r : t.slowRate;
+}
 
 static bool smartBeaconDue() {
   uint32_t since = (millis() - st.lastBeaconMs) / 1000;
@@ -236,17 +280,16 @@ static bool smartBeaconDue() {
   if (st.lastBeaconMs == 0) return true;
   float spd = Gps::speedKmh();
   auto& t = cfg.tracker;
-  uint32_t rate;
-  if (spd < t.lowSpeed) rate = t.slowRate;
-  else if (spd > t.highSpeed) rate = t.fastRate;
-  else rate = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
-  if (since >= rate) return true;
+  bool moving = reallyMoving(spd);
+  if (since >= smartRate(spd, moving)) return true;
 
-  if (spd > t.lowSpeed) {
+  if (moving && spd > t.lowSpeed) {
     float turn = fabs(Gps::course() - lastCourse);
     if (turn > 180) turn = 360 - turn;
     float threshold = t.turnMin + t.turnSlope / spd;
-    if (turn > threshold && since >= t.minTurnTime && millis() - lastTurnMs > t.minTurnTime * 1000UL) {
+    uint8_t p = speedProfile(spd);
+    uint32_t minT = p == 0 ? t.turnTimeWalk : p == 1 ? t.turnTimeBike : t.turnTimeCar;
+    if (turn > threshold && since >= minT && millis() - lastTurnMs > minT * 1000UL) {
       lastTurnMs = millis();
       return true;
     }
@@ -295,7 +338,6 @@ static void trackerTick() {
     }
   }
   if (due && beaconNow()) {
-    lastCourse = Gps::course();
     if (gpsSaver()) Gps::setPower(false);
   }
 }
@@ -313,11 +355,8 @@ int secondsToBeacon() {
     if (!cfg.tracker.smart) {
       rate = cfg.tracker.interval;
     } else {
-      auto& t = cfg.tracker;
       float spd = Gps::speedKmh();
-      if (spd < t.lowSpeed) rate = t.slowRate;
-      else if (spd > t.highSpeed) rate = t.fastRate;
-      else rate = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
+      rate = smartRate(spd, reallyMoving(spd));
     }
   }
   uint32_t since = (millis() - st.lastBeaconMs) / 1000;

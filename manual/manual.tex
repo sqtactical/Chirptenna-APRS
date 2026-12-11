@@ -154,7 +154,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.1.1 (beta 3)};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.1.1 (beta 4)};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -850,6 +850,23 @@ de nuevo} (protección de batería baja).
 estás quieto, cada minuto si vas rápido, y además cuando giras. Con intervalo fijo, cada X minutos.
 Si activas \web{Cambiar el símbolo según la velocidad}, pasa de caminante a bici o coche según vas.}
 
+\subsubsection*{Por qué no balizas sin parar en casa}
+\label{sec:smart-distancia}
+A cubierto, el GPS recibe señales rebotadas: la posición salta decenas de metros y el receptor se
+inventa velocidad y rumbo aunque estés quieto. Para que eso no dispare balizas, el SmartBeaconing
+solo hace caso a la velocidad y a los giros si de verdad te has movido:
+
+\begin{itemize}
+\item \textbf{Distancia mínima} desde la última baliza: 40~m andando, 75~m en bici y 100~m en coche.
+\item \textbf{Satélites mínimos}: 4. Con menos, la velocidad y el rumbo no cuentan.
+\item \textbf{Tiempo entre giros}: 10~s andando, 15~s en bici y 20~s en coche.
+\end{itemize}
+
+Si no se cumple, solo sale la baliza lenta (cada 15~min de fábrica), que sirve para ver que sigues
+ahí. Andando, en bici o en coche y con el cielo a la vista, se cumple enseguida y no notarás la
+diferencia. Andando, bici y coche se separan con las mismas velocidades que el símbolo automático
+(de fábrica, bici desde 7~km/h y coche desde 30). Todo se cambia en el \emph{Modo avanzado}.
+
 \subsection{Digipeater}
 \dice{digi}{Desde un sitio alto y fijo, repite lo que oye para que llegue más lejos. Por defecto es un
 digi \emph{fill-in}: repite \texttt{WIDE1-1}, que es lo que piden los trackers. Descarta duplicados para
@@ -1176,7 +1193,10 @@ Versión & Fecha & Cambios \\ \midrule
   batería baja con histéresis, web en inglés, firmware en español o en inglés, página «Canal»
   con el uso del canal y mensajes recibidos en pantalla (aviso, página y lector). \\
 0.1.1 beta 3 & diciembre 2026 & Respuestas rápidas desde el equipo, mensajes enviados que se repiten
-  hasta el acuse, TNC KISS por USB (APRSdroid) y telemetría del digi. \\ \bottomrule
+  hasta el acuse, TNC KISS por USB (APRSdroid) y telemetría del digi. \\
+0.1.1 beta 4 & diciembre 2026 & SmartBeaconing con distancia mínima, satélites mínimos y tiempo entre
+  giros por perfil (a cubierto ya no baliza sin parar), intervalo corregido y botón «Calibrar» de la
+  batería en la web. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

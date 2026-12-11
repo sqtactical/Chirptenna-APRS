@@ -188,7 +188,14 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label>Vel. alta (km/h)<input name="tracker.highSpeed" type="number"></label>
         <label>Giro mín. (°)<input name="tracker.turnMin" type="number"></label>
         <label>Pendiente giro<input name="tracker.turnSlope" type="number"></label>
-        <label>Tiempo mín. giro (s)<input name="tracker.minTurnTime" type="number"></label>
+        <label>Distancia mín. andando (m)<input name="tracker.minDistWalk" type="number" min="0" max="2000"></label>
+        <label>Distancia mín. bici (m)<input name="tracker.minDistBike" type="number" min="0" max="2000"></label>
+        <label>Distancia mín. coche (m)<input name="tracker.minDistCar" type="number" min="0" max="2000"></label>
+        <label>Satélites mín.<input name="tracker.minSats" type="number" min="0" max="12"></label>
+        <label>Entre giros andando (s)<input name="tracker.turnTimeWalk" type="number" min="5" max="600"></label>
+        <label>Entre giros bici (s)<input name="tracker.turnTimeBike" type="number" min="5" max="600"></label>
+        <label>Entre giros coche (s)<input name="tracker.turnTimeCar" type="number" min="5" max="600"></label>
+        <p class="hint wide">Andando, en bici y en coche según las velocidades del símbolo automático (de fábrica, bici desde 7 km/h y coche desde 30). Sin moverte la distancia mínima desde la última baliza, o con menos satélites de los pedidos, solo sale la baliza lenta: así el GPS a cubierto no manda balizas sin parar.</p>
         <label class="check"><input type="checkbox" name="tracker.compressed"> Posición comprimida</label>
         <label class="check"><input type="checkbox" name="tracker.altitude"> Enviar altitud</label>
         <label class="check"><input type="checkbox" name="tracker.battery"> Enviar batería</label>

@@ -151,7 +151,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.1.1 (beta 3)};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.1.1 (beta 4)};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -853,6 +853,23 @@ every 15 min if you're still, every minute if you're moving fast, and also when 
 fixed interval, every X minutes. If you turn on \web{Change the symbol with speed}, it switches from
 walker to bike or car as you go.}
 
+\subsubsection*{Why it doesn't beacon non-stop indoors}
+\label{sec:smart-distancia}
+Indoors, the GPS gets reflected signals: the position jumps tens of metres and the receiver makes
+up speed and heading even when you're still. So that this doesn't trigger beacons, SmartBeaconing
+only pays attention to speed and turns if you have really moved:
+
+\begin{itemize}
+\item \textbf{Minimum distance} since the last beacon: 40~m walking, 75~m by bike and 100~m by car.
+\item \textbf{Minimum satellites}: 4. With fewer, speed and heading don't count.
+\item \textbf{Time between turns}: 10~s walking, 15~s by bike and 20~s by car.
+\end{itemize}
+
+If that isn't met, only the slow beacon goes out (every 15~min by default), which shows you're still
+there. Walking, cycling or driving with open sky it's met straight away and you won't notice the
+difference. Walking, bike and car are split by the same speeds as the auto symbol (by default, bike
+from 7~km/h and car from 30). All of it can be changed in \emph{Advanced mode}.
+
 \subsection{Digipeater}
 \dice{digi}{From a high, fixed spot, it repeats what it hears so it reaches further. By default it's a
 \emph{fill-in} digi: it repeats \texttt{WIDE1-1}, which is what trackers ask for. It drops duplicates
@@ -1183,7 +1200,10 @@ Version & Date & Changes \\ \midrule
   page with channel use, received messages on the display (pop-up, page and reader), and this
   English edition of the manual. \\
 0.1.1 beta 3 & December 2026 & Quick replies from the device, sent messages repeated until acked, KISS
-  TNC over USB (APRSdroid) and digi telemetry. \\ \bottomrule
+  TNC over USB (APRSdroid) and digi telemetry. \\
+0.1.1 beta 4 & December 2026 & SmartBeaconing with minimum distance, minimum satellites and time between
+  turns per profile (no more non-stop beacons indoors), interval fix and battery «Calibrate» button in
+  the web page. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
