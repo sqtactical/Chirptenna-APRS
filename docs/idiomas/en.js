@@ -293,5 +293,15 @@ window.CHIRP_I18N.en = {
   "Entre giros andando (s)": "Between turns walking (s)",
   "Entre giros bici (s)": "Between turns bike (s)",
   "Entre giros coche (s)": "Between turns car (s)",
-  "Andando, en bici y en coche según las velocidades del símbolo automático (de fábrica, bici desde 7 km/h y coche desde 30). Sin moverte la distancia mínima desde la última baliza, o con menos satélites de los pedidos, solo sale la baliza lenta: así el GPS a cubierto no manda balizas sin parar.": "Walking, bike and car follow the auto-symbol speeds (by default, bike from 7 km/h and car from 30). If you have not moved the minimum distance since the last beacon, or there are fewer satellites than required, only the slow beacon goes out: that way an indoor GPS does not send beacons non-stop."
+  "Andando, en bici y en coche según las velocidades del símbolo automático (de fábrica, bici desde 7 km/h y coche desde 30). Sin moverte la distancia mínima desde la última baliza, o con menos satélites de los pedidos, solo sale la baliza lenta: así el GPS a cubierto no manda balizas sin parar.": "Walking, bike and car follow the auto-symbol speeds (by default, bike from 7 km/h and car from 30). If you have not moved the minimum distance since the last beacon, or there are fewer satellites than required, only the slow beacon goes out: that way an indoor GPS does not send beacons non-stop.",
+  "<b>Actualización limpia</b>: guarda tus ajustes, borra la memoria del equipo, graba el firmware y vuelve a cargar los ajustes. Úsala si la actualización normal no deja el equipo bien. Necesita la placa conectada por USB.": "<b>Clean update</b>: saves your settings, erases the device memory, flashes the firmware and loads the settings back. Use it if the normal update does not leave the device working properly. Needs the board connected over USB.",
+  "3 · Restaurar ajustes": "3 · Restore settings",
+  "Hay ajustes guardados de otra placa ({0}). ¿Cargarlos en esta ({1}) de todas formas?": "There are saved settings from another board ({0}). Load them into this one ({1}) anyway?",
+  "Hay ajustes guardados antes de la actualización ({0}). ¿Cargarlos en el equipo?": "There are settings saved before the update ({0}). Load them into the device?",
+  "¿Descartar esa copia? (El .json descargado sigue en tu ordenador.)": "Discard that copy? (The downloaded .json stays on your computer.)",
+  "Ajustes restaurados": "Settings restored",
+  "Para la actualización limpia, conecta antes la placa por USB: hay que leer sus ajustes para guardarlos.": "For a clean update, connect the board over USB first: its settings must be read to save them.",
+  "Se guardarán tus ajustes (también se descarga un .json), se borrará la memoria del equipo y se grabará el firmware. ¿Seguir?": "Your settings will be saved (a .json is also downloaded), the device memory will be erased and the firmware flashed. Continue?",
+  "Ajustes guardados. Borrando la memoria y reiniciando en modo actualización…": "Settings saved. Erasing memory and restarting in update mode…",
+  "Firmware actualizado. Espera unos segundos a que arranque y pulsa «3 · Restaurar ajustes»: elige el puerto de la placa y se cargarán tus ajustes.": "Firmware updated. Wait a few seconds for it to boot and press «3 · Restore settings»: pick the board's port and your settings will be loaded."
 };

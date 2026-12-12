@@ -55,7 +55,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <div class="toolbar">
       <button id="btnUpdate" class="primary">Actualizar firmware</button>
       <button id="btnPickBoot" hidden class="primary">2 · Elegir el puerto del bootloader</button>
+      <button id="btnRestore" hidden class="primary">3 · Restaurar ajustes</button>
     </div>
+    <label class="check"><input type="checkbox" id="updClean">
+      <span data-t><b>Actualización limpia</b>: guarda tus ajustes, borra la memoria del equipo, graba el firmware y vuelve a cargar los ajustes. Úsala si la actualización normal no deja el equipo bien. Necesita la placa conectada por USB.</span></label>
     <div id="updBox" hidden>
       <progress id="updBar" max="1" value="0"></progress>
       <span id="updMsg" class="muted"></span>

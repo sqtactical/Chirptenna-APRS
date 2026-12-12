@@ -93,9 +93,9 @@ const NrfDfu = (() => {
 
   // Reinicia una placa con Chirptenna (o cualquier firmware Adafruit con TinyUSB) al bootloader
   // serie: primero lo pide por el protocolo; si no contesta, "toque" a 1200 baudios.
-  async function enterBootloader(port, alreadyOpenApp) {
+  async function enterBootloader(port, alreadyOpenApp, extra = {}) {
     if (alreadyOpenApp) {
-      await alreadyOpenApp.cmd({ cmd: 'dfu', mode: 'serial' });
+      await alreadyOpenApp.cmd({ cmd: 'dfu', mode: 'serial', ...extra });
       await sleep(300);
       await alreadyOpenApp.disconnect();
       return;

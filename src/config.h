@@ -133,6 +133,9 @@ namespace ConfigStore {
 bool begin();          // monta InternalFS y carga
 bool save();
 void factoryReset();
+// Borra toda la memoria interna (configuración y emparejamientos Bluetooth), como un
+// nrf52 erase pero sin tocar el firmware ni el bootloader. No vuelve a guardar nada.
+void eraseAll();
 void toJson(JsonObject o);
 // Mezcla parcial: sólo cambia las claves presentes. Devuelve true si cambió radio.
 bool fromJson(JsonObjectConst o);

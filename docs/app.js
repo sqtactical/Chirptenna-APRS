@@ -219,6 +219,7 @@ const app = {
         const first = !this.config;
         this.config = m.config; form.fill(m.config);
         if (first) avisar('conectado', { callOk: form.callsignOk() });
+        if (first) backup.offer();
         break;
       }
       case 'status': monitor.status(m); this.onStatus?.(m); break;
@@ -518,12 +519,21 @@ const updater = {
     if (!('serial' in navigator)) return alert(T('Necesitas Chrome o Edge en escritorio (Web Serial).'));
     const b = selectedFirmware();
     if (!b?.bin || !b?.dat) return alert(T('No hay paquete de actualización para esta placa.'));
+    const clean = $('#updClean').checked;
+    if (clean && !(app.t instanceof SerialTransport && app.config))
+      return alert(T('Para la actualización limpia, conecta antes la placa por USB: hay que leer sus ajustes para guardarlos.'));
+    if (clean && !confirm(T('Se guardarán tus ajustes (también se descarga un .json), se borrará la memoria del equipo y se grabará el firmware. ¿Seguir?')))
+      return;
     try {
       this.setMsg(0, T('Descargando firmware…'));
       const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
         new Uint8Array(await (await fetch('firmware/' + f, { cache: 'no-store' })).arrayBuffer())));
       this.firmware = { bin, dat };
-      if (app.t instanceof SerialTransport) {
+      if (clean) {
+        backup.save(app.config, app.hello?.board);
+        this.setMsg(0, T('Ajustes guardados. Borrando la memoria y reiniciando en modo actualización…'));
+        await NrfDfu.enterBootloader(null, app, { erase: true });
+      } else if (app.t instanceof SerialTransport) {
         this.setMsg(0, T('Reiniciando la placa en modo actualización…'));
         await NrfDfu.enterBootloader(null, app);
       } else {
@@ -544,11 +554,48 @@ const updater = {
       $('#btnPickBoot').hidden = true;
       await NrfDfu.flash(port, this.firmware.bin, this.firmware.dat, (p, msg) => this.setMsg(p, msg));
       toast(T('Firmware actualizado'));
+      if (backup.get()) {
+        this.setMsg(1, T('Firmware actualizado. Espera unos segundos a que arranque y pulsa «3 · Restaurar ajustes»: elige el puerto de la placa y se cargarán tus ajustes.'));
+        $('#btnRestore').hidden = false;
+      }
     } catch (e) {
       if (e.name === 'NotFoundError') return;
       this.setMsg(null, T('Error: {0}. Si la placa no arranca, usa la instalación por .uf2.', e.message));
       $('#btnPickBoot').hidden = false;
     }
+  },
+};
+
+// ------------------------------------------------------------ copia de ajustes (actualización limpia)
+// Antes de borrar se guarda la configuración en el navegador (y se descarga un .json por si acaso).
+// Al volver a conectar la placa tras grabar, se ofrece cargarla de nuevo.
+const BACKUP_KEY = 'chirp.backup';
+const backup = {
+  get() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch { return null; } },
+  save(config, board) {
+    const b = { config, board, date: new Date().toISOString() };
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(b));
+    const call = (config.callsign || 'equipo').replace(/[^A-Za-z0-9-]/g, '');
+    const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+    Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(blob), download: `chirptenna-aprs-ajustes-${call}-${b.date.slice(0, 10)}.json`,
+    }).click();
+  },
+  clear() { localStorage.removeItem(BACKUP_KEY); },
+  // Llamado con la primera configuración que manda la placa al conectar
+  async offer() {
+    const b = this.get();
+    if (!b?.config) return;
+    if (b.board && app.hello?.board && b.board !== app.hello.board) {
+      if (!confirm(T('Hay ajustes guardados de otra placa ({0}). ¿Cargarlos en esta ({1}) de todas formas?', b.board, app.hello.board))) return;
+    } else if (!confirm(T('Hay ajustes guardados antes de la actualización ({0}). ¿Cargarlos en el equipo?', new Date(b.date).toLocaleString()))) {
+      if (confirm(T('¿Descartar esa copia? (El .json descargado sigue en tu ordenador.)'))) this.clear();
+      return;
+    }
+    await app.cmd({ cmd: 'set', config: b.config });
+    this.clear();
+    $('#btnRestore').hidden = true;
+    toast(T('Ajustes restaurados'));
   },
 };
 
@@ -564,6 +611,7 @@ $('#btnDisconnect').onclick = () => app.disconnect();
 $('#btnDfu').onclick = () => app.cmd({ cmd: 'dfu', mode: 'uf2' });
 $('#btnUpdate').onclick = () => updater.start();
 $('#btnPickBoot').onclick = () => updater.flash();
+$('#btnRestore').onclick = () => app.connect('serial');
 $('#btnReload').onclick = () => app.cmd({ cmd: 'get' });
 $('#btnFactory').onclick = () => confirm(T('¿Borrar toda la configuración del equipo?')) && app.cmd({ cmd: 'factory' });
 $('#btnBeacon').onclick = () => app.cmd({ cmd: 'beacon' });

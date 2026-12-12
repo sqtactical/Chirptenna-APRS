@@ -245,8 +245,14 @@ static void handle(const String& line) {
   } else if (!strcmp(cmd, "dfu")) {
     // "serial": bootloader por puerto serie (actualización automática desde la web)
     // "uf2" (por defecto): aparece la unidad USB para arrastrar el .uf2
+    // "erase": true borra antes la memoria interna (actualización limpia: la web guarda los
+    // ajustes, borra, graba el firmware y luego los vuelve a cargar)
     bool serialDfu = !strcmp(in["mode"] | "uf2", "serial");
-    reply("ok", serialDfu ? TR("bootloader serie", "serial bootloader") : TR("modo UF2", "UF2 mode"));
+    bool erase = in["erase"] | false;
+    if (erase) ConfigStore::eraseAll();
+    reply("ok", erase ? (serialDfu ? TR("memoria borrada; bootloader serie", "memory erased; serial bootloader")
+                                   : TR("memoria borrada; modo UF2", "memory erased; UF2 mode"))
+                      : (serialDfu ? TR("bootloader serie", "serial bootloader") : TR("modo UF2", "UF2 mode")));
     Serial.flush();
     delay(300);
     if (serialDfu) enterSerialDfu();

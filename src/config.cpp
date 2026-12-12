@@ -315,4 +315,8 @@ void factoryReset() {
   save();
 }
 
+void eraseAll() {
+  InternalFS.format();
+}
+
 }  // namespace ConfigStore
