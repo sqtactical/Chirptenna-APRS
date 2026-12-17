@@ -3,8 +3,8 @@
 Copia de los `.uf2` de cada placa, por si la web o las *releases* no están disponibles. La forma
 normal de instalar y actualizar es el configurador: https://sqtactical.github.io/Chirptenna-APRS/
 
-> **Versión 0.1.1 (beta 4): compilada pero aún no probada en hardware real.** Úsala sabiendo que
-> puede tener fallos y cuéntanos cómo va en un *issue*.
+> **Versión 0.1.1 (beta 4): en fase de pruebas.** Ya funciona en placas nRF52840 reales, pero aún
+> puede tener fallos: si encuentras alguno, cuéntalo en un *issue*.
 
 | Fichero | Placa |
 |---|---|
