@@ -271,6 +271,10 @@ nugget\_s3\_lora / seeed\_xiao\_s3 & Nugget S3 LoRa and Seeed XIAO ESP32-S3 \\
 Each board has the firmware in \textbf{Spanish} and \textbf{English}; on the web page you choose with
 \web{Device language}. The \texttt{.factory.bin} files are also in the GitHub \emph{releases}.
 
+\textbf{Original ESP32} boards (Heltec V1, V2 and V2.1; T-LoRa and T3 up to V2.1; T-Beam v0.7 and
+v1.x; Nano G1, Station G1 and RAK11200) also have \textbf{classic Bluetooth}. ESP32-S3 boards only
+have Bluetooth LE.
+
 \begin{nota}
 Boards with a \textbf{PMU} (the T-Beams) power the radio and GPS through it: the firmware turns it on
 by itself. The \textbf{Heltec V4} has an amplifier after the chip, so more power comes out than you set
@@ -422,9 +426,10 @@ through its radio. In the app, look for a Bluetooth TNC and choose the \emph{Chi
 effect after restarting the device.
 
 \begin{nota}
-\textbf{The official APRSdroid doesn't work over Bluetooth}: it only talks to TNCs over classic
-Bluetooth, and the firmware only uses Bluetooth LE; with it, use \textbf{KISS over TCP} (over WiFi,
-chapter~\ref{sec:red}), KISS over USB, or NA7Q's APRSdroid, which does speak Bluetooth LE. What the app sends follows the same
+\textbf{The official APRSdroid and Bluetooth}: it only talks to TNCs over classic
+Bluetooth, and ESP32-S3 boards only have Bluetooth LE. On \textbf{original ESP32} boards it does work: the
+device is also a KISS TNC over \textbf{classic Bluetooth} (further down). On S3 boards, use \textbf{KISS over TCP}
+(over WiFi, chapter~\ref{sec:red}), KISS over USB, or NA7Q's APRSdroid, which does speak Bluetooth LE. What the app sends follows the same
 rules as the device: without a callsign, in listen only or with a low battery, nothing goes out.
 \end{nota}
 
@@ -434,6 +439,18 @@ protocol and the \emph{USB} connection. When ticked, USB starts in KISS mode; th
 over the same cable: when you connect it, the port goes back to configuration mode until you restart
 the device. It also works unticked: as soon as APRSdroid sends something the port switches to KISS,
 but until then it doesn't get what the device hears.
+
+\subsubsection*{Classic Bluetooth (original ESP32)}
+On original ESP32 boards, with \web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over
+\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name
+\emph{Chirptenna…}. That's how the \textbf{official APRSdroid} and almost any Android APRS app work:
+\begin{enumerate}
+  \item On the phone, \emph{Settings → Bluetooth}: pair the \emph{Chirptenna…} (no PIN).
+  \item In APRSdroid, \emph{Preferences → Connection}: \emph{KISS} protocol, \emph{Bluetooth SPP}
+        connection, and pick the \emph{Chirptenna…}.
+\end{enumerate}
+Bluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.
+What the app sends follows the same rules as with BLE-KISS.
 
 \subsubsection*{Recommended apps}
 \begin{center}\small
@@ -446,7 +463,7 @@ but until then it doesn't get what the device hears.
 \multicolumn{3}{@{}l}{\emph{Android}} \\
 \href{https://play.google.com/store/apps/details?id=fi.aprs.android}{\textbf{aprs.fi}} & Bluetooth or USB & Android 11 or later, with Google Play. \\
 \href{https://github.com/na7q/aprsdroid}{\textbf{NA7Q's APRSdroid}} & Bluetooth & Modified APRSdroid with Bluetooth LE. The APK is in its repository; uninstall the official one first. Work in progress. \\
-\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{Official APRSdroid}} & USB only & Over Bluetooth it only talks classic Bluetooth, which these boards don't have. \\ \bottomrule
+\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{Official APRSdroid}} & Classic Bluetooth, WiFi or USB & Classic Bluetooth only on original ESP32 boards (not S3); over WiFi with KISS over TCP. \\ \bottomrule
 \end{tabularx}
 \end{center}
 In the PDF, the names link to the store or, for NA7Q's, to its repository. The device's Bluetooth is the standard BLE-KISS service, the
@@ -502,6 +519,23 @@ device shows accents properly. Empty ones are skipped.
 \dice{portatil}{ESP32 boards have WiFi. With it the device can be an \textbf{iGate}: the bridge between
 the radio and \textbf{APRS-IS}, the internet network behind \texttt{aprs.fi}. It works alongside whatever
 mode you use: a tracker, a digi or a listen-only device can be an iGate too.}
+
+\subsection{The iGate is separate}
+The iGate \textbf{isn't a fifth mode}: it's a separate function that adds to what the device already
+does. Turning it on or off doesn't change the mode, the path, the beacons or what the digi repeats; and
+changing mode doesn't touch it. It doesn't need a GPS either. If WiFi or APRS-IS drops, the device
+carries on over the radio and the iGate reconnects by itself.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{2.6cm} L L}
+\toprule
+Mode & What the device does over the radio & What the iGate adds \\ \midrule
+Tracker & Its beacons & Uploads what it hears and your beacons; sends messages down \\
+Digipeater & Repeats others, and its beacon & Uploads what it hears (once, even if it repeats it); sends messages down \\
+Tracker + Digi & Both & Same as the two above \\
+Listen only & Nothing: it doesn't transmit & Uploads what it hears and the iGate beacon, over the
+  internet only. Doesn't send messages down: that would need transmitting \\ \bottomrule
+\end{tabularx}
+\end{center}
 
 \subsection{Setting it up on the web page}
 \begin{center}\includegraphics[width=0.88\linewidth]{web-en/esp-web-config}\end{center}

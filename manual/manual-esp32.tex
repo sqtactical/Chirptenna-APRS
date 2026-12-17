@@ -275,6 +275,10 @@ Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés}; en la w
 \web{Idioma del equipo}. Los ficheros \texttt{.factory.bin} están también en las \emph{releases} de
 GitHub.
 
+Las placas de \textbf{ESP32 original} (Heltec V1, V2 y V2.1; T-LoRa y T3 hasta la V2.1; T-Beam v0.7 y
+v1.x; Nano G1, Station G1 y RAK11200) tienen también \textbf{Bluetooth clásico}. Las ESP32-S3 solo
+tienen Bluetooth LE.
+
 \begin{nota}
 Las placas con \textbf{PMU} (los T-Beam) dan corriente a la radio y al GPS a través de ella: el
 firmware la enciende sola. La \textbf{Heltec V4} lleva un amplificador detrás del chip, así que sale
@@ -426,9 +430,10 @@ La app ve el mapa con lo que oye el equipo y envía por su radio tus balizas y m
 busca un TNC Bluetooth y elige el \emph{Chirptenna…}. Se aplica al reiniciar el equipo.
 
 \begin{nota}
-\textbf{El APRSdroid oficial no sirve por Bluetooth}: solo habla con TNC por Bluetooth clásico, y
-el firmware solo usa Bluetooth LE; con él usa el \textbf{KISS por TCP} (por WiFi, capítulo~\ref{sec:red}),
-el KISS por USB o el APRSdroid de NA7Q, que sí habla Bluetooth LE. Lo que manda la app respeta las mismas
+\textbf{El APRSdroid oficial y el Bluetooth}: solo habla con TNC por Bluetooth clásico, y
+las ESP32-S3 solo tienen Bluetooth LE. En las de \textbf{ESP32 original} sí funciona: el equipo es también
+un TNC KISS por \textbf{Bluetooth clásico} (más abajo). En las S3, usa el \textbf{KISS por TCP} (por WiFi,
+capítulo~\ref{sec:red}), el KISS por USB o el APRSdroid de NA7Q, que sí habla Bluetooth LE. Lo que manda la app respeta las mismas
 reglas que el equipo: sin indicativo, en solo escucha o con la batería baja no sale nada.
 \end{nota}
 
@@ -438,6 +443,18 @@ el \textbf{APRSdroid oficial} o \textbf{aprs.fi} en Android. En APRSdroid, en \e
 funcionando por el mismo cable: al conectarla, el puerto vuelve a la configuración hasta que reinicies
 el equipo. Sin la casilla también vale: en cuanto APRSdroid envía algo, el puerto pasa a KISS, pero
 hasta entonces no le llega lo que oye el equipo.
+
+\subsubsection*{Bluetooth clásico (ESP32 original)}
+En las placas de ESP32 original, con \web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC
+KISS por \textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre
+\emph{Chirptenna…}. Así funcionan el \textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:
+\begin{enumerate}
+  \item En el móvil, \emph{Ajustes → Bluetooth}: empareja el \emph{Chirptenna…} (no pide PIN).
+  \item En APRSdroid, \emph{Preferencias → Conexión}: protocolo \emph{KISS}, conexión \emph{Bluetooth
+        SPP}, y elige el \emph{Chirptenna…}.
+\end{enumerate}
+Bluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la
+app respeta las mismas reglas que con BLE-KISS.
 
 \subsubsection*{Apps recomendadas}
 \begin{center}\small
@@ -450,7 +467,7 @@ hasta entonces no le llega lo que oye el equipo.
 \multicolumn{3}{@{}l}{\emph{Android}} \\
 \href{https://play.google.com/store/apps/details?id=fi.aprs.android}{\textbf{aprs.fi}} & Bluetooth o USB & Android 11 o posterior, con Google Play. \\
 \href{https://github.com/na7q/aprsdroid}{\textbf{APRSdroid de NA7Q}} & Bluetooth & APRSdroid modificado con Bluetooth LE. El APK está en su repositorio; desinstala antes el oficial. En desarrollo. \\
-\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{APRSdroid oficial}} & Solo USB & Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. \\ \bottomrule
+\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{APRSdroid oficial}} & Bluetooth clásico, WiFi o USB & Bluetooth clásico solo en las ESP32 originales (no en las S3); por WiFi con el KISS por TCP. \\ \bottomrule
 \end{tabularx}
 \end{center}
 En el PDF, los nombres son enlaces a la tienda o, en el de NA7Q, a su repositorio. El Bluetooth del equipo es el estándar BLE-KISS, el mismo que
@@ -506,6 +523,23 @@ tildes: no todos los equipos APRS las enseñan bien. Las que dejes vacías no sa
 \dice{portatil}{Las ESP32 tienen WiFi. Con él el equipo puede hacer de \textbf{iGate}: el puente entre
 la radio y \textbf{APRS-IS}, la red de internet que alimenta \texttt{aprs.fi}. Funciona a la vez que el
 modo que tengas: un tracker, un digi o un equipo en solo escucha pueden ser también iGate.}
+
+\subsection{El iGate va aparte}
+El iGate \textbf{no es un quinto modo}: es una función aparte que se suma a lo que ya hace el equipo.
+Activarlo o quitarlo no cambia el modo, ni el path, ni las balizas, ni lo que repite el digi; y cambiar
+de modo no lo toca. Tampoco necesita GPS. Si se cae el WiFi o APRS-IS, el equipo sigue con lo suyo por
+radio y el iGate se vuelve a conectar solo.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{2.6cm} L L}
+\toprule
+Modo & Qué hace el equipo por radio & Qué añade el iGate \\ \midrule
+Tracker & Sus balizas & Sube lo que oye y tus balizas; baja mensajes \\
+Digipeater & Repite a los demás y su baliza & Sube lo que oye (una vez, aunque lo repita); baja mensajes \\
+Tracker + Digi & Las dos cosas & Igual que los dos de arriba \\
+Solo escucha & Nada: no transmite & Sube lo que oye y la baliza del iGate, solo por internet. No baja
+  mensajes: para eso tendría que transmitir \\ \bottomrule
+\end{tabularx}
+\end{center}
 
 \subsection{Configurarlo en la web}
 \begin{center}\includegraphics[width=0.88\linewidth]{web/esp-web-config}\end{center}

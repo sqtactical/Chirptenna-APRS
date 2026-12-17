@@ -63,6 +63,10 @@ Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés}; en la w
 \web{Idioma del equipo}. Los ficheros \texttt{.factory.bin} están también en las \emph{releases} de
 GitHub.
 
+Las placas de \textbf{ESP32 original} (Heltec V1, V2 y V2.1; T-LoRa y T3 hasta la V2.1; T-Beam v0.7 y
+v1.x; Nano G1, Station G1 y RAK11200) tienen también \textbf{Bluetooth clásico}. Las ESP32-S3 solo
+tienen Bluetooth LE.
+
 \begin{nota}
 Las placas con \textbf{PMU} (los T-Beam) dan corriente a la radio y al GPS a través de ella: el
 firmware la enciende sola. La \textbf{Heltec V4} lleva un amplificador detrás del chip, así que sale
@@ -110,6 +114,23 @@ ES["red"] = r"""% ==============================================================
 \dice{portatil}{Las ESP32 tienen WiFi. Con él el equipo puede hacer de \textbf{iGate}: el puente entre
 la radio y \textbf{APRS-IS}, la red de internet que alimenta \texttt{aprs.fi}. Funciona a la vez que el
 modo que tengas: un tracker, un digi o un equipo en solo escucha pueden ser también iGate.}
+
+\subsection{El iGate va aparte}
+El iGate \textbf{no es un quinto modo}: es una función aparte que se suma a lo que ya hace el equipo.
+Activarlo o quitarlo no cambia el modo, ni el path, ni las balizas, ni lo que repite el digi; y cambiar
+de modo no lo toca. Tampoco necesita GPS. Si se cae el WiFi o APRS-IS, el equipo sigue con lo suyo por
+radio y el iGate se vuelve a conectar solo.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{2.6cm} L L}
+\toprule
+Modo & Qué hace el equipo por radio & Qué añade el iGate \\ \midrule
+Tracker & Sus balizas & Sube lo que oye y tus balizas; baja mensajes \\
+Digipeater & Repite a los demás y su baliza & Sube lo que oye (una vez, aunque lo repita); baja mensajes \\
+Tracker + Digi & Las dos cosas & Igual que los dos de arriba \\
+Solo escucha & Nada: no transmite & Sube lo que oye y la baliza del iGate, solo por internet. No baja
+  mensajes: para eso tendría que transmitir \\ \bottomrule
+\end{tabularx}
+\end{center}
 
 \subsection{Configurarlo en la web}
 \begin{center}\includegraphics[width=0.88\linewidth]{web/esp-web-config}\end{center}
@@ -233,8 +254,11 @@ subir a internet lo que oye y bajar a la radio los mensajes (capítulo~\\ref{sec
 estas placas solo tienen Bluetooth LE; con él usa el KISS por USB, o el APRSdroid de NA7Q, que sí habla
 Bluetooth LE.""",
      """Bluetooth clásico, y
-el firmware solo usa Bluetooth LE; con él usa el \\textbf{KISS por TCP} (por WiFi, capítulo~\\ref{sec:red}),
-el KISS por USB o el APRSdroid de NA7Q, que sí habla Bluetooth LE."""),
+las ESP32-S3 solo tienen Bluetooth LE. En las de \\textbf{ESP32 original} sí funciona: el equipo es también
+un TNC KISS por \\textbf{Bluetooth clásico} (más abajo). En las S3, usa el \\textbf{KISS por TCP} (por WiFi,
+capítulo~\\ref{sec:red}), el KISS por USB o el APRSdroid de NA7Q, que sí habla Bluetooth LE."""),
+    ("""\\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\\textbf{APRSdroid oficial}} & Solo USB & Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. \\\\ \\bottomrule""",
+     """\\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\\textbf{APRSdroid oficial}} & Bluetooth clásico, WiFi o USB & Bluetooth clásico solo en las ESP32 originales (no en las S3); por WiFi con el KISS por TCP. \\\\ \\bottomrule"""),
     ("""  \\item \\textbf{Bluetooth}: solo aparece cuando hay un móvil u ordenador conectado.""",
      """  \\item \\textbf{Bluetooth}: solo aparece cuando hay un móvil u ordenador conectado. Detrás pueden
         salir los recuadros del \\textbf{WiFi} y del \\textbf{iGate} (capítulo~\\ref{sec:red})."""),
@@ -276,6 +300,8 @@ Este es el manual de las placas \\textbf{nRF52840}. Las placas \\textbf{ESP32} t
 \\end{nota}
 
 """, ""))
+ES_REP.append(("\\subsubsection*{Apps recomendadas}", '\\subsubsection*{Bluetooth clásico (ESP32 original)}\nEn las placas de ESP32 original, con \\web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC\nKISS por \\textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre\n\\emph{Chirptenna…}. Así funcionan el \\textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:\n\\begin{enumerate}\n  \\item En el móvil, \\emph{Ajustes → Bluetooth}: empareja el \\emph{Chirptenna…} (no pide PIN).\n  \\item En APRSdroid, \\emph{Preferencias → Conexión}: protocolo \\emph{KISS}, conexión \\emph{Bluetooth\n        SPP}, y elige el \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la\napp respeta las mismas reglas que con BLE-KISS.\n\n' + "\\subsubsection*{Apps recomendadas}"))
+ES_REP.append(("\\textbf{El APRSdroid oficial no sirve por Bluetooth}", "\\textbf{El APRSdroid oficial y el Bluetooth}"))
 ES_HIST = r"""Versión & Fecha & Cambios \\ \midrule
 ESP32 0.1 & diciembre 2026 & Primera edición del manual ESP32, con lo común del manual nRF52 (firmware
   0.1.1 beta 4): placas ESP32 y ESP32-S3 con OLED, instalación desde la web, WiFi, iGate APRS-IS
@@ -296,6 +322,10 @@ pinout}: pick the same name as in Meshtastic.
 @@PLACAS@@
 Each board has the firmware in \textbf{Spanish} and \textbf{English}; on the web page you choose with
 \web{Device language}. The \texttt{.factory.bin} files are also in the GitHub \emph{releases}.
+
+\textbf{Original ESP32} boards (Heltec V1, V2 and V2.1; T-LoRa and T3 up to V2.1; T-Beam v0.7 and
+v1.x; Nano G1, Station G1 and RAK11200) also have \textbf{classic Bluetooth}. ESP32-S3 boards only
+have Bluetooth LE.
 
 \begin{nota}
 Boards with a \textbf{PMU} (the T-Beams) power the radio and GPS through it: the firmware turns it on
@@ -344,6 +374,23 @@ EN["red"] = r"""% ==============================================================
 \dice{portatil}{ESP32 boards have WiFi. With it the device can be an \textbf{iGate}: the bridge between
 the radio and \textbf{APRS-IS}, the internet network behind \texttt{aprs.fi}. It works alongside whatever
 mode you use: a tracker, a digi or a listen-only device can be an iGate too.}
+
+\subsection{The iGate is separate}
+The iGate \textbf{isn't a fifth mode}: it's a separate function that adds to what the device already
+does. Turning it on or off doesn't change the mode, the path, the beacons or what the digi repeats; and
+changing mode doesn't touch it. It doesn't need a GPS either. If WiFi or APRS-IS drops, the device
+carries on over the radio and the iGate reconnects by itself.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}p{2.6cm} L L}
+\toprule
+Mode & What the device does over the radio & What the iGate adds \\ \midrule
+Tracker & Its beacons & Uploads what it hears and your beacons; sends messages down \\
+Digipeater & Repeats others, and its beacon & Uploads what it hears (once, even if it repeats it); sends messages down \\
+Tracker + Digi & Both & Same as the two above \\
+Listen only & Nothing: it doesn't transmit & Uploads what it hears and the iGate beacon, over the
+  internet only. Doesn't send messages down: that would need transmitting \\ \bottomrule
+\end{tabularx}
+\end{center}
 
 \subsection{Setting it up on the web page}
 \begin{center}\includegraphics[width=0.88\linewidth]{web-en/esp-web-config}\end{center}
@@ -465,8 +512,11 @@ hears to the internet and sending messages down to the radio (chapter~\\ref{sec:
         BMP280 or BME680 sensor for weather, and a 2.4 GHz WiFi network for the iGate."""),
     ("""Bluetooth, and these boards only have Bluetooth LE; with it, use KISS over USB, or NA7Q's APRSdroid,
 which does speak Bluetooth LE.""",
-     """Bluetooth, and the firmware only uses Bluetooth LE; with it, use \\textbf{KISS over TCP} (over WiFi,
-chapter~\\ref{sec:red}), KISS over USB, or NA7Q's APRSdroid, which does speak Bluetooth LE."""),
+     """Bluetooth, and ESP32-S3 boards only have Bluetooth LE. On \\textbf{original ESP32} boards it does work: the
+device is also a KISS TNC over \\textbf{classic Bluetooth} (further down). On S3 boards, use \\textbf{KISS over TCP}
+(over WiFi, chapter~\\ref{sec:red}), KISS over USB, or NA7Q's APRSdroid, which does speak Bluetooth LE."""),
+    ("""\\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\\textbf{Official APRSdroid}} & USB only & Over Bluetooth it only talks classic Bluetooth, which these boards don't have. \\\\ \\bottomrule""",
+     """\\href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\\textbf{Official APRSdroid}} & Classic Bluetooth, WiFi or USB & Classic Bluetooth only on original ESP32 boards (not S3); over WiFi with KISS over TCP. \\\\ \\bottomrule"""),
     ("""  \\item \\textbf{Bluetooth}: only shows when a phone or computer is connected.""",
      """  \\item \\textbf{Bluetooth}: only shows when a phone or computer is connected. The \\textbf{WiFi} and
         \\textbf{iGate} boxes may show after it (chapter~\\ref{sec:red})."""),
@@ -505,6 +555,8 @@ This is the manual for \\textbf{nRF52840} boards. \\textbf{ESP32} boards have th
 \\end{nota}
 
 """, ""))
+EN_REP.append(("\\subsubsection*{Recommended apps}", "\\subsubsection*{Classic Bluetooth (original ESP32)}\nOn original ESP32 boards, with \\web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over\n\\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name\n\\emph{Chirptenna…}. That's how the \\textbf{official APRSdroid} and almost any Android APRS app work:\n\\begin{enumerate}\n  \\item On the phone, \\emph{Settings → Bluetooth}: pair the \\emph{Chirptenna…} (no PIN).\n  \\item In APRSdroid, \\emph{Preferences → Connection}: \\emph{KISS} protocol, \\emph{Bluetooth SPP}\n        connection, and pick the \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.\nWhat the app sends follows the same rules as with BLE-KISS.\n\n" + "\\subsubsection*{Recommended apps}"))
+EN_REP.append(("\\textbf{The official APRSdroid doesn't work over Bluetooth}", "\\textbf{The official APRSdroid and Bluetooth}"))
 EN_HIST = r"""Version & Date & Changes \\ \midrule
 ESP32 0.1 & December 2026 & First edition of the ESP32 manual, with the parts shared with the nRF52
   manual (firmware 0.1.1 beta 4): ESP32 and ESP32-S3 boards with OLED, install from the web page, WiFi,

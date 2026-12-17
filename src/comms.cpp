@@ -178,6 +178,9 @@ static void handle(const String& line) {
     d["board"] = CHIRP_BOARD_NAME;
     d["arch"] = CHIRP_ARCH;
     d["wifi"] = Net::SUPPORTED;  // la web enseña WiFi e iGate
+#if defined(CHIRP_BT_CLASSIC)
+  d["btClassic"] = true;  // ESP32 original: KISS también por Bluetooth clásico (SPP)
+#endif
     d["gpsSwitch"] = Gps::canSwitch();  // si no, la web sólo ofrece «siempre encendido» o sin GPS
     d["radio"] = Radio::chipName();
     d["maxPower"] = Radio::maxPower();

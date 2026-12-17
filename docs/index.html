@@ -284,7 +284,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <div class="grid">
         <label class="check full"><input type="checkbox" name="igate.enabled">
           <span data-t><b>iGate APRS-IS</b>: sube a Internet lo que oye por radio y baja a radio los mensajes para
-          estaciones oídas por radio en los últimos 30 min. Funciona en cualquier modo (tracker, digi o solo escucha).</span></label>
+          estaciones oídas por radio en los últimos 30 min. Va aparte del modo: se suma a lo que ya hace el equipo
+          (tracker, digi o solo escucha) sin cambiar sus balizas ni lo que repite.</span></label>
       </div>
       <div class="grid" data-when="igate.enabled">
         <label>Passcode APRS-IS <input name="igate.passcode" type="number" min="-1" max="32767" placeholder="-1"></label>
@@ -323,6 +324,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           por Bluetooth o USB, o <a href="https://github.com/na7q/aprsdroid" target="_blank" rel="noopener">APRSdroid de NA7Q</a>,
           por Bluetooth. El <a href="https://play.google.com/store/apps/details?id=org.aprsdroid.app" target="_blank" rel="noopener">APRSdroid oficial</a>
           solo funciona por USB: usa Bluetooth clásico, y esta placa solo tiene Bluetooth LE.</p>
+        <p class="hint wide" id="btClassicHint" hidden data-t><b>Esta placa tiene también Bluetooth clásico.</b> Con la casilla
+          marcada, el equipo es además un TNC KISS por Bluetooth clásico (SPP), con el mismo nombre: el APRSdroid oficial
+          (protocolo KISS, conexión Bluetooth SPP) y casi cualquier app de APRS de Android se conectan por ahí. Empareja el
+          equipo antes en los ajustes de Bluetooth del móvil.</p>
         <label class="check wide"><input type="checkbox" name="usb.kiss">
           <span data-t><b>TNC KISS por USB</b>: con un cable OTG, APRSdroid (protocolo KISS, conexión USB) usa el
           equipo como módem.</span></label>

@@ -206,7 +206,8 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
         if d not in defines:
             defines.append(d)
     flags = " ".join(f"-D{d}" for d in defines)
-    base = "esp32_base" if esp else "nrf52_base"
+    # El ESP32 original tiene también Bluetooth clásico (SPP): usa Bluedroid en vez de NimBLE
+    base = ("esp32_classic_base" if arch == "esp32" else "esp32_base") if esp else "nrf52_base"
     ini = (
         f"; Generado por tools/fetch_meshtastic_variant.py - no editar\n"
         f"[env:{name}]\n"

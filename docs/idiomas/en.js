@@ -313,7 +313,7 @@ window.CHIRP_I18N.en = {
   "Instalar firmware": "Install firmware",
   "Descargar firmware .factory.bin": "Download .factory.bin firmware",
   "<b>WiFi</b>: conecta el equipo a tu red. Hace falta para el iGate, el TNC KISS por TCP y la API.": "<b>WiFi</b>: connects the device to your network. Needed for the iGate, the KISS TNC over TCP and the API.",
-  "<b>iGate APRS-IS</b>: sube a Internet lo que oye por radio y baja a radio los mensajes para estaciones oídas por radio en los últimos 30 min. Funciona en cualquier modo (tracker, digi o solo escucha).": "<b>APRS-IS iGate</b>: uploads what it hears on the radio and sends to the radio the messages for stations heard on the radio in the last 30 min. Works in any mode (tracker, digi or listen only).",
+  "<b>iGate APRS-IS</b>: sube a Internet lo que oye por radio y baja a radio los mensajes para estaciones oídas por radio en los últimos 30 min. Va aparte del modo: se suma a lo que ya hace el equipo (tracker, digi o solo escucha) sin cambiar sus balizas ni lo que repite.": "<b>APRS-IS iGate</b>: uploads what it hears on the radio and sends to the radio the messages for stations heard on the radio in the last 30 min. It's separate from the mode: it adds to what the device already does (tracker, digi or listen only) without changing its beacons or what it repeats.",
   "Baliza del iGate en APRS-IS (si el equipo está en solo escucha)": "iGate beacon on APRS-IS (when the device is listen only)",
   "El passcode lo da cualquier generador de passcode APRS-IS a partir de tu indicativo (sin SSID). Con -1 solo recibe: APRS-IS no acepta lo que suba. Necesita indicativo válido.": "Any APRS-IS passcode generator gives it from your callsign (without SSID). With -1 it only receives: APRS-IS won't accept what it uploads. Needs a valid callsign.",
   "<b>TNC KISS por TCP</b> (puerto 8001): APRSdroid, Xastir, YAAC, PinPoint… por la red.": "<b>KISS TNC over TCP</b> (port 8001): APRSdroid, Xastir, YAAC, PinPoint… over the network.",
@@ -339,5 +339,6 @@ window.CHIRP_I18N.en = {
   "iGate validado en APRS-IS ({0} subidos, {1} bajados)": "iGate verified on APRS-IS ({0} up, {1} down)",
   "iGate conectado sin validar (revisa el passcode)": "iGate connected but unverified (check the passcode)",
   "iGate: conectando…": "iGate: connecting…",
-  "{0} cliente(s) KISS TCP": "{0} KISS TCP client(s)"
+  "{0} cliente(s) KISS TCP": "{0} KISS TCP client(s)",
+  "<b>Esta placa tiene también Bluetooth clásico.</b> Con la casilla marcada, el equipo es además un TNC KISS por Bluetooth clásico (SPP), con el mismo nombre: el APRSdroid oficial (protocolo KISS, conexión Bluetooth SPP) y casi cualquier app de APRS de Android se conectan por ahí. Empareja el equipo antes en los ajustes de Bluetooth del móvil.": "<b>This board also has classic Bluetooth.</b> With the box ticked, the device is also a KISS TNC over classic Bluetooth (SPP), with the same name: the official APRSdroid (KISS protocol, Bluetooth SPP connection) and almost any Android APRS app connect that way. Pair the device first in the phone's Bluetooth settings."
 };

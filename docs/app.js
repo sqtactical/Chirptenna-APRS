@@ -214,6 +214,7 @@ const app = {
         $('#fwLang').value = m.lang === 'en' ? 'en' : 'es';  // actualizar sin cambiarle el idioma
         selectBoardFromDevice(m.board);
         $('#cardNet').hidden = !m.wifi;  // WiFi e iGate: solo ESP32
+        $('#btClassicHint').hidden = !m.btClassic;  // ESP32 original: KISS también por SPP
         $('#fwLang').dispatchEvent(new Event('change'));
         break;
       case 'config': {

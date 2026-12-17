@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Bluetooth LE: el mismo servicio en nRF52 (Bluefruit) y ESP32 (NimBLE).
+// Bluetooth LE: el mismo servicio en nRF52 (Bluefruit), ESP32-S3 (NimBLE) y ESP32 original
+// (Bluedroid, que añade KISS por Bluetooth clásico SPP: ble_esp32_classic.cpp).
 //  - Nordic UART (NUS): la web, una línea JSON por mensaje.
 //  - BLE-KISS (github.com/hessu/aprs-specs, BLE-KISS-API.md): aprs.fi, PocketPacket...
 //    servicio 00000001-ba2a-46c9-ae49-01b0961f68bb, 0002 app -> TNC, 0003 TNC -> app.
