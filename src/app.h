@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #pragma once
 #include <Arduino.h>
+#include "aprs.h"
 #include "config.h"
 
 namespace App {
@@ -16,4 +17,6 @@ void onConfigChanged(bool radioChanged);
 void toggleGps();        // 3 pulsaciones: GPS on/off (solo si está activado en la config)
 void sosArm();           // 5 pulsaciones: cuenta atrás de 5 s y baliza de emergencia Mic-E
 int secondsToBeacon();   // -1 si no hay baliza prevista (RX, sin GPS)
+bool position(double& lat, double& lon, float& altM);  // GPS o posición fija
+void onIsPacket(const Aprs::Packet& p);  // mensaje llegado por APRS-IS (iGate)
 }

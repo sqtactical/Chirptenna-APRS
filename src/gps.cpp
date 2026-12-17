@@ -42,8 +42,12 @@ void begin() {
   digitalWrite(PIN_GPS_RESET, !GPS_RESET_MODE);
 #endif
 #if defined(GPS_RX_PIN)
+#if defined(CHIRP_ESP32)
+  Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
+#else
   Serial1.setPins(GPS_RX_PIN, GPS_TX_PIN);
   Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE);
+#endif
   setPower(cfg.gps.mode != 0);
 #else
   setPower(false);

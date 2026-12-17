@@ -125,18 +125,48 @@ struct Config {
                                       TR("Llego en 10 min", "There in 10 min"), TR("Estoy bien", "I'm OK"),
                                       TR("Necesito ayuda", "Need help")};
   } msg;
+  // ---- Red (solo ESP32; en nRF52 se guardan pero no hacen nada) ----
+  struct {
+    bool enabled = false;
+    char ssid[33] = "";
+    char pass[65] = "";
+  } wifi;
+  // iGate APRS-IS bidireccional, en cualquier modo. Sube lo oído por radio y baja a radio los
+  // mensajes para estaciones oídas por radio en los últimos 30 min (como un iGate normal).
+  struct {
+    bool enabled = false;
+    char server[48] = "rotate.aprs2.net";
+    uint16_t port = 14580;
+    int32_t passcode = -1;     // -1 = sin validar: solo recibe, no sube nada
+    char filter[64] = "";      // filtro de servidor (p. ej. "m/20"); vacío = solo mensajes
+    bool rfToIs = true;        // RF -> APRS-IS
+    bool isToRf = true;        // APRS-IS -> RF (mensajes para estaciones oídas por radio)
+    // Baliza del iGate a APRS-IS, solo si el equipo no baliza ya por radio (solo RX)
+    bool beacon = true;
+    uint16_t beaconSec = 1200;
+    char comment[48] = "Chirptenna APRS iGate";
+  } igate;
+  // Inyección desde la red: TNC KISS por TCP (puerto 8001) y API HTTP (puerto 80)
+  struct {
+    bool kissTcp = true;
+    bool http = true;
+    char apiKey[33] = "";      // vacío = sin clave (cualquiera de tu red local)
+  } net;
 };
 
 extern Config cfg;
 
 namespace ConfigStore {
-bool begin();          // monta InternalFS y carga
+bool begin();          // monta la memoria interna (LittleFS) y carga
 bool save();
 void factoryReset();
 // Borra toda la memoria interna (configuración y emparejamientos Bluetooth), como un
 // nrf52 erase pero sin tocar el firmware ni el bootloader. No vuelve a guardar nada.
+// En ESP32 borra también la NVS (emparejamientos de NimBLE).
 void eraseAll();
-void toJson(JsonObject o);
+// secrets = false: la contraseña del WiFi y la clave de la API salen como "********" (lo que
+// se manda a la web); al guardar van completas. Al recibir "********" no se cambian.
+void toJson(JsonObject o, bool secrets = true);
 // Mezcla parcial: sólo cambia las claves presentes. Devuelve true si cambió radio.
 bool fromJson(JsonObjectConst o);
 const char* modeName(OpMode m);

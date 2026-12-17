@@ -12,39 +12,20 @@
 #include "peripherals.h"
 #include "radio.h"
 #include "state.h"
+#include "ble_link.h"
+#include "net.h"
+#include "platform.h"
 #include <ArduinoJson.h>
-#include <bluefruit.h>
 
 namespace Comms {
 
-static BLEUart bleuart;
 static String usbLine, bleLine;
 static const size_t MAX_LINE = 2048;
 
 // ---------------------------------------------------------------- TNC KISS por BLE
 // Spec BLE-KISS (github.com/hessu/aprs-specs, BLE-KISS-API.md): la usan la app de aprs.fi
-// (iOS y Android), PocketPacket, RadioMail... UUID en orden de bytes de BLE (al revés).
-static const uint8_t KTS_SERVICE[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,
-                                        0xc9, 0x46, 0x2a, 0xba, 0x01, 0x00, 0x00, 0x00};
-static const uint8_t KTS_TX[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,  // app -> TNC
-                                   0xc9, 0x46, 0x2a, 0xba, 0x02, 0x00, 0x00, 0x00};
-static const uint8_t KTS_RX[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xae,  // TNC -> app
-                                   0xc9, 0x46, 0x2a, 0xba, 0x03, 0x00, 0x00, 0x00};
-static BLEService kissSvc(KTS_SERVICE);
-static BLECharacteristic kissTx(KTS_TX), kissRx(KTS_RX);
+// (iOS y Android), PocketPacket, RadioMail... El servicio está en ble_nrf52.cpp / ble_esp32.cpp.
 static Kiss::Decoder kissDec;
-// Lo que escribe la app llega en la tarea BLE: se guarda aquí y se procesa en poll()
-static uint8_t kissIn[1024];
-static volatile uint16_t kissHead = 0, kissTail = 0;
-
-static void onKissWrite(uint16_t, BLECharacteristic*, uint8_t* data, uint16_t len) {
-  for (uint16_t i = 0; i < len; ++i) {
-    uint16_t next = (kissHead + 1) % sizeof(kissIn);
-    if (next == kissTail) break;  // lleno: se pierde el resto (la app reenviará)
-    kissIn[kissHead] = data[i];
-    kissHead = next;
-  }
-}
 
 static bool kissOn() { return cfg.ble.enabled && cfg.ble.kiss; }
 
@@ -57,7 +38,7 @@ static Kiss::Decoder usbDec;
 static uint16_t usbKissBytes = 0;  // bytes de la trama KISS en curso (0 = fuera de trama)
 static bool usbInKiss = false;
 
-static void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
+void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
   Aprs::Packet p;
   if (!Kiss::fromAx25(f, len, p)) {
     log(String(via) + TR(": trama no APRS, ignorada", ": non-APRS frame, ignored"));
@@ -69,26 +50,22 @@ static void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
 }
 
 void kissRxPacket(const Aprs::Packet& p) {
-  bool ble = kissOn() && Bluefruit.connected() && kissRx.notifyEnabled();
+  bool ble = kissOn() && Ble::kissReady();
   bool usb = usbKiss && Serial;
-  if (!ble && !usb) return;
+  if (!ble && !usb && !Net::wifiUp()) return;
   uint8_t ax[340], k[2 * 340 + 3];
   size_t n;
   if (!Kiss::toAx25(p, ax, sizeof(ax), n)) return;  // p.ej. origen de más de 6 letras
   size_t kn = Kiss::encode(ax, n, k, sizeof(k));
   if (!kn) return;
   if (usb) Serial.write(k, kn);
-  // notify() recorta a maxLen (244) antes de trocear según el MTU: los trozos, aquí
-  if (ble)
-    for (size_t i = 0; i < kn; i += 244) kissRx.notify(k + i, min((size_t)244, kn - i));
+  if (ble) Ble::kissWrite(k, kn);
+  Net::kissOut(k, kn);  // clientes KISS por TCP (ESP32 con WiFi)
 }
 
 static void kissPoll() {
-  while (kissTail != kissHead) {
-    uint8_t b = kissIn[kissTail];
-    kissTail = (kissTail + 1) % sizeof(kissIn);
-    if (kissDec.feed(b)) kissFrameIn(kissDec.frame(), kissDec.length(), "KISS BLE");
-  }
+  for (int b; (b = Ble::kissRead()) >= 0;)
+    if (kissDec.feed((uint8_t)b)) kissFrameIn(kissDec.frame(), kissDec.length(), "KISS BLE");
 }
 
 static void send(JsonDocument& doc) {
@@ -96,8 +73,7 @@ static void send(JsonDocument& doc) {
   serializeJson(doc, out);
   out += '\n';
   if (Serial && !usbKiss) Serial.print(out);
-  if (cfg.ble.enabled && Bluefruit.connected() && bleuart.notifyEnabled())
-    bleuart.write((const uint8_t*)out.c_str(), out.length());
+  if (cfg.ble.enabled && Ble::uartReady()) Ble::uartWrite((const uint8_t*)out.c_str(), out.length());
 }
 
 static void reply(const char* evt, const char* msg = nullptr) {
@@ -131,9 +107,7 @@ void emitTx(const String& tnc2, const char* kind) {
   send(d);
 }
 
-void emitStatus() {
-  JsonDocument d;
-  d["evt"] = "status";
+void statusJson(JsonObject d) {
   d["mode"] = ConfigStore::modeName(cfg.mode);
   d["tx"] = ConfigStore::canTransmit();
   d["call"] = ConfigStore::myCall();
@@ -169,13 +143,20 @@ void emitStatus() {
   c["tx"] = st.tx;
   c["digi"] = st.digi;
   c["gpsSkipped"] = st.gpsSkipped;
+  if (Net::SUPPORTED) Net::statusJson(d["net"].to<JsonObject>());
+}
+
+void emitStatus() {
+  JsonDocument d;
+  d["evt"] = "status";
+  statusJson(d.as<JsonObject>());
   send(d);
 }
 
 static void sendConfig() {
   JsonDocument d;
   d["evt"] = "config";
-  ConfigStore::toJson(d["config"].to<JsonObject>());
+  ConfigStore::toJson(d["config"].to<JsonObject>(), false);  // sin contraseñas
   send(d);
 }
 
@@ -195,6 +176,8 @@ static void handle(const String& line) {
     d["version"] = CHIRP_FW_VERSION;
     d["lang"] = CHIRP_LANG;  // idioma de la pantalla; la web actualiza al mismo
     d["board"] = CHIRP_BOARD_NAME;
+    d["arch"] = CHIRP_ARCH;
+    d["wifi"] = Net::SUPPORTED;  // la web enseña WiFi e iGate
     d["gpsSwitch"] = Gps::canSwitch();  // si no, la web sólo ofrece «siempre encendido» o sin GPS
     d["radio"] = Radio::chipName();
     d["maxPower"] = Radio::maxPower();
@@ -241,7 +224,7 @@ static void handle(const String& line) {
   } else if (!strcmp(cmd, "reboot")) {
     reply("ok", TR("reiniciando", "restarting"));
     delay(200);
-    NVIC_SystemReset();
+    Platform::reboot();
   } else if (!strcmp(cmd, "dfu")) {
     // "serial": bootloader por puerto serie (actualización automática desde la web)
     // "uf2" (por defecto): aparece la unidad USB para arrastrar el .uf2
@@ -255,13 +238,12 @@ static void handle(const String& line) {
                       : (serialDfu ? TR("bootloader serie", "serial bootloader") : TR("modo UF2", "UF2 mode")));
     Serial.flush();
     delay(300);
-    if (serialDfu) enterSerialDfu();
-    else enterUf2Dfu();
+    Platform::enterBootloader(serialDfu);
   } else if (!strcmp(cmd, "factory")) {
     ConfigStore::factoryReset();
     reply("ok", TR("valores de fabrica; reiniciando", "factory defaults; restarting"));
     delay(200);
-    NVIC_SystemReset();
+    Platform::reboot();
   } else {
     reply("error", TR("comando desconocido", "unknown command"));
   }
@@ -277,41 +259,14 @@ static void feed(String& buf, int c) {
   }
 }
 
-bool bleConnected() { return cfg.ble.enabled && Bluefruit.connected(); }
+bool bleConnected() { return cfg.ble.enabled && Ble::connected(); }
 
 void begin() {
   usbKiss = cfg.usb.kiss;
   if (!cfg.ble.enabled) return;
-  Bluefruit.configPrphBandwidth(BANDWIDTH_MAX);
-  Bluefruit.begin();
-  Bluefruit.setTxPower(4);
   char name[28];
-  snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X",(unsigned)(NRF_FICR->DEVICEADDR[0] & 0xFFFF));
-  Bluefruit.setName(name);
-  bleuart.begin();
-  if (kissOn()) {
-    kissSvc.begin();
-    kissTx.setProperties(CHR_PROPS_WRITE | CHR_PROPS_WRITE_WO_RESP);
-    kissTx.setPermission(SECMODE_NO_ACCESS, SECMODE_OPEN);
-    kissTx.setMaxLen(244);
-    kissTx.setWriteCallback(onKissWrite);
-    kissTx.begin();
-    kissRx.setProperties(CHR_PROPS_NOTIFY | CHR_PROPS_READ);
-    kissRx.setPermission(SECMODE_OPEN, SECMODE_NO_ACCESS);
-    kissRx.setMaxLen(244);
-    kissRx.begin();
-  }
-  Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
-  Bluefruit.Advertising.addTxPower();
-  // Solo cabe un UUID de 128 bits en el anuncio: el de KISS, que es por el que buscan las
-  // apps. La web encuentra el equipo por el nombre y pide el NUS como servicio opcional.
-  if (kissOn()) Bluefruit.Advertising.addService(kissSvc);
-  else Bluefruit.Advertising.addService(bleuart);
-  Bluefruit.ScanResponse.addName();
-  Bluefruit.Advertising.restartOnDisconnect(true);
-  Bluefruit.Advertising.setInterval(160, 800);  // 100 ms .. 500 ms
-  Bluefruit.Advertising.setFastTimeout(30);
-  Bluefruit.Advertising.start(0);
+  snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X", (unsigned)(Platform::chipId() & 0xFFFF));
+  Ble::begin(name, kissOn());
 }
 
 // Byte del USB: a la trama KISS si estamos dentro de una (empieza con FEND); si no, a la
@@ -348,7 +303,7 @@ static void usbByte(uint8_t c) {
 void poll() {
   while (Serial.available()) usbByte(Serial.read());
   if (cfg.ble.enabled)
-    while (bleuart.available()) feed(bleLine, bleuart.read());
+    for (int c; (c = Ble::uartRead()) >= 0;) feed(bleLine, c);
   if (kissOn()) kissPoll();
 }
 

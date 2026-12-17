@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 """
-Descarga las variantes nRF52840 de Meshtastic para que Chirptenna use
+Descarga las variantes nRF52840 y ESP32 de Meshtastic para que Chirptenna use
 exactamente el mismo pinout.
 
   python tools/fetch_meshtastic_variant.py --all
@@ -10,15 +10,21 @@ exactamente el mismo pinout.
   python tools/fetch_meshtastic_variant.py mi_placa --path diy/nrf52_promicro_diy_tcxo -D USE_LR1121
 
 Para cada placa genera:
-  variants/<name>/variant.h, variant.cpp, rfswitch.h (si existe)
+  variants/<name>/variant.h, variant.cpp, rfswitch.h, pins_arduino.h (si existen)
   variants/<name>/chirptenna.ini   -> [env:<name>] para PlatformIO
-  boards/<board>.json              -> definición de placa de Meshtastic
+  boards/<board>.json              -> definición de placa de Meshtastic (si no es de la plataforma)
+
+En tools/boards.json, "arch" es la carpeta de Meshtastic (nrf52840 por defecto, esp32,
+esp32s3...) y "env" el entorno de su platformio.ini (el primero si no se dice). En ESP32
+muchos pines (I2C, reset del OLED...) van como -D en ese entorno: se copian todos menos los
+de la interfaz de Meshtastic (pantallas TFT, LVGL, registro...).
 """
 import argparse
 import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 # Repos de origen: Meshtastic, o Jentastic para placas con LR2021 ("repo": "jentastic").
@@ -31,10 +37,16 @@ REPOS = {
     "jentastic": ("derpyspike/jentastic", os.environ.get("JENTASTIC_REF", JENTASTIC_PIN)),
 }
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WANTED = {"variant.h", "variant.cpp", "rfswitch.h", "platformio.ini"}
+WANTED = {"variant.h", "variant.cpp", "rfswitch.h", "platformio.ini", "pins_arduino.h"}
 # Sólo pasamos al build las macros de radio; el resto de USE_* son de Meshtastic
 RADIO_DEFINES = {"USE_SX1262", "USE_SX1268", "USE_LLCC68", "USE_RF95", "USE_LR1121", "USE_LR2021",
                  "USE_SX1280", "LR2021_DIO7_PAEN_ALWAYS_HIGH"}
+# ESP32: -D del entorno de Meshtastic que no se pasan (su interfaz, pantallas TFT/tinta, registro)
+SKIP_PREFIXES = ("LV_", "LGFX", "TOUCH", "HAS_TFT", "HAS_TOUCHSCREEN", "HAS_SCREEN", "MESHTASTIC_", "USE_LOG",
+                 "LOG_", "GFX_", "CONFIG_", "RADIOLIB_", "ST77", "ILI9", "TFT_", "SPI_", "VIEW_", "DISPLAY_",
+                 "SCREEN_", "BRIGHTNESS", "MAP_", "RAM_SIZE", "STBI", "INPUTDRIVER", "USE_PACKET_API", "CUSTOM_",
+                 "PRIVATE_HW", "USE_EINK", "EINK", "ARDUINO_USB", "BOARD_HAS_PSRAM", "CORE_DEBUG", "HAS_ETHERNET",
+                 "USE_PIN_BUZZER", "PIN_BUZZER", "HAS_SDCARD", "USE_SX1302", "HAS_WIFI", "HAS_BLUETOOTH")
 # "defines" de tools/boards.json: lo que la variante de Meshtastic no trae. P.ej. el Pro Micro
 # DIY añade SX1280 con TXEN en P1.06 (pin 32+6 = 38; RXEN es el P0.17 del SX126x).
 
@@ -63,12 +75,82 @@ def parse_ini(text: str):
     return board, defines
 
 
-def fetch(name: str, path: str, extra_defines, source: str = "meshtastic"):
+def ini_sections(text: str):
+    """platformio.ini -> {sección: {clave: valor}} (valores de varias líneas unidos con espacios)."""
+    secs, cur, key = {}, None, None
+    for raw in text.splitlines():
+        line = re.split(r"\s;|^;|\s#|^#", raw, maxsplit=1)[0].rstrip()
+        if not line.strip():
+            continue
+        m = re.match(r"^\[(.+)\]$", line.strip())
+        if m:
+            cur, key = m.group(1), None
+            secs[cur] = {}
+            continue
+        if cur is None:
+            continue
+        if raw[:1] in (" ", "\t") and key:
+            secs[cur][key] += " " + line.strip()
+            continue
+        m = re.match(r"^([\w.]+)\s*=\s*(.*)$", line)
+        if m:
+            key = m.group(1)
+            secs[cur][key] = m.group(2).strip()
+    return secs
+
+
+def ini_get(secs, sec, key, depth=0):
+    """Valor de una clave siguiendo extends dentro del mismo fichero."""
+    if depth > 8 or sec not in secs:
+        return None
+    if key in secs[sec]:
+        return secs[sec][key]
+    ext = secs[sec].get("extends")
+    for parent in (ext or "").split(","):
+        v = ini_get(secs, parent.strip(), key, depth + 1)
+        if v is not None:
+            return v
+    return None
+
+
+def esp32_flags(text: str, env: str = None):
+    """(nombre_env, board, [-D...]) del entorno de una variante ESP32 de Meshtastic."""
+    secs = ini_sections(text)
+    envs = [k for k in secs if k.startswith("env:")]
+    if not envs:
+        sys.exit("La variante no tiene ningún [env:...]")
+    sec = f"env:{env}" if env else envs[0]
+    if sec not in secs:
+        sys.exit(f"No existe [{sec}] en la variante (hay: {', '.join(envs)})")
+    board = ini_get(secs, sec, "board")
+
+    def expand(value, depth=0):
+        def sub(m):
+            ref_sec, ref_key = m.group(1), m.group(2)
+            if ref_sec in secs and depth < 8:
+                return expand(ini_get(secs, ref_sec, ref_key) or "", depth + 1)
+            return ""  # bases de Meshtastic (esp32s3_base...): no se usan
+        return re.sub(r"\$\{([\w\-.]+)\.(\w+)\}", sub, value or "")
+
+    flags = expand(ini_get(secs, sec, "build_flags"))
+    defines = []
+    for name, val in re.findall(r"-D\s*([A-Za-z_]\w*)(=\S+)?", flags):
+        if name.startswith(SKIP_PREFIXES) or (val and ('"' in val or "\\" in val)):
+            continue
+        d = name + (val or "")
+        if d not in defines:
+            defines.append(d)
+    return sec[4:], board, defines
+
+
+def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch: str = "nrf52840",
+          env: str = None):
     repo, ref = REPOS[source]
     RAW = f"https://raw.githubusercontent.com/{repo}/{ref}"
     API = f"https://api.github.com/repos/{repo}/contents"
-    print(f"==> {name}  ({repo}: variants/nrf52840/{path})")
-    listing = json.loads(http_get(f"{API}/variants/nrf52840/{path}?ref={ref}"))
+    esp = arch.startswith("esp32")
+    print(f"==> {name}  ({repo}: variants/{arch}/{path})")
+    listing = json.loads(http_get(f"{API}/variants/{arch}/{path}?ref={ref}"))
     dest = os.path.join(ROOT, "variants", name)
     os.makedirs(dest, exist_ok=True)
     ini_text = ""
@@ -85,26 +167,59 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic"):
             out.write(data)
         print(f"    {f['name']}")
 
-    board, defines = parse_ini(ini_text)
+    # Cabeceras compartidas que la variante incluye por un -I a otra carpeta (p. ej.
+    # station_common.h de variants/esp32s3/station-common): se copian junto a variant.h
+    own = f"variants/{arch}/{path}"
+    for inc in sorted(set(re.findall(r"-I\s*(variants/[\w./-]+)", ini_text))):
+        inc = inc.rstrip("/")
+        if inc == own:
+            continue
+        try:
+            shared = json.loads(http_get(f"{API}/{inc}?ref={ref}"))
+        except urllib.error.HTTPError:
+            continue
+        for f in shared:
+            if f.get("type") == "file" and f["name"].endswith(".h") and not os.path.exists(os.path.join(dest, f["name"])):
+                with open(os.path.join(dest, f["name"]), "wb") as out:
+                    out.write(http_get(f["download_url"]))
+                print(f"    {f['name']}  (de {inc})")
+
+    if esp:
+        env_name, board, defines = esp32_flags(ini_text, env)
+        print(f"    entorno de Meshtastic: {env_name}")
+    else:
+        board, defines = parse_ini(ini_text)
     if not board:
         sys.exit(f"No encuentro 'board =' en la variante {path}")
     os.makedirs(os.path.join(ROOT, "boards"), exist_ok=True)
-    bj = http_get(f"{RAW}/boards/{board}.json")
-    with open(os.path.join(ROOT, "boards", f"{board}.json"), "wb") as out:
-        out.write(bj)
-    print(f"    boards/{board}.json")
+    try:
+        bj = http_get(f"{RAW}/boards/{board}.json")
+        with open(os.path.join(ROOT, "boards", f"{board}.json"), "wb") as out:
+            out.write(bj)
+        print(f"    boards/{board}.json")
+    except urllib.error.HTTPError as e:
+        if not esp or e.code != 404:
+            raise
+        print(f"    board {board}: de la plataforma espressif32")
 
     for d in extra_defines or []:
         if d not in defines:
             defines.append(d)
     flags = " ".join(f"-D{d}" for d in defines)
+    base = "esp32_base" if esp else "nrf52_base"
     ini = (
         f"; Generado por tools/fetch_meshtastic_variant.py - no editar\n"
         f"[env:{name}]\n"
-        f"extends = nrf52_base\n"
+        f"extends = {base}\n"
         f"board = {board}\n"
-        f"board_build.variant = {name}\n"
-        f"build_flags = ${{nrf52_base.build_flags}} -Ivariants/{name} "
+    )
+    # En ESP32 el pins_arduino.h viene de la plataforma salvo que Meshtastic traiga el suyo
+    if not esp or os.path.exists(os.path.join(dest, "pins_arduino.h")):
+        if esp:
+            ini += "board_build.variants_dir = variants\n"
+        ini += f"board_build.variant = {name}\n"
+    ini += (
+        f"build_flags = ${{{base}.build_flags}} -Ivariants/{name} "
         f"-DCHIRP_BOARD_NAME=\\\"{name}\\\" {flags}\n"
     )
     with open(os.path.join(dest, "chirptenna.ini"), "w", encoding="utf-8") as out:
@@ -115,7 +230,9 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name", nargs="?")
-    ap.add_argument("--path", help="ruta bajo variants/nrf52840 en Meshtastic")
+    ap.add_argument("--path", help="ruta bajo variants/<arch> en Meshtastic")
+    ap.add_argument("--arch", default="nrf52840", help="nrf52840, esp32, esp32s3...")
+    ap.add_argument("--env", help="entorno del platformio.ini de Meshtastic (ESP32)")
     ap.add_argument("-D", dest="defines", action="append", default=[])
     ap.add_argument("--all", action="store_true", help="todas las de tools/boards.json")
     ap.add_argument("--repo", choices=list(REPOS), default="meshtastic")
@@ -124,9 +241,10 @@ def main():
     if a.all:
         with open(os.path.join(ROOT, "tools", "boards.json"), encoding="utf-8") as f:
             for b in json.load(f):
-                fetch(b["name"], b.get("path", b["name"]), b.get("defines"), b.get("repo", "meshtastic"))
+                fetch(b["name"], b.get("path", b["name"]), b.get("defines"), b.get("repo", "meshtastic"),
+                      b.get("arch", "nrf52840"), b.get("env"))
     elif a.name:
-        fetch(a.name, a.path or a.name, a.defines, a.repo)
+        fetch(a.name, a.path or a.name, a.defines, a.repo, a.arch, a.env)
     else:
         ap.print_help()
 

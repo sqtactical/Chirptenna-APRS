@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+// Gestor de energía AXP192 / AXP2101 de las T-Beam: sin él encendido no tienen alimentación
+// ni la radio ni el GPS. Raíles como en Meshtastic (Power.cpp, GPL-3.0): ver CREDITOS.md
+#include "pmu.h"
+#include "board.h"
+
+#if defined(CHIRP_ESP32) && (defined(HAS_AXP192) || defined(HAS_AXP2101))
+#include <Wire.h>
+#include <XPowersLib.h>
+
+namespace Pmu {
+
+static XPowersLibInterface* pmu = nullptr;
+
+void begin() {
+#if defined(PMU_USE_WIRE1)
+  TwoWire& bus = Wire1;
+  const int sda = I2C_SDA1, scl = I2C_SCL1;
+#else
+  TwoWire& bus = Wire;
+  const int sda = I2C_SDA, scl = I2C_SCL;
+#endif
+  // Las T-Beam 1.2 llevan AXP2101 aunque la variante diga AXP192: se prueban los dos
+  auto* a2101 = new XPowersAXP2101(bus, sda, scl, AXP2101_SLAVE_ADDRESS);
+  if (a2101->init()) {
+    pmu = a2101;
+    // Todos los LDO de periféricos a 3,3 V: radio, GPS, sensores, OLED y tarjeta SD
+    // (en la T-Beam 1.2 la radio va en ALDO2 y el GPS en ALDO3; en la S3 Supreme, en ALDO3 y ALDO4)
+    const uint8_t chans[] = {XPOWERS_ALDO1, XPOWERS_ALDO2, XPOWERS_ALDO3, XPOWERS_ALDO4, XPOWERS_BLDO1};
+    for (uint8_t c : chans) {
+      pmu->setPowerChannelVoltage(c, 3300);
+      pmu->enablePowerOutput(c);
+    }
+    pmu->setPowerChannelVoltage(XPOWERS_VBACKUP, 3300);  // pila del reloj del GPS
+    pmu->enablePowerOutput(XPOWERS_VBACKUP);
+    a2101->enableBattVoltageMeasure();
+    a2101->enableBattDetection();
+    return;
+  }
+  delete a2101;
+  auto* a192 = new XPowersAXP192(bus, sda, scl, AXP192_SLAVE_ADDRESS);
+  if (a192->init()) {
+    pmu = a192;
+    // T-Beam 1.0/1.1: LDO2 radio, LDO3 GPS, DCDC1 OLED
+    const uint8_t chans[] = {XPOWERS_LDO2, XPOWERS_LDO3, XPOWERS_DCDC1};
+    for (uint8_t c : chans) {
+      pmu->setPowerChannelVoltage(c, 3300);
+      pmu->enablePowerOutput(c);
+    }
+    a192->enableBattVoltageMeasure();
+    a192->enableBattDetection();
+    return;
+  }
+  delete a192;
+}
+
+bool present() { return pmu != nullptr; }
+
+float battVolts() {
+  if (!pmu || !pmu->isBatteryConnect()) return 0;
+  return pmu->getBattVoltage() / 1000.0f;
+}
+
+}  // namespace Pmu
+
+#else
+
+namespace Pmu {
+void begin() {}
+bool present() { return false; }
+float battVolts() { return 0; }
+}  // namespace Pmu
+
+#endif

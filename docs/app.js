@@ -213,6 +213,7 @@ const app = {
         updateGps();
         $('#fwLang').value = m.lang === 'en' ? 'en' : 'es';  // actualizar sin cambiarle el idioma
         selectBoardFromDevice(m.board);
+        $('#cardNet').hidden = !m.wifi;  // WiFi e iGate: solo ESP32
         $('#fwLang').dispatchEvent(new Event('change'));
         break;
       case 'config': {
@@ -222,7 +223,7 @@ const app = {
         if (first) backup.offer();
         break;
       }
-      case 'status': monitor.status(m); this.onStatus?.(m); break;
+      case 'status': monitor.status(m); netStatus(m.net); this.onStatus?.(m); break;
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
@@ -231,6 +232,21 @@ const app = {
     }
   },
 };
+
+// Estado de la red (ESP32) en la tarjeta de WiFi e iGate
+function netStatus(n) {
+  const el = $('#netInfo');
+  if (!n || !el) return;
+  const w = n.wifi || {}, g = n.igate || {};
+  const parts = [];
+  if (!w.on) parts.push(T('WiFi apagado'));
+  else if (w.up) parts.push(T('WiFi conectado: {0} ({1}), {2} dBm', w.ip, n.host, w.rssi));
+  else parts.push(T('WiFi: conectando…'));
+  if (g.on) parts.push(g.verified ? T('iGate validado en APRS-IS ({0} subidos, {1} bajados)', g.rfToIs, g.isToRf)
+    : g.connected ? T('iGate conectado sin validar (revisa el passcode)') : T('iGate: conectando…'));
+  if (n.kissClients) parts.push(T('{0} cliente(s) KISS TCP', n.kissClients));
+  el.textContent = parts.join(' · ');
+}
 
 // Calibración de la batería: el multiplicador que usa el equipo es el guardado o, con 0, el
 // ADC_MULTIPLIER de la variante. El firmware no lo dice, así que va aquí (sale de variants/*/variant.h).
@@ -401,6 +417,7 @@ const form = {
     const ts = $('#trkSymbol').value, ds = $('#digiSymbol').value;
     out.tracker.table = ts[0]; out.tracker.symbol = ts[1];
     out.digi.table = ds[0]; out.digi.symbol = ds[1];
+    if (this.input('igate.passcode')?.value === '') out.igate.passcode = -1;  // sin passcode: solo recibe
     // msg.quick.0..5 -> lista (los nombres con número salen como objeto)
     if (out.msg?.quick) out.msg.quick = Object.keys(out.msg.quick).sort((a, b) => a - b).map((k) => out.msg.quick[k].trim());
     return out;
@@ -483,7 +500,11 @@ async function loadBoards() {
     sel.innerHTML = '';
     for (const b of manifest.boards) sel.add(new Option(b.label || b.name, b.name));
     const upd = () => {
-      const f = selectedFirmware();
+      const f = selectedFirmware(), b = selectedBoard();
+      const esp = (b?.arch || '').startsWith('esp32');
+      $$('.nrf-only').forEach((el) => (el.hidden = esp));
+      $('#espCard').hidden = !esp;
+      if (esp) return espSetup(b, f);
       if (f) {
         $('#dlLink').href = 'firmware/' + f.file;
         $('#dlLink').textContent = T('Descargar {0} (v{1})', f.file, manifest.version);
@@ -500,6 +521,34 @@ async function loadBoards() {
     $('#dlLink').removeAttribute('href');
     $('#btnUpdate').disabled = true;
   }
+}
+
+// ESP32: se instala con ESP Web Tools (de Espressif, se carga solo al elegir una placa ESP32).
+// El manifiesto se hace aquí con la URL completa del .factory.bin, que va en la dirección 0x0.
+// Sin «Erase device» solo se escribe hasta el final del firmware: la configuración (LittleFS,
+// más adelante en la flash) se conserva.
+const ESP_CHIP = { esp32: 'ESP32', esp32s3: 'ESP32-S3', esp32c3: 'ESP32-C3', esp32c6: 'ESP32-C6' };
+let espTools = null, espManifestUrl = null;
+function espSetup(b, f) {
+  const dl = $('#dlEsp');
+  if (!f?.factory) {
+    dl.removeAttribute('href');
+    dl.textContent = T('No hay firmware en ese idioma para esta placa');
+    $('#espInstall').removeAttribute('manifest');
+    return;
+  }
+  dl.href = 'firmware/' + f.factory;
+  dl.textContent = T('Descargar {0} (v{1})', f.factory, manifest.version);
+  const m = {
+    name: 'Chirptenna LoRa APRS', version: manifest.version, new_install_prompt_erase: true,
+    builds: [{ chipFamily: ESP_CHIP[b.arch] || 'ESP32',
+      parts: [{ path: new URL('firmware/' + f.factory, location.href).href, offset: 0 }] }],
+  };
+  if (espManifestUrl) URL.revokeObjectURL(espManifestUrl);
+  espManifestUrl = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/json' }));
+  $('#espInstall').setAttribute('manifest', espManifestUrl);
+  espTools ??= import('https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module')
+    .catch(() => { espTools = null; toast(T('No se pudo cargar el instalador de ESP32 (¿sin Internet?)'), true); });
 }
 
 function selectBoardFromDevice(name) {

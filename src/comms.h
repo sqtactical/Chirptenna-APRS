@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #pragma once
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include "aprs.h"
 
 // Protocolo de configuración: una línea JSON por mensaje, igual por USB (Web Serial)
@@ -17,6 +18,9 @@ void poll();
 void emitRx(const String& tnc2, float rssi, float snr);
 void emitTx(const String& tnc2, const char* kind);
 void emitStatus();
+void statusJson(JsonObject o);  // lo mismo que emitStatus, para la API HTTP
+// Trama KISS que llega de una app (BLE, USB o TCP): se transmite por radio
+void kissFrameIn(const uint8_t* f, size_t len, const char* via);
 void log(const String& msg);
 bool bleConnected();
 // TNC KISS por BLE y USB: cada paquete oído va también a la app (si hay una suscrita, o

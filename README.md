@@ -2,9 +2,9 @@
 
 <p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
 
-# Chirptenna LoRa APRS (nRF52840)
+# Chirptenna LoRa APRS (nRF52840 y ESP32)
 
-Firmware LoRa APRS para placas nRF52840, con el **mismo pinout que Meshtastic**.
+Firmware LoRa APRS para placas nRF52840 y ESP32 / ESP32-S3, con el **mismo pinout que Meshtastic**.
 Funciona como **tracker**, **digipeater**, **tracker + digi** o **solo escucha**, y el modo se
 cambia al vuelo. Se configura desde una web (GitHub Pages) por USB o Bluetooth.
 
@@ -41,6 +41,9 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | OLED I2C | SSD1306 / SH1106 128x64 (0x3C y 0x3D). Páginas según el modo: inicio, movimiento (tracker con GPS), último oído, lista de oídos, mensajes (los 4 últimos recibidos; pulsación larga para leerlos enteros), digi, meteo (con sensor), canal (uso del canal y TX propio en la última hora, con gráfica, como el ChUtil / AirUtilTX de Meshtastic) y sistema. Menú, avisos con marco y apagado automático. Al llegar un mensaje APRS para ti: aviso con el texto entero (se puede desactivar), carta en la barra y acuse automático |
 | Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |
 | Extras | Mensajes APRS desde la web, monitor de paquetes en vivo, exportar e importar la configuración |
+| ESP32 (en desarrollo) | Placas comerciales de Meshtastic con OLED: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
+| iGate (ESP32) | Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
+| Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave opcional `X-API-Key`): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. Nombre `chirptenna-xxxx.local` por mDNS |
 
 ## Apps compatibles
 

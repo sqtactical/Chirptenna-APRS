@@ -2,10 +2,17 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "config.h"
 #include "aprs.h"
+#include "platform.h"
+
+// Memoria interna: InternalFS (LittleFS de Adafruit) en nRF52, LittleFS en ESP32
+#if defined(CHIRP_ESP32)
+#include <LittleFS.h>
+#include <nvs_flash.h>
+#else
 #include <Adafruit_LittleFS.h>
 #include <InternalFileSystem.h>
-
 using namespace Adafruit_LittleFS_Namespace;
+#endif
 
 Config cfg;
 static const char* CFG_FILE = "/chirptenna.json";
@@ -30,6 +37,55 @@ bool setNum(T& dst, JsonVariantConst v) {
   return changed;
 }
 String ch(char c) { return String(c); }
+
+const char* MASK = "********";
+// Contraseñas: no se cambian si llega la máscara
+void setSecret(char* dst, size_t n, JsonVariantConst v) {
+  if (v.is<const char*>() && strcmp(v.as<const char*>(), MASK)) strlcpy(dst, v.as<const char*>(), n);
+}
+
+#if defined(CHIRP_ESP32)
+bool fsBegin() { return LittleFS.begin(true); }  // si no hay sistema de ficheros, lo crea
+bool fsWrite(const char* name, const String& data) {
+  File f = LittleFS.open(name, "w");
+  if (!f) return false;
+  f.print(data);
+  f.close();
+  return true;
+}
+bool fsRead(const char* name, String& data) {
+  if (!LittleFS.exists(name)) return false;
+  File f = LittleFS.open(name, "r");
+  if (!f) return false;
+  data = f.readString();
+  f.close();
+  return true;
+}
+void fsFormat() {
+  LittleFS.format();
+  nvs_flash_erase();
+  nvs_flash_init();
+}
+#else
+bool fsBegin() { return InternalFS.begin(); }
+bool fsWrite(const char* name, const String& data) {
+  InternalFS.remove(name);
+  File f(InternalFS);
+  if (!f.open(name, FILE_O_WRITE)) return false;
+  f.write((const uint8_t*)data.c_str(), data.length());
+  f.close();
+  return true;
+}
+bool fsRead(const char* name, String& data) {
+  File f(InternalFS);
+  if (!f.open(name, FILE_O_READ)) return false;
+  data = "";
+  while (f.available()) data += (char)f.read();
+  f.close();
+  return true;
+}
+void fsFormat() { InternalFS.format(); }
+#endif
 
 }  // namespace
 
@@ -60,7 +116,7 @@ String myCall() {
 
 bool canTransmit() { return cfg.txEnabled && Aprs::callsignValid(cfg.callsign); }
 
-void toJson(JsonObject o) {
+void toJson(JsonObject o, bool secrets) {
   o["callsign"] = cfg.callsign;
   o["ssid"] = cfg.ssid;
   o["mode"] = modeName(cfg.mode);
@@ -151,6 +207,26 @@ void toJson(JsonObject o) {
   JsonArray q = o["msg"]["quick"].to<JsonArray>();
   for (auto& s : cfg.msg.quick) q.add(s);
   o["usb"]["kiss"] = cfg.usb.kiss;
+
+  JsonObject w = o["wifi"].to<JsonObject>();
+  w["enabled"] = cfg.wifi.enabled;
+  w["ssid"] = cfg.wifi.ssid;
+  w["pass"] = secrets || !cfg.wifi.pass[0] ? cfg.wifi.pass : MASK;
+  JsonObject ig = o["igate"].to<JsonObject>();
+  ig["enabled"] = cfg.igate.enabled;
+  ig["server"] = cfg.igate.server;
+  ig["port"] = cfg.igate.port;
+  ig["passcode"] = cfg.igate.passcode;
+  ig["filter"] = cfg.igate.filter;
+  ig["rfToIs"] = cfg.igate.rfToIs;
+  ig["isToRf"] = cfg.igate.isToRf;
+  ig["beacon"] = cfg.igate.beacon;
+  ig["beaconSec"] = cfg.igate.beaconSec;
+  ig["comment"] = cfg.igate.comment;
+  JsonObject n = o["net"].to<JsonObject>();
+  n["kissTcp"] = cfg.net.kissTcp;
+  n["http"] = cfg.net.http;
+  n["apiKey"] = secrets || !cfg.net.apiKey[0] ? cfg.net.apiKey : MASK;
 }
 
 bool fromJson(JsonObjectConst o) {
@@ -282,6 +358,34 @@ bool fromJson(JsonObjectConst o) {
     }
   }
   if (!o["usb"].isNull()) setNum(cfg.usb.kiss, o["usb"]["kiss"]);
+  JsonObjectConst w = o["wifi"];
+  if (!w.isNull()) {
+    setNum(cfg.wifi.enabled, w["enabled"]);
+    setStr(cfg.wifi.ssid, sizeof(cfg.wifi.ssid), w["ssid"]);
+    setSecret(cfg.wifi.pass, sizeof(cfg.wifi.pass), w["pass"]);
+  }
+  JsonObjectConst ig = o["igate"];
+  if (!ig.isNull()) {
+    setNum(cfg.igate.enabled, ig["enabled"]);
+    setStr(cfg.igate.server, sizeof(cfg.igate.server), ig["server"]);
+    setNum(cfg.igate.port, ig["port"]);
+    if (!cfg.igate.port) cfg.igate.port = 14580;
+    setNum(cfg.igate.passcode, ig["passcode"]);
+    if (cfg.igate.passcode < -1 || cfg.igate.passcode > 32767) cfg.igate.passcode = -1;
+    setStr(cfg.igate.filter, sizeof(cfg.igate.filter), ig["filter"]);
+    setNum(cfg.igate.rfToIs, ig["rfToIs"]);
+    setNum(cfg.igate.isToRf, ig["isToRf"]);
+    setNum(cfg.igate.beacon, ig["beacon"]);
+    setNum(cfg.igate.beaconSec, ig["beaconSec"]);
+    if (cfg.igate.beaconSec < 600) cfg.igate.beaconSec = 600;  // APRS-IS: no más de 1 cada 10 min
+    setStr(cfg.igate.comment, sizeof(cfg.igate.comment), ig["comment"]);
+  }
+  JsonObjectConst n = o["net"];
+  if (!n.isNull()) {
+    setNum(cfg.net.kissTcp, n["kissTcp"]);
+    setNum(cfg.net.http, n["http"]);
+    setSecret(cfg.net.apiKey, sizeof(cfg.net.apiKey), n["apiKey"]);
+  }
   // Sin indicativo válido no se puede activar TX, venga de donde venga la orden
   if (!Aprs::callsignValid(cfg.callsign)) cfg.txEnabled = false;
   return radioChanged;
@@ -290,21 +394,17 @@ bool fromJson(JsonObjectConst o) {
 bool save() {
   JsonDocument doc;
   toJson(doc.to<JsonObject>());
-  InternalFS.remove(CFG_FILE);
-  File f(InternalFS);
-  if (!f.open(CFG_FILE, FILE_O_WRITE)) return false;
-  serializeJson(doc, f);
-  f.close();
-  return true;
+  String out;
+  serializeJson(doc, out);
+  return fsWrite(CFG_FILE, out);
 }
 
 bool begin() {
-  if (!InternalFS.begin()) return false;
-  File f(InternalFS);
-  if (!f.open(CFG_FILE, FILE_O_READ)) return save();  // primera vez: guarda defaults
+  if (!fsBegin()) return false;
+  String in;
+  if (!fsRead(CFG_FILE, in)) return save();  // primera vez: guarda defaults
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, f);
-  f.close();
+  DeserializationError err = deserializeJson(doc, in);
   if (err) return save();
   fromJson(doc.as<JsonObjectConst>());
   return true;
@@ -315,8 +415,6 @@ void factoryReset() {
   save();
 }
 
-void eraseAll() {
-  InternalFS.format();
-}
+void eraseAll() { fsFormat(); }
 
 }  // namespace ConfigStore

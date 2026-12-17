@@ -84,13 +84,17 @@ static LR2021* lr20 = nullptr;
 static SX1280* sx128x = nullptr;
 #endif
 
-static void onIrq() { irqFlag = true; }
+static void CHIRP_ISR onIrq() { irqFlag = true; }
 
 static void spiBegin() {
+#if defined(CHIRP_ESP32)
+  SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI);  // en ESP32 los pines van en begin()
+#else
 #if defined(LORA_SCK) && defined(LORA_MISO) && defined(LORA_MOSI)
   SPI.setPins(LORA_MISO, LORA_SCK, LORA_MOSI);
 #endif
   SPI.begin();
+#endif
 }
 
 static int8_t clampPower(int8_t p) {
@@ -429,6 +433,26 @@ bool begin() {
   pinMode(LR2021_POWER_EN, OUTPUT);
   digitalWrite(LR2021_POWER_EN, HIGH);
   delay(10);
+#endif
+  // Amplificador externo (FEM) de la Heltec V4, como en Meshtastic: alimentación, chip
+  // activado, PA completo (GC1109, V4.2) y recepción con LNA (KCT8103L, V4.3). El cambio
+  // TX/RX lo hace el DIO2 del SX1262.
+#if defined(LORA_PA_POWER)
+  pinMode(LORA_PA_POWER, OUTPUT);
+  digitalWrite(LORA_PA_POWER, HIGH);
+  delay(1);
+#endif
+#if defined(LORA_GC1109_PA_EN)
+  pinMode(LORA_GC1109_PA_EN, OUTPUT);
+  digitalWrite(LORA_GC1109_PA_EN, HIGH);
+#endif
+#if defined(LORA_GC1109_PA_TX_EN)
+  pinMode(LORA_GC1109_PA_TX_EN, OUTPUT);
+  digitalWrite(LORA_GC1109_PA_TX_EN, HIGH);
+#endif
+#if defined(LORA_KCT8103L_PA_CTX)
+  pinMode(LORA_KCT8103L_PA_CTX, OUTPUT);
+  digitalWrite(LORA_KCT8103L_PA_CTX, LOW);
 #endif
   spiBegin();
   bool ok = false;

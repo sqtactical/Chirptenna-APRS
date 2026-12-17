@@ -9,7 +9,9 @@
 #include "board.h"
 #include "comms.h"
 #include "config.h"
+#include "net.h"
 #include "peripherals.h"
+#include "platform.h"
 #include "radio.h"
 #include "state.h"
 #include <U8g2lib.h>
@@ -39,6 +41,8 @@ static uint32_t rxUntil = 0;
 // ---------------------------------------------------------------- iconos 8x8
 static const uint8_t ICON_GPS[] = {0x3C, 0x7E, 0x66, 0x7E, 0x3C, 0x18, 0x18, 0x00};
 static const uint8_t ICON_BT[] = {0x08, 0x18, 0x2A, 0x1C, 0x1C, 0x2A, 0x18, 0x08};
+// WiFi (ondas, 7x6). Va en un recuadro como el del modo, junto al de iGate («I»). Solo ESP32.
+static const uint8_t ICON_WIFI[] = {0x3E, 0x41, 0x1C, 0x22, 0x08, 0x08};
 // carta 9x7 (mensajes sin leer)
 static const uint8_t ICON_MSG[] = {0xFF, 0x01, 0x83, 0x01, 0x45, 0x01, 0x29, 0x01, 0x11, 0x01, 0x01, 0x01, 0xFF, 0x01};
 
@@ -137,7 +141,31 @@ static void statusBar() {
     }
     x += 3;
   }
-  if (Comms::bleConnected()) oled->drawXBM(x, 1, 8, 8, ICON_BT);
+  if (Comms::bleConnected()) {
+    oled->drawXBM(x, 1, 8, 8, ICON_BT);
+    x += 10;
+  }
+  // WiFi e iGate: recuadro relleno (como el del modo) si están conectados; solo el
+  // contorno mientras conectan
+  auto badge = [&](int w, bool up) {
+    if (up) oled->drawBox(x, 0, w, BAR - 1);
+    else oled->drawFrame(x, 0, w, BAR - 1);
+    oled->setDrawColor(up ? 0 : 1);
+  };
+  if (Net::wifiOn()) {
+    badge(11, Net::wifiUp());
+    oled->drawXBM(x + 2, 2, 7, 6, ICON_WIFI);
+    oled->setDrawColor(1);
+    x += 13;
+  }
+  if (Net::igateOn()) {
+    badge(7, Net::igateUp());
+    oled->drawVLine(x + 3, 2, BAR - 5);  // «I» con remates
+    oled->drawHLine(x + 2, 2, 3);
+    oled->drawHLine(x + 2, BAR - 4, 3);
+    oled->setDrawColor(1);
+    x += 9;
+  }
   // batería: icono + porcentaje
   int pct = Battery::percent();
   int bx = W - 15;
@@ -286,8 +314,8 @@ static void fitEllipsis(char* out, size_t n, const char* s, int maxW) {
 
 // Parte el texto por palabras en hasta maxLines líneas de maxW píxeles (fuente actual);
 // si sobra, la última acaba en "...". Una palabra más larga que la línea se corta.
-static const uint8_t LINE_MAX = 40;
-static uint8_t wrapText(const char* s, int maxW, char (*out)[LINE_MAX], uint8_t maxLines) {
+static const uint8_t WRAP_MAX = 40;
+static uint8_t wrapText(const char* s, int maxW, char (*out)[WRAP_MAX], uint8_t maxLines) {
   uint8_t n = 0;
   const char* p = s;
   while (*p && n < maxLines) {
@@ -296,7 +324,7 @@ static uint8_t wrapText(const char* s, int maxW, char (*out)[LINE_MAX], uint8_t 
     char* line = out[n];
     int len = 0, lastSp = -1;
     const char* q = p;
-    while (*q && len < LINE_MAX - 1) {
+    while (*q && len < WRAP_MAX - 1) {
       line[len] = *q;
       line[len + 1] = 0;
       if (textW(line) > maxW) break;
@@ -322,13 +350,13 @@ static uint8_t wrapText(const char* s, int maxW, char (*out)[LINE_MAX], uint8_t 
   if (*p && n) {  // sobra texto: la última línea acaba en "..."
     char* last = out[n - 1];
     size_t len = strlen(last);
-    char t[LINE_MAX + 4];
+    char t[WRAP_MAX + 4];
     for (;;) {
       snprintf(t, sizeof(t), "%s...", last);
       if (textW(t) <= maxW || !len) break;
       dropLastChar(last, len);
     }
-    strlcpy(last, t, LINE_MAX);
+    strlcpy(last, t, WRAP_MAX);
   }
   return n;
 }
@@ -379,7 +407,7 @@ static void drawMsgPopup() {
   fmtMsgAge(a, sizeof(a), m.ms, false);
   textRight(W - 4, 3, a);
   oled->setDrawColor(1);
-  char lines[4][LINE_MAX];
+  char lines[4][WRAP_MAX];
   uint8_t n = wrapText(m.text, W - 8, lines, 4);
   for (uint8_t i = 0; i < n; ++i) text(4, 17 + i * 11, lines[i]);
 }
@@ -400,7 +428,7 @@ static void drawReader() {
   fmtMsgAge(a, sizeof(a), m.ms, true);
   textRight(W - 2, 1, a);
   oled->setDrawColor(1);
-  char lines[4][LINE_MAX];
+  char lines[4][WRAP_MAX];
   uint8_t n = wrapText(m.text, W, lines, 4);
   for (uint8_t i = 0; i < n; ++i) text(0, BAR + 2 + i * 10, lines[i]);
   for (uint8_t i = 0; i < st.msgN; ++i) {
@@ -592,7 +620,15 @@ static void pageSys() {
   else
     snprintf(b, sizeof(b), "%s %ddBm%s", Radio::chipName(), (int)effPower(), g24 ? TR(" 2,4G", " 2.4G") : "");
   text(0, 25, b);
-  snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? TR("apagado", "off") : Comms::bleConnected() ? TR("conectado", "connected") : "visible");
+  // Con WiFi, esta línea va alternando cada 3 s: Bluetooth, WiFi (IP) e iGate
+  uint8_t nLines = 1 + Net::wifiOn() + Net::igateOn();
+  uint8_t which = (millis() / 3000) % nLines;
+  if (which == 1)
+    snprintf(b, sizeof(b), "WiFi %s", Net::wifiUp() ? Net::ip().c_str() : TR("conectando", "connecting"));
+  else if (which == 2)
+    snprintf(b, sizeof(b), "iGate %s", Net::igateUp() ? "APRS-IS OK" : TR("conectando", "connecting"));
+  else
+    snprintf(b, sizeof(b), "BT %s", !cfg.ble.enabled ? TR("apagado", "off") : Comms::bleConnected() ? TR("conectado", "connected") : "visible");
   text(0, 37, b);
   uint32_t up = millis() / 60000;
   snprintf(b, sizeof(b), "%lud%02luh%02lum v%s", (unsigned long)(up / 1440),
@@ -839,7 +875,7 @@ static void menuSelect() {
       flash(TR("REINICIANDO", "RESTARTING"), "");
       update();
       delay(500);
-      NVIC_SystemReset();
+      Platform::reboot();
       break;
     default:
       inMenu = false;
@@ -946,6 +982,14 @@ static bool probe(uint8_t addr) {
 
 void begin() {
   if (cfg.display.type == 3) return;
+#if defined(RESET_OLED)
+  // Heltec V3/V4 y otras: el OLED no responde en I2C hasta soltarle el reset
+  pinMode(RESET_OLED, OUTPUT);
+  digitalWrite(RESET_OLED, LOW);
+  delay(20);
+  digitalWrite(RESET_OLED, HIGH);
+  delay(20);
+#endif
   uint8_t addr = probe(0x3C) ? 0x3C : (probe(0x3D) ? 0x3D : 0);
   if (!addr) return;
   const u8g2_cb_t* rot = cfg.display.flip ? U8G2_R2 : U8G2_R0;

@@ -5,6 +5,12 @@
 // a lo que usa Chirptenna, y pone valores por defecto razonables.
 #pragma once
 #include <Arduino.h>
+#include "platform.h"
+#if defined(CHIRP_ESP32)
+// En nRF52 el núcleo de Arduino ya incluye el variant.h; en ESP32 hay que hacerlo aquí
+// (variants/<placa> va en la ruta de includes, lo pone tools/fetch_meshtastic_variant.py)
+#include "variant.h"
+#endif
 
 #ifndef CHIRP_BOARD_NAME
 #define CHIRP_BOARD_NAME "nrf52"
@@ -63,6 +69,23 @@
 #endif
 #ifndef LR2021_RX_GAIN_BOOST_LEVEL
 #define LR2021_RX_GAIN_BOOST_LEVEL 7
+#endif
+
+// ESP32 antiguos (Heltec V1/V2…): la variante no da el SPI de la radio porque es el del
+// pins_arduino.h de la placa (SCK 5, MISO 19, MOSI 27, SS 18). Meshtastic hace lo mismo.
+#if defined(CHIRP_ESP32)
+#ifndef LORA_SCK
+#define LORA_SCK SCK
+#endif
+#ifndef LORA_MISO
+#define LORA_MISO MISO
+#endif
+#ifndef LORA_MOSI
+#define LORA_MOSI MOSI
+#endif
+#if defined(USE_RF95) && !defined(LORA_CS) && !defined(RF95_NSS)
+#define LORA_CS SS
+#endif
 #endif
 
 // SX127x (Meshtastic: LORA_CS / LORA_DIO0 / LORA_RESET / LORA_DIO1)
@@ -135,6 +158,13 @@
 // ---------- Botón / LED ----------
 #if !defined(BUTTON_PIN) && defined(PIN_BUTTON1)
 #define BUTTON_PIN PIN_BUTTON1
+#endif
+// Las variantes ESP32 de Meshtastic llaman LED_PIN al LED (las nRF52, PIN_LED1)
+#if !defined(PIN_LED1) && defined(LED_PIN)
+#define PIN_LED1 LED_PIN
+#endif
+#if !defined(LED_STATE_ON) && defined(LED_INVERTED)
+#define LED_STATE_ON LOW
 #endif
 #ifndef LED_STATE_ON
 #define LED_STATE_ON HIGH

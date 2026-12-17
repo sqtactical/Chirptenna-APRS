@@ -43,7 +43,7 @@ jobs:
           path: ~/.platformio
           key: pio-${{ hashFiles('platformio.ini') }}
       - name: Instalar PlatformIO
-        run: pip install -U platformio
+        run: pip install -U platformio intelhex  # intelhex: bootloader de ESP32
       - name: Descargar variantes de Meshtastic
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: python tools/fetch_meshtastic_variant.py --all
@@ -51,13 +51,18 @@ jobs:
         run: pio pkg install -e ${{ matrix.board }}
       - name: Compilar
         run: pio run -e ${{ matrix.board }}
-      - name: UF2 (primera instalación) y bin/dat (actualización por USB desde la web)
+      - name: UF2 y bin/dat (nRF52) o imagen completa .factory.bin (ESP32)
         run: |
+          mkdir -p out
+          B=.pio/build/${{ matrix.board }}
+          # ESP32: una sola imagen (bootloader + particiones + firmware) que se graba en 0x0
+          if [ -f $B/firmware.factory.bin ]; then
+            cp $B/firmware.factory.bin out/$FW.factory.bin
+            exit 0
+          fi
           UF2=https://raw.githubusercontent.com/microsoft/uf2/70fdee51cf15a487526e88ada2d52346596f80af/utils
           curl -fsSLo uf2conv.py $UF2/uf2conv.py
           curl -fsSLo uf2families.json $UF2/uf2families.json
-          mkdir -p out
-          B=.pio/build/${{ matrix.board }}
           python uf2conv.py $B/firmware.hex -c -f 0xADA52840 -o out/$FW.uf2
           python3 - "$B/firmware.zip" "out/$FW" <<'EOF'
           import sys, zipfile
@@ -84,8 +89,8 @@ jobs:
         with: { path: fw, merge-multiple: true }
       - name: Actualizar firmware/ y subirlo a main
         run: |
-          rm -f firmware/*.uf2
-          cp fw/*.uf2 firmware/
+          rm -f firmware/*.uf2 firmware/*.factory.bin
+          cp fw/*.uf2 fw/*.factory.bin firmware/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add firmware
@@ -120,17 +125,22 @@ jobs:
           d = "docs/firmware"
           # Una entrada por placa; file/bin/dat son los de español (webs antiguas en caché) y
           # langs tiene los de cada idioma (chirptenna-aprs-<placa>.uf2 y …-<placa>-en.uf2)
+          # ESP32: "arch" (esp32, esp32s3) y "factory" (imagen completa para grabar desde la web)
+          arch = {b["name"]: b.get("arch", "nrf52840") for b in json.load(open("tools/boards.json"))}
           boards = {}
-          for f in sorted(x for x in os.listdir(d) if x.endswith(".uf2")):
-              stem = f[:-4]
+          for f in sorted(x for x in os.listdir(d) if x.endswith((".uf2", ".factory.bin"))):
+              stem = f[:-4] if f.endswith(".uf2") else f[:-len(".factory.bin")]
               name = stem[len("chirptenna-aprs-"):]
               lang = "es"
               if name.endswith("-en"):
                   name, lang = name[:-3], "en"
-              e = {"file": f}
-              if os.path.exists(f"{d}/{stem}.bin") and os.path.exists(f"{d}/{stem}.dat"):
-                  e["bin"], e["dat"] = stem + ".bin", stem + ".dat"
-              b = boards.setdefault(name, {"name": name, "langs": {}})
+              if f.endswith(".uf2"):
+                  e = {"file": f}
+                  if os.path.exists(f"{d}/{stem}.bin") and os.path.exists(f"{d}/{stem}.dat"):
+                      e["bin"], e["dat"] = stem + ".bin", stem + ".dat"
+              else:
+                  e = {"factory": f}
+              b = boards.setdefault(name, {"name": name, "arch": arch.get(name, "nrf52840"), "langs": {}})
               b["langs"][lang] = e
               if lang == "es":
                   b.update(e)
@@ -187,6 +197,11 @@ jobs:
             | `chirptenna-aprs-t-echo.uf2` | LilyGO T-Echo (sin pantalla: no maneja e-ink) |
             | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (sin pantalla: no maneja TFT) |
 
+            **ESP32 y ESP32-S3** (Heltec V1–V4, LilyGO T-Beam, T3 y T3-S3, Station G1–G3, RAK11200 y
+            RAK3312, ThinkNode M2, EoRa…): `chirptenna-aprs-<placa>.factory.bin`, con WiFi e iGate.
+            Se instala desde la web (pestaña *Instalar*) o con
+            `esptool.py write_flash 0x0 chirptenna-aprs-<placa>.factory.bin`.
+
             Cada placa tiene dos versiones: en **español** (`chirptenna-aprs-<placa>.uf2`) y en
             **inglés** (`chirptenna-aprs-<placa>-en.uf2`, pantalla y mensajes en inglés). La
             configuración es la misma y se conserva al cambiar de una a otra.
@@ -197,5 +212,6 @@ jobs:
             el botón y cada pantalla.
           files: |
             docs/firmware/*.uf2
+            docs/firmware/*.factory.bin
             manual/manual.pdf
             manual/manual-en.pdf

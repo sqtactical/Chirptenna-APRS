@@ -8,6 +8,8 @@
 #include "comms.h"
 #include "digi.h"
 #include "display.h"
+#include "net.h"
+#include "platform.h"
 #include "peripherals.h"
 #include "radio.h"
 #include "state.h"
@@ -46,6 +48,7 @@ static bool transmit(const String& tnc2, const char* kind, bool sos = false) {
     st.tx++;
     st.lastTx = tnc2;
     Comms::emitTx(tnc2, kind);
+    Net::ownTx(tnc2);  // iGate: lo nuestro también a APRS-IS
   }
   return ok;
 }
@@ -337,9 +340,11 @@ static void trackerTick() {
       }
     }
   }
-  if (due && beaconNow()) {
-    if (gpsSaver()) Gps::setPower(false);
-  }
+  if (!due) return;
+  // Aviso en pantalla mientras sale (a SF12 la transmisión dura un par de segundos)
+  Display::flash(TR("BALIZA", "BEACON"), TR("Enviando posición", "Sending position"), 2500);
+  Display::update();
+  if (beaconNow() && gpsSaver()) Gps::setPower(false);
 }
 
 int secondsToBeacon() {
@@ -400,7 +405,7 @@ static String toSelf(const char* text) {
 static uint8_t clamp255(float v) { return (uint8_t)constrain((int)lroundf(v), 0, 255); }
 
 static bool telemSend() {
-  float t = Sensors::hasTemp() ? Sensors::tempC() : readCPUTemperature();
+  float t = Sensors::hasTemp() ? Sensors::tempC() : Platform::cpuTempC();
   uint32_t rx = st.rx - tel.rx0, dg = st.digi - tel.digi0;
   char b[64];
   snprintf(b, sizeof(b), "T#%03u,%03u,%03u,%03u,%03u,%03u,00000000", tel.seq,
@@ -581,6 +586,7 @@ static void handleRx() {
   addHeard(p, rssi, snr);
   Comms::emitRx(st.lastRx, rssi, snr);
   Comms::kissRxPacket(p);
+  Net::rfPacket(p);  // iGate: radio -> APRS-IS
 #ifdef PIN_LED1
   digitalWrite(PIN_LED1, LED_STATE_ON);
   delay(20);
@@ -731,6 +737,18 @@ bool sendRaw(const String& tnc2) {
   return transmit(Aprs::toTnc2(p), "raw");
 }
 
+bool position(double& lat, double& lon, float& altM) { return myPosition(lat, lon, altM); }
+
+// Mensaje para nosotros llegado por APRS-IS: igual que por radio (el acuse sale por radio y
+// el iGate lo sube también a APRS-IS, así llega a quien lo mandó). Si no podemos transmitir
+// (solo RX o batería baja), el acuse va directo a APRS-IS.
+void onIsPacket(const Aprs::Packet& p) {
+  checkMessage(p);
+  Aprs::Msg m;
+  if ((!ConfigStore::canTransmit() || st.lowBat) && Aprs::parseMessage(p, m) && !m.ack && !m.rej && m.id.length())
+    Net::sendIs(ConfigStore::myCall() + ">" CHIRP_TOCALL ",TCPIP*:" + Aprs::ackFor(p.src, m.id));
+}
+
 // ------------------------------------------------------------ GPS manual
 void toggleGps() {
   if (cfg.gps.mode == 0) {
@@ -811,7 +829,7 @@ static uint32_t sosNextAt = 0;
 static String sosCall() {
   if (Aprs::callsignValid(cfg.callsign)) return ConfigStore::myCall();
   char b[8];
-  snprintf(b, sizeof(b), "SOS%03X", (unsigned)(NRF_FICR->DEVICEADDR[0] & 0xFFF));
+  snprintf(b, sizeof(b), "SOS%03X", (unsigned)(Platform::chipId() & 0xFFF));
   return b;
 }
 
@@ -978,7 +996,7 @@ void begin() {
   pinMode(BUTTON_PIN, BUTTON_ACTIVE_LOW ? INPUT_PULLUP : INPUT_PULLDOWN);
 #endif
   applyGpsPolicy();
-  randomSeed(NRF_FICR->DEVICEADDR[0]);
+  randomSeed(Platform::chipId());
 }
 
 // SOS recibido sin ver: el LED hace un doble destello cada segundo (también en placas sin
