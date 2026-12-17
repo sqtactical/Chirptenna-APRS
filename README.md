@@ -8,8 +8,10 @@ Firmware LoRa APRS para placas nRF52840 y ESP32 / ESP32-S3, con el **mismo pinou
 Funciona como **tracker**, **digipeater**, **tracker + digi** o **solo escucha**, y el modo se
 cambia al vuelo. Se configura desde una web (GitHub Pages) por USB o Bluetooth.
 
-**Manual de usuario:** [`manual/manual.pdf`](manual/manual.pdf) en español y
-[`manual/manual-en.pdf`](manual/manual-en.pdf) en inglés (los dos también en la web). Cubre la
+**Manuales de usuario** (también en la web): nRF52840 en [`manual/manual.pdf`](manual/manual.pdf)
+(español) y [`manual/manual-en.pdf`](manual/manual-en.pdf) (inglés); ESP32, con WiFi e iGate, en
+[`manual/manual-esp32.pdf`](manual/manual-esp32.pdf) y [`manual/manual-esp32-en.pdf`](manual/manual-esp32-en.pdf).
+El de ESP32 se genera desde el de nRF52 con `tools/manual/manual_esp32.py`. Cubre la
 instalación, la configuración, el botón y cada elemento de la pantalla.
 
 ## Funciones

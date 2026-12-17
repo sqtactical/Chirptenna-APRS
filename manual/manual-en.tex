@@ -199,6 +199,11 @@ Listen only & Never transmits. To monitor the network, or if you don't have a li
 Everything is configured from a web page, in the browser, over \textbf{USB or Bluetooth}. Nothing to
 install on the computer.
 
+\begin{nota}
+This is the manual for \textbf{nRF52840} boards. \textbf{ESP32} boards have their own
+(\texttt{manual-esp32-en.pdf}), because they also have WiFi and an iGate.
+\end{nota}
+
 \begin{aviso}
 APRS uses amateur radio bands: \textbf{to transmit you need a licence and a callsign}. Without a
 callsign the device \textbf{only listens} and won't switch to any transmitting mode. That's how it
@@ -841,7 +846,8 @@ Some pop-ups you may see: \emph{No position or TX} (no GPS or fixed position, or
 only), \emph{No callsign: set it in the web} (when trying to switch to a transmitting mode),
 \emph{Always on} (the GPS can't be switched off on this board), \emph{On restart} (Bluetooth will
 change after a restart), \emph{LOW BATTERY / TX stopped} and \emph{BATTERY / TX resumed}
-(low-battery protection).
+(low-battery protection), and \emph{BEACON / Sending position}, shown for about 2~s each time the
+tracker sends its automatic beacon.
 
 % ==================================================================
 \capitulo{The four modes}{MODES}

@@ -202,6 +202,11 @@ Solo escucha & Nunca transmite. Para monitorizar la red o si aún no tienes lice
 Todo se configura desde una página web, con el navegador, por \textbf{USB o Bluetooth}. No hay que
 instalar nada en el ordenador.
 
+\begin{nota}
+Este es el manual de las placas \textbf{nRF52840}. Las placas \textbf{ESP32} tienen el suyo
+(\texttt{manual-esp32.pdf}), porque además llevan WiFi e iGate.
+\end{nota}
+
 \begin{aviso}
 APRS va por bandas de radioaficionado: \textbf{para transmitir necesitas licencia e indicativo}.
 Sin indicativo el equipo \textbf{solo escucha} y no deja pasar a ningún modo que transmita. Así viene de
@@ -839,7 +844,8 @@ Algunos avisos que puedes ver: \emph{Sin posición o TX} (no hay GPS ni posició
 solo escucha), \emph{Sin indicativo: ponlo en la web} (al intentar cambiar a un modo que transmite),
 \emph{Siempre encendido} (el GPS no se puede apagar en esta placa), \emph{Al reiniciar} (el
 Bluetooth cambiará tras reiniciar), \emph{BATERÍA BAJA / Sin transmitir} y \emph{BATERÍA / Transmite
-de nuevo} (protección de batería baja).
+de nuevo} (protección de batería baja), y \emph{BALIZA / Enviando posición}, que sale unos 2~s cada vez
+que el tracker manda su baliza automática.
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}

@@ -286,6 +286,18 @@ static void apiRaw() {
   JsonDocument b;
   bodyJson(b);
   String tnc2 = param(b, "tnc2");
+  // Solo con nuestro indicativo (cualquier SSID): la API no deja transmitir en nombre de otro
+  int gt = tnc2.indexOf('>');
+  String src = gt > 0 ? tnc2.substring(0, gt) : String();
+  int dash = src.indexOf('-');
+  if (dash >= 0) src = src.substring(0, dash);
+  if (!src.equalsIgnoreCase(cfg.callsign)) {
+    JsonDocument d;
+    d["ok"] = false;
+    d["error"] = TR("el origen tiene que ser tu indicativo", "the source must be your callsign");
+    reply(403, d);
+    return;
+  }
   bool ok = App::sendRaw(tnc2);
   JsonDocument d;
   d["ok"] = ok;

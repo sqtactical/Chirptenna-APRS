@@ -133,6 +133,8 @@ window.CHIRP_I18N.en = {
   "Mensaje APRS": "APRS message",
   "Enviar": "Send",
   "Manual de usuario (PDF)": "User manual (PDF)",
+  "Manual nRF52 (PDF)": "nRF52 manual (PDF)",
+  "Manual ESP32 (PDF)": "ESP32 manual (PDF)",
   "· Web Serial / Web Bluetooth requieren Chrome o Edge": "· Web Serial / Web Bluetooth need Chrome or Edge",
 
   "Esta placa no puede apagar el GPS: solo «Siempre encendido» o «Sin GPS».": "This board cannot turn the GPS off: only “Always on” or “No GPS”.",

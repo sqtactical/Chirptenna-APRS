@@ -119,6 +119,8 @@ jobs:
           cp fw/* docs/firmware/
           cp manual/manual.pdf docs/manual.pdf
           cp manual/manual-en.pdf docs/manual-en.pdf
+          cp manual/manual-esp32.pdf docs/manual-esp32.pdf
+          cp manual/manual-esp32-en.pdf docs/manual-esp32-en.pdf
           VERSION=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
           python3 - "$VERSION" <<'EOF'
           import json, os, sys
@@ -208,10 +210,13 @@ jobs:
 
             Sin indicativo configurado el equipo solo escucha: ponlo desde la web.
 
-            El manual de usuario (`manual.pdf`, en inglés `manual-en.pdf`) explica la instalación,
+            El manual de usuario de nRF52 (`manual.pdf`, en inglés `manual-en.pdf`) y el de ESP32
+            (`manual-esp32.pdf`, en inglés `manual-esp32-en.pdf`, con WiFi e iGate) explican la instalación,
             el botón y cada pantalla.
           files: |
             docs/firmware/*.uf2
             docs/firmware/*.factory.bin
             manual/manual.pdf
             manual/manual-en.pdf
+            manual/manual-esp32.pdf
+            manual/manual-esp32-en.pdf

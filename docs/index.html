@@ -41,7 +41,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <label>Tu placa (mismo nombre que en Meshtastic / Jentastic)
       <select id="boardSelect"><option>Cargando lista…</option></select>
     </label>
-    <p class="hint" data-t>¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href="https://sqtactical.github.io/mesh-configurator/" target="_blank" rel="noopener">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.</p>
+    <p class="hint nrf-only" data-t>¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href="https://sqtactical.github.io/mesh-configurator/" target="_blank" rel="noopener">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.</p>
     <label>Idioma del equipo (pantalla y mensajes)
       <select id="fwLang"><option value="es">Español</option><option value="en">English</option></select>
     </label>
@@ -274,34 +274,38 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       <h2>WiFi e iGate (ESP32)</h2>
       <p class="hint" id="netInfo"></p>
       <div class="grid">
-        <label class="check wide"><input type="checkbox" name="wifi.enabled">
+        <label class="check full"><input type="checkbox" name="wifi.enabled">
           <span data-t><b>WiFi</b>: conecta el equipo a tu red. Hace falta para el iGate, el TNC KISS por TCP y la API.</span></label>
-        <div class="wide grid" data-when="wifi.enabled">
-          <label>Red (SSID) <input name="wifi.ssid" maxlength="32" autocomplete="off"></label>
-          <label>Contraseña <input name="wifi.pass" type="password" maxlength="64" autocomplete="new-password"></label>
-        </div>
-        <label class="check wide"><input type="checkbox" name="igate.enabled">
+      </div>
+      <div class="grid" data-when="wifi.enabled">
+        <label>Red (SSID) <input name="wifi.ssid" maxlength="32" autocomplete="off"></label>
+        <label>Contraseña <input name="wifi.pass" type="password" maxlength="64" autocomplete="new-password"></label>
+      </div>
+      <div class="grid">
+        <label class="check full"><input type="checkbox" name="igate.enabled">
           <span data-t><b>iGate APRS-IS</b>: sube a Internet lo que oye por radio y baja a radio los mensajes para
           estaciones oídas por radio en los últimos 30 min. Funciona en cualquier modo (tracker, digi o solo escucha).</span></label>
-        <div class="wide grid" data-when="igate.enabled">
-          <label>Passcode APRS-IS <input name="igate.passcode" type="number" min="-1" max="32767" placeholder="-1"></label>
-          <label>Servidor <input name="igate.server" maxlength="47"></label>
-          <label class="adv">Puerto <input name="igate.port" type="number" min="1" max="65535"></label>
-          <label class="adv">Filtro <input name="igate.filter" maxlength="63" placeholder="m/20"></label>
-          <label class="check"><input type="checkbox" name="igate.rfToIs"> <span>Radio → Internet</span></label>
-          <label class="check"><input type="checkbox" name="igate.isToRf"> <span>Internet → radio (mensajes)</span></label>
-          <label class="check"><input type="checkbox" name="igate.beacon"> <span data-t>Baliza del iGate en APRS-IS (si el equipo está en solo escucha)</span></label>
-          <label class="adv">Intervalo de esa baliza (s) <input name="igate.beaconSec" type="number" min="600" max="65535"></label>
-          <label class="wide">Comentario del iGate <input name="igate.comment" maxlength="47"></label>
-          <p class="hint wide" data-t>El passcode lo da cualquier generador de passcode APRS-IS a partir de tu indicativo (sin SSID).
-            Con -1 solo recibe: APRS-IS no acepta lo que suba. Necesita indicativo válido.</p>
-        </div>
-        <label class="check"><input type="checkbox" name="net.kissTcp">
+      </div>
+      <div class="grid" data-when="igate.enabled">
+        <label>Passcode APRS-IS <input name="igate.passcode" type="number" min="-1" max="32767" placeholder="-1"></label>
+        <label>Servidor <input name="igate.server" maxlength="47"></label>
+        <label class="adv">Puerto <input name="igate.port" type="number" min="1" max="65535"></label>
+        <label class="adv">Filtro <input name="igate.filter" maxlength="63" placeholder="m/20"></label>
+        <label class="wide">Comentario del iGate <input name="igate.comment" maxlength="47"></label>
+        <label class="adv">Intervalo de esa baliza (s) <input name="igate.beaconSec" type="number" min="600" max="65535"></label>
+        <label class="check"><input type="checkbox" name="igate.rfToIs"> <span>Radio → Internet</span></label>
+        <label class="check"><input type="checkbox" name="igate.isToRf"> <span>Internet → radio (mensajes)</span></label>
+        <label class="check wide"><input type="checkbox" name="igate.beacon"> <span data-t>Baliza del iGate en APRS-IS (si el equipo está en solo escucha)</span></label>
+        <p class="hint full" data-t>El passcode lo da cualquier generador de passcode APRS-IS a partir de tu indicativo (sin SSID).
+          Con -1 solo recibe: APRS-IS no acepta lo que suba. Necesita indicativo válido.</p>
+      </div>
+      <div class="grid">
+        <label class="check wide"><input type="checkbox" name="net.kissTcp">
           <span data-t><b>TNC KISS por TCP</b> (puerto 8001): APRSdroid, Xastir, YAAC, PinPoint… por la red.</span></label>
-        <label class="check"><input type="checkbox" name="net.http">
+        <label class="check wide"><input type="checkbox" name="net.http">
           <span data-t><b>API HTTP</b> (puerto 80): otras webs mandan mensajes por radio con <code>POST /api/msg</code>.</span></label>
         <label class="adv">Clave de la API <input name="net.apiKey" type="password" maxlength="32" autocomplete="new-password" placeholder="(sin clave)"></label>
-        <p class="hint wide" data-t>Ejemplo: <code>curl -X POST http://IP/api/msg -d '{"to":"EA1ABC-7","text":"hola"}'</code>
+        <p class="hint full" data-t>Ejemplo: <code>curl -X POST http://IP/api/msg -d '{"to":"EA1ABC-7","text":"hola"}'</code>
           (con clave, añade la cabecera <code>X-API-Key</code>). Sin clave, cualquiera de tu red local puede transmitir con tu
           indicativo: pon una si la red no es solo tuya.</p>
       </div>
@@ -392,7 +396,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 </section>
 </main>
 
-<footer>Chirptenna LoRa APRS · AGPL-3.0 · <a href="manual.pdf" data-href-en="manual-en.pdf">Manual de usuario (PDF)</a> · Web Serial / Web Bluetooth requieren Chrome o Edge</footer>
+<footer>Chirptenna LoRa APRS · AGPL-3.0 · <a href="manual.pdf" data-href-en="manual-en.pdf">Manual nRF52 (PDF)</a> · <a href="manual-esp32.pdf" data-href-en="manual-esp32-en.pdf">Manual ESP32 (PDF)</a> · Web Serial / Web Bluetooth requieren Chrome o Edge</footer>
 <script src="idiomas/es.js"></script>
 <script src="idiomas/en.js"></script>
 <script src="i18n.js"></script>

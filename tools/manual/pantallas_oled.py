@@ -118,6 +118,7 @@ EN = {
     "Ok, nos vemos en el parking": "Ok, see you at the car park",
     "Digi en marcha, me oyes?": "Digi is up, do you copy?", "Te oigo -98dBm": "Copy you -98dBm",
     "Responder": "Reply", "Recibido": "Copy", "Voy de camino": "On my way", "Llego en 10 min": "There in 10 min",
+    "Enviando posición": "Sending position", "WiFi conectando": "WiFi connecting",
     "Estoy bien": "I'm OK", "Necesito ayuda": "Need help", "Cancelar": "Cancel", "RECIBIDO": "RECEIVED",
 }
 EN_RE = [(r"^en (\d+) s$", r"in \1 s"), (r"° SO$", "° SW"), (r"° O$", "° W"), (r"° NO$", "° NW")]
@@ -273,6 +274,7 @@ class Oled:
 
 ICON_GPS = [0x3C, 0x7E, 0x66, 0x7E, 0x3C, 0x18, 0x18, 0x00]
 ICON_BT = [0x08, 0x18, 0x2A, 0x1C, 0x1C, 0x2A, 0x18, 0x08]
+ICON_WIFI = [0x3E, 0x41, 0x1C, 0x22, 0x08, 0x08]  # 7x6, dentro de su recuadro (solo ESP32)
 ICON_MSG = [0x1FF, 0x183, 0x145, 0x129, 0x111, 0x101, 0x1FF]  # carta 9x7
 
 
@@ -286,7 +288,7 @@ def compass(o, cx, cy, r, deg):
                 (int(cx + base * math.sin(a - 2.5)), int(cy - base * math.cos(a - 2.5)))])
 
 
-def barra(o, modo="TRK", sats=9, bt=False, pct=82, msgs=0):
+def barra(o, modo="TRK", sats=9, bt=False, pct=82, msgs=0, wifi=None, igate=None):
     o.setFont("BODY")
     mw = o.textW(modo) + 4
     o.box(0, 0, mw, BAR - 1)
@@ -308,6 +310,28 @@ def barra(o, modo="TRK", sats=9, bt=False, pct=82, msgs=0):
         x += 3
     if bt:
         o.xbm(x, 1, 8, 8, ICON_BT)
+        x += 10
+    # ESP32: recuadros de WiFi e iGate. None = desactivado, True = conectado (relleno),
+    # False = conectando (solo el contorno)
+    def badge(w, up):
+        if up:
+            o.box(x, 0, w, BAR - 1)
+        else:
+            o.frame(x, 0, w, BAR - 1)
+        o.color = 0 if up else 1
+    if wifi is not None:
+        badge(11, wifi)
+        o.xbm(x + 2, 2, 7, 6, ICON_WIFI)
+        o.color = 1
+        x += 13
+    if igate is not None:
+        badge(7, igate)
+        for yy in range(2, BAR - 3):
+            o.set(x + 3, yy)
+        o.hline(x + 2, 2, 3)
+        o.hline(x + 2, BAR - 4, 3)
+        o.color = 1
+        x += 9
     bx = W - 15
     o.frame(bx, 1, 13, 8)
     o.box(bx + 13, 3, 2, 4)
@@ -325,8 +349,8 @@ def puntos(o, n, idx):
             o.set(x + 1, 63)
 
 
-def p_inicio(o, call="EA1ABC-7", linea="Baliza en 1:42", bt=False):
-    barra(o, bt=bt)
+def p_inicio(o, call="EA1ABC-7", linea="Baliza en 1:42", bt=False, wifi=None, igate=None):
+    barra(o, bt=bt, wifi=wifi, igate=igate)
     o.titleCenter(14, call, "BIG")
     o.setFont("BODY")
     o.textCenter(34, "433.775 MHz SF12")
@@ -441,12 +465,12 @@ def p_canal(o):
     puntos(o, 6, 4)
 
 
-def p_sistema(o):
-    barra(o)
+def p_sistema(o, linea="BT visible", red=False):
+    barra(o, wifi=True if red else None, igate=True if red else None)
     o.setFont("BODY")
     o.text(0, 13, "Bat 3.98V  82%")
     o.text(0, 25, "SX1262 20dBm")
-    o.text(0, 37, "BT visible")
+    o.text(0, 37, tr(linea))
     o.text(0, 49, "0d02h37m v0.1.1b4")
     puntos(o, 6, 5)
 
@@ -678,6 +702,12 @@ PANTALLAS = {
     "meteo": p_meteo,
     "canal": p_canal,
     "sistema": p_sistema,
+    "esp-inicio-red": lambda o: p_inicio(o, wifi=True, igate=True),
+    "esp-inicio-conectando": lambda o: p_inicio(o, wifi=True, igate=False),
+    "esp-inicio-wifi": lambda o: p_inicio(o, wifi=True),
+    "esp-sistema-wifi": lambda o: p_sistema(o, "WiFi 192.168.1.50", red=True),
+    "esp-sistema-igate": lambda o: p_sistema(o, "iGate APRS-IS OK", red=True),
+    "esp-aviso-enviando": lambda o: aviso(o, "BALIZA", "Enviando posición", 0),
     "menu": menu,
     "respuestas": respuestas,
     "aviso-recibido": lambda o: aviso(o, "RECIBIDO", "EB1QRS-7", 0),
