@@ -6,5 +6,6 @@
 namespace Pmu {
 void begin();        // enciende la radio, el GPS y el resto de periféricos
 bool present();
+bool setGps(bool on);  // corta o da corriente al raíl del GPS; false si no hay AXP
 float battVolts();   // 0 si no hay batería
 }

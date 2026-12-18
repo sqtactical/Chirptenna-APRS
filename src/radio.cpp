@@ -462,6 +462,13 @@ bool begin() {
 #if defined(USE_LR1121)
   if (!ok) ok = tryLR1121();
 #endif
+  // El SX127x va antes que los SX126x: buscar un SX126x en una placa que no lo tiene puede
+  // tardar decenas de segundos (RadioLib espera hasta 1 s al pin BUSY en cada uno de sus 10
+  // intentos), mientras que el SX127x no tiene BUSY y se descarta en unos 100 ms.
+  // T-Beam: las hay con SX1276 y con SX1262.
+#if defined(USE_RF95)
+  if (!ok) ok = trySX127x();
+#endif
 #if defined(USE_SX1262)
   if (!ok) ok = trySX126x("SX1262");
 #endif
@@ -470,9 +477,6 @@ bool begin() {
 #endif
 #if defined(USE_LLCC68)
   if (!ok) ok = trySX126x("LLCC68");
-#endif
-#if defined(USE_RF95)
-  if (!ok) ok = trySX127x();
 #endif
 #if defined(USE_SX1280)
   if (!ok) ok = trySX1280();

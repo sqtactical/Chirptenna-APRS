@@ -67,7 +67,18 @@ static void expanderPowerUp() {
 }
 #endif
 
+// Tiempos del arranque (ms desde el inicio de setup) para el log: así se ve qué paso tarda
+static uint32_t t0;
+static String bootTimes;
+static void mark(const char* what) {
+  if (bootTimes.length()) bootTimes += ", ";
+  bootTimes += what;
+  bootTimes += ' ';
+  bootTimes += millis() - t0;
+}
+
 void setup() {
+  t0 = millis();
   Serial.begin(115200);
   powerUpPeripherals();
 
@@ -80,21 +91,29 @@ void setup() {
 #if defined(USE_XL9555)
   expanderPowerUp();
 #endif
+  mark("config");
   Pmu::begin();  // T-Beam: alimenta radio, GPS y OLED antes de usarlos
+  mark("pmu");
   Display::begin();
+  mark(TR("pantalla", "display"));
   Keys::begin();
   Sensors::begin();
   Battery::begin();
   Gps::begin();
+  mark(TR("sensores/GPS", "sensors/GPS"));
 
-  if (!Radio::begin()) {
+  bool radioOk = Radio::begin();
+  mark("radio");
+  if (!radioOk) {
     Display::flash(TR("ERROR RADIO", "RADIO ERROR"), TR("chip no detectado", "chip not found"), 10000);
   }
   Comms::begin();
   Net::begin();  // WiFi e iGate (solo ESP32)
   App::begin();
+  mark("BT/WiFi");
   Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + TR(" en ", " on ") + CHIRP_BOARD_NAME + ", radio " +
              Radio::chipName());
+  Comms::log(String(TR("Arranque (ms): ", "Boot (ms): ")) + bootTimes);
 }
 
 void loop() {

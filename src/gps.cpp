@@ -3,6 +3,7 @@
 #include "board.h"
 #include "config.h"
 #include "peripherals.h"
+#include "pmu.h"
 #include <TinyGPSPlus.h>
 
 #if !defined(GPS_RX_PIN) && defined(PIN_SERIAL1_RX)
@@ -18,6 +19,7 @@ static bool seenNmea = false;
 
 void setPower(bool p) {
   on = p;
+  Pmu::setGps(p);  // T-Beam: el GPS cuelga de un raíl del AXP
 #if defined(PIN_GPS_EN)
   // MOSFET / pin de alimentación del GPS, igual que en Meshtastic
   digitalWrite(PIN_GPS_EN, p ? GPS_EN_ACTIVE : !GPS_EN_ACTIVE);
@@ -70,7 +72,7 @@ bool canSwitch() {
 #if defined(PIN_GPS_EN) || defined(PIN_GPS_STANDBY)
   return true;
 #else
-  return false;
+  return Pmu::present();  // T-Beam con AXP
 #endif
 }
 bool present() { return seenNmea; }

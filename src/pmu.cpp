@@ -12,6 +12,7 @@
 namespace Pmu {
 
 static XPowersLibInterface* pmu = nullptr;
+static uint8_t gpsRail = 0;
 
 void begin() {
 #if defined(PMU_USE_WIRE1)
@@ -36,6 +37,14 @@ void begin() {
     pmu->enablePowerOutput(XPOWERS_VBACKUP);
     a2101->enableBattVoltageMeasure();
     a2101->enableBattDetection();
+    // Sin NTC en el conector: si el AXP2101 mide el pin TS cree que la batería está fuera de
+    // temperatura y no la carga (Meshtastic también lo desactiva)
+    a2101->disableTSPinMeasure();
+#if defined(PMU_USE_WIRE1)
+    gpsRail = XPOWERS_ALDO4;  // T-Beam S3 Supreme
+#else
+    gpsRail = XPOWERS_ALDO3;  // T-Beam 1.2
+#endif
     return;
   }
   delete a2101;
@@ -50,12 +59,22 @@ void begin() {
     }
     a192->enableBattVoltageMeasure();
     a192->enableBattDetection();
+    gpsRail = XPOWERS_LDO3;
     return;
   }
   delete a192;
 }
 
 bool present() { return pmu != nullptr; }
+
+// Como en Meshtastic (GPS.cpp): el GPS del T-Beam se apaga cortando su raíl del AXP. La pila
+// de respaldo (VBACKUP) sigue cargada, así que al volver a encenderlo fija en caliente.
+bool setGps(bool on) {
+  if (!pmu || !gpsRail) return false;
+  if (on) pmu->enablePowerOutput(gpsRail);
+  else pmu->disablePowerOutput(gpsRail);
+  return true;
+}
 
 float battVolts() {
   if (!pmu || !pmu->isBatteryConnect()) return 0;
@@ -69,6 +88,7 @@ float battVolts() {
 namespace Pmu {
 void begin() {}
 bool present() { return false; }
+bool setGps(bool) { return false; }
 float battVolts() { return 0; }
 }  // namespace Pmu
 
