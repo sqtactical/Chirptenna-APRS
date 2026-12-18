@@ -483,6 +483,36 @@ function toast(msg, bad) {
 // ------------------------------------------------------------------ instalar
 let manifest = null;
 
+// Nombre de cada placa en la lista (el manifest solo trae el del firmware) y qué pantalla lleva:
+// c = a color, e = e-ink, k = a color con teclado; sin letra, OLED o ninguna
+const BOARD_LABEL = {
+  rak4631: 'RAK4631 WisBlock', rak3401_lr2021: 'RAK3401 + LR2021 (Jentastic)',
+  nrf52_promicro_diy_tcxo: 'Pro Micro DIY (SX1262 / LR1121 / SX1280)',
+  nrf52_promicro_diy_nicerf_lr2021: 'Pro Micro DIY + NiceRF LR2021',
+  't-echo': ['LilyGO T-Echo', 'e'], heltec_mesh_node_t114: ['Heltec Mesh Node T114', 'c'],
+  heltec_v1: 'Heltec WiFi LoRa 32 V1', heltec_v2: 'Heltec WiFi LoRa 32 V2', heltec_v2_1: 'Heltec WiFi LoRa 32 V2.1',
+  heltec_v3: 'Heltec WiFi LoRa 32 V3', heltec_v4: 'Heltec WiFi LoRa 32 V4',
+  tlora_v1: 'LilyGO T-LoRa V1', tlora_v1_3: 'LilyGO T-LoRa V1.3', tlora_v2: 'LilyGO T-LoRa V2',
+  tlora_v2_1_16: 'LilyGO T3 V2.1 1.6', tlora_v2_1_18: 'LilyGO T3 V2.1 1.8 (SX1280)', tlora_t3s3_v1: 'LilyGO T3-S3',
+  tbeam: 'LilyGO T-Beam v1.x', tbeam_v07: 'LilyGO T-Beam v0.7', tbeam_s3_core: 'LilyGO T-Beam S3 Core',
+  t_beam_1w: 'LilyGO T-Beam 1W', nano_g1: 'B&Q Nano G1', nano_g1_explorer: 'B&Q Nano G1 Explorer',
+  station_g1: 'B&Q Station G1', station_g2: 'B&Q Station G2', station_g3: 'B&Q Station G3',
+  rak11200: 'RAK11200 WisBlock', rak3312: 'RAK3312 WisBlock', thinknode_m2: 'Elecrow ThinkNode M2',
+  eora_s3: 'CDEBYTE EoRa-S3', eora_hub: 'CDEBYTE EoRa Hub', icarus: 'Icarus', dreamcatcher: 'Othernet Dreamcatcher',
+  bpi_picow_s3: 'Banana Pi PicoW-S3', link32_s3_v1: 'Link32 S3', nugget_s3_lora: 'Nugget S3 LoRa',
+  seeed_xiao_s3: 'Seeed XIAO ESP32-S3', heltec_wireless_paper: ['Heltec Wireless Paper', 'e'],
+  heltec_wireless_tracker: ['Heltec Wireless Tracker V1.1', 'c'], heltec_wireless_tracker_v2: ['Heltec Wireless Tracker V2', 'c'],
+  heltec_vision_master_t190: ['Heltec Vision Master T190', 'c'], 't-deck': ['LilyGO T-Deck', 'k'],
+  'tlora-pager': ['LilyGO T-LoRa Pager', 'k'],
+};
+
+function boardLabel(b) {
+  if (b.label) return b.label;
+  const [n, k] = [].concat(BOARD_LABEL[b.name] || b.name);
+  const tag = { c: T('pantalla a color'), e: T('pantalla e-ink'), k: T('pantalla a color y teclado') }[k];
+  return tag ? `${n} · ${tag}` : n;
+}
+
 function selectedBoard() {
   return manifest?.boards.find((b) => b.name === $('#boardSelect').value);
 }
@@ -500,7 +530,9 @@ async function loadBoards() {
   try {
     manifest = await (await fetch('firmware/manifest.json', { cache: 'no-store' })).json();
     sel.innerHTML = '';
-    for (const b of manifest.boards) sel.add(new Option(b.label || b.name, b.name));
+    const lista = manifest.boards.map((b) => [boardLabel(b), b.name]);
+    lista.sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [l, n] of lista) sel.add(new Option(l, n));
     const upd = () => {
       const f = selectedFirmware(), b = selectedBoard();
       const esp = (b?.arch || '').startsWith('esp32');
