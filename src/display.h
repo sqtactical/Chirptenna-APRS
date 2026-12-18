@@ -14,6 +14,7 @@
 namespace Display {
 void begin();
 bool present();
+bool eink();              // pantalla e-ink (Wireless Paper, T-Echo): sin avisos de quita y pon
 void update();            // llamar en cada loop(): redibuja al instante tras una pulsación, si no a 1 Hz
 void wake();              // enciende y reinicia el temporizador de apagado
 void flash(const String& title, const String& line, uint16_t ms = 2500);  // aviso con marco

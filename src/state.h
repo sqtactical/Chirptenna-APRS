@@ -45,6 +45,7 @@ struct Status {
   Heard heard[6];
   uint8_t heardN = 0;
   uint32_t lastBeaconMs = 0;
+  uint32_t beaconSentMs = 0;  // la última baliza que salió de verdad (lastBeaconMs marca también reintentos)
   String lastTx;
   SosHeard sosRx;
   // Batería baja (protección con histéresis activada): sin TX salvo el SOS propio

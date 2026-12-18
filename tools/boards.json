@@ -36,5 +36,6 @@
   {"name": "link32_s3_v1", "arch": "esp32s3"},
   {"name": "nugget_s3_lora", "arch": "esp32s3"},
   {"name": "seeed_xiao_s3", "arch": "esp32s3"},
-  {"name": "rak3312", "arch": "esp32s3"}
+  {"name": "rak3312", "arch": "esp32s3"},
+  {"name": "heltec_wireless_paper", "arch": "esp32s3", "env": "heltec-wireless-paper"}
 ]

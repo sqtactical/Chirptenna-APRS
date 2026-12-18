@@ -83,4 +83,21 @@ float course() { return gps.course.isValid() ? gps.course.deg() : 0; }
 uint8_t sats() { return gps.satellites.isValid() ? gps.satellites.value() : 0; }
 uint32_t fixAgeMs() { return gps.location.isValid() ? gps.location.age() : UINT32_MAX; }
 
+// Días desde 1970-01-01 (algoritmo de H. Hinnant, calendario gregoriano)
+static int32_t daysFromCivil(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  int32_t era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = (unsigned)(y - era * 400);
+  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + (int32_t)doe - 719468;
+}
+
+uint32_t utcEpoch() {
+  if (!gps.date.isValid() || !gps.time.isValid() || gps.date.year() < 2025 || gps.time.age() > 2000) return 0;
+  uint32_t t = (uint32_t)daysFromCivil(gps.date.year(), gps.date.month(), gps.date.day()) * 86400UL +
+               gps.time.hour() * 3600UL + gps.time.minute() * 60UL + gps.time.second();
+  return t + gps.time.age() / 1000;
+}
+
 }  // namespace Gps

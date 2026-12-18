@@ -104,6 +104,8 @@ struct Config {
     uint16_t timeout = 60;     // s, 0 = siempre encendida
     bool flip = false;
     uint8_t contrast = 255;    // brillo OLED 0-255
+    int16_t tz = 60;           // zona horaria en minutos respecto a UTC (hora en las e-ink)
+    bool dst = true;           // horario de verano europeo (último domingo de marzo a octubre)
   } display;
   struct {
     bool enabled = true;

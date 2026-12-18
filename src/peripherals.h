@@ -19,6 +19,8 @@ float speedKmh();
 float course();
 uint8_t sats();
 uint32_t fixAgeMs();
+// Hora UTC del GPS en segundos desde 1970; 0 si aún no la tiene
+uint32_t utcEpoch();
 bool present();  // ¿ha llegado alguna sentencia NMEA?
 }
 

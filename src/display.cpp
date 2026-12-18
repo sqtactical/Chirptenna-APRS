@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2
+// Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2, y e-ink (Wireless Paper, T-Echo): ver gfx_eink.cpp
 #include "lang.h"
 #include "display.h"
+#include "gfx.h"
 #include "app.h"
 #include "airtime.h"
 #include "aprs.h"
@@ -27,7 +28,7 @@ namespace Display {
 #define F_TITLE u8g2_font_helvB12_tf
 static const int W = 128, BAR = 11, ROW = 13;  // barra de estado y paso de las listas
 
-static U8G2* oled = nullptr;
+static Gfx* oled = nullptr;
 static uint32_t lastActivity = 0;
 static bool asleep = false;
 #define F_POPT u8g2_font_helvB10_tf  // título de la barra del aviso
@@ -67,7 +68,8 @@ static void titleCenter(int y, const char* s, const uint8_t* font) {
 
 static void fmtAgo(char* b, size_t n, uint32_t ms) {
   uint32_t s = (millis() - ms) / 1000;
-  if (s < 60) snprintf(b, n, "%lus", (unsigned long)s);
+  if (s < 60 && oled && oled->eink()) snprintf(b, n, "<1m");  // e-ink: sin segundos (no refresca cada uno)
+  else if (s < 60) snprintf(b, n, "%lus", (unsigned long)s);
   else if (s < 3600) snprintf(b, n, "%lum", (unsigned long)(s / 60));
   else snprintf(b, n, "%luh", (unsigned long)(s / 3600));
 }
@@ -121,7 +123,7 @@ static void statusBar() {
   int x = mw + 5;
   // GPS: icono + satélites (el icono parpadea si busca)
   if (Gps::powered()) {
-    if (Gps::hasFix() || (millis() / 500) % 2) oled->drawXBM(x, 1, 8, 8, ICON_GPS);
+    if (Gps::hasFix() || oled->eink() || (millis() / 500) % 2) oled->drawXBM(x, 1, 8, 8, ICON_GPS);
     char b[4];
     snprintf(b, sizeof(b), "%u", Gps::sats());
     text(x + 9, 0, b);
@@ -131,7 +133,7 @@ static void statusBar() {
   uint8_t un = unreadMsgs();
   if (un) {
     bool fresh = millis() - st.msgs[0].ms < 10000 && st.msgs[0].unread;
-    if (!fresh || (millis() / 500) % 2) oled->drawXBM(x, 1, 9, 7, ICON_MSG);
+    if (!fresh || oled->eink() || (millis() / 500) % 2) oled->drawXBM(x, 1, 9, 7, ICON_MSG);
     x += 11;
     if (un > 1) {
       char b[4];
@@ -546,7 +548,7 @@ static bool sosGeo(float& km, float& brg) {
 // todo lo que hace falta para dar el aviso al 112.
 static void drawSosRx(uint32_t now) {
   const SosHeard& s = st.sosRx;
-  if ((now / 500) % 2) {
+  if (oled->eink() || (now / 500) % 2) {  // la e-ink no parpadea: invertida fija
     oled->drawBox(0, 0, W, 64);
     oled->setDrawColor(0);
   }
@@ -863,7 +865,7 @@ static void menuSelect() {
     }
     case M_FLIP:
       cfg.display.flip = !cfg.display.flip;
-      oled->setDisplayRotation(cfg.display.flip ? U8G2_R2 : U8G2_R0);
+      oled->setFlip(cfg.display.flip);
       ConfigStore::save();
       break;
     case M_BLE:
@@ -890,7 +892,7 @@ static uint32_t sosResultUntil = 0;
 static bool sosOk = false;
 
 static void drawSos(uint32_t now) {
-  bool inv = (now / 400) % 2;
+  bool inv = oled->eink() || (now / 400) % 2;
   if (inv) {
     oled->drawBox(0, 0, W, 64);
     oled->setDrawColor(0);
@@ -971,6 +973,372 @@ static void pressPreview(uint8_t n, const char*& title, const char*& line) {
   }
 }
 
+#if defined(CHIRP_EINK)
+// ---------------------------------------------------------------- reloj (e-ink)
+// La hora sale del GPS (UTC). Se guarda con el millis() de entonces, así sigue valiendo aunque
+// el GPS se apague (modo ahorro). Hora local: cfg.display.tz y el horario de verano europeo.
+static uint32_t clkEpoch = 0, clkMs = 0;
+
+static void syncClock() {
+  uint32_t e = Gps::utcEpoch();
+  if (e) {
+    clkEpoch = e;
+    clkMs = millis();
+  }
+}
+
+static int32_t civilDays(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  int32_t era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = (unsigned)(y - era * 400);
+  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  return era * 146097 + (int32_t)(yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468;
+}
+
+// Último domingo de marzo/octubre a la 01:00 UTC
+static uint32_t euSwitch(int y, unsigned m) {
+  int32_t d = civilDays(y, m, 31);
+  d -= (d + 4) % 7;  // 1970-01-01 fue jueves: (días + 4) % 7 = 0 es domingo
+  return (uint32_t)d * 86400UL + 3600;
+}
+
+static uint32_t localEpoch(uint32_t ms) {
+  uint32_t t = clkEpoch + (int32_t)(ms - clkMs) / 1000;
+  int y = 1970 + t / 31556952UL;  // año aproximado; se corrige
+  while (y > 1970 && (uint32_t)civilDays(y, 1, 1) * 86400UL > t) y--;
+  while ((uint32_t)civilDays(y + 1, 1, 1) * 86400UL <= t) y++;
+  bool summer = cfg.display.dst && t >= euSwitch(y, 3) && t < euSwitch(y, 10);
+  return t + cfg.display.tz * 60L + (summer ? 3600 : 0);
+}
+
+// «14:32» si hay hora; si no, «hace 3 min»
+static void fmtWhen(char* b, size_t n, uint32_t ms) {
+  if (clkEpoch) {
+    uint32_t t = localEpoch(ms);
+    snprintf(b, n, "%02lu:%02lu", (unsigned long)(t / 3600 % 24), (unsigned long)(t / 60 % 60));
+    return;
+  }
+  uint32_t m = (millis() - ms) / 60000;
+  if (m < 60) snprintf(b, n, TR("hace %lu min", "%lu min ago"), (unsigned long)max(1UL, (unsigned long)m));
+  else snprintf(b, n, TR("hace %lu h", "%lu h ago"), (unsigned long)(m / 60));
+}
+
+// Dentro de s segundos: «14:47» si hay hora; si no, «en 12 min»
+static void fmtNext(char* b, size_t n, int s) {
+  if (clkEpoch) {
+    fmtWhen(b, n, millis() + s * 1000UL);
+    return;
+  }
+  snprintf(b, n, TR("en %d min", "in %d min"), max(1, (s + 59) / 60));
+}
+
+// ---------------------------------------------------------------- e-ink
+// Páginas principales a tamaño real (inicio, estaciones, mensajes, sistema); el resto, las del
+// OLED ampliadas debajo de la barra. Nada cambia cada segundo: así el panel solo se refresca
+// cuando pasa algo (sale una baliza, se oye una estación, llega un mensaje, se pulsa).
+#define E_R10 u8g2_font_helvR10_tf
+#define E_R12 u8g2_font_helvR12_tf
+#define E_B10 u8g2_font_helvB10_tf
+#define E_B12 u8g2_font_helvB12_tf
+#define E_B18 u8g2_font_helvB18_tf
+#define E_B24 u8g2_font_helvB24_tf
+
+static int EW() { return oled->width(); }
+static int EH() { return oled->height(); }
+static bool tall() { return EH() > 150; }  // T-Echo (200x200)
+static void eRight(int y, const char* s) { text(EW() - textW(s), y, s); }
+static void eCenter(int y, const char* s) { text((EW() - textW(s)) / 2, y, s); }
+static void eHLine(int y) { oled->drawHLine(0, y, EW()); }
+static void eDotted(int y) {
+  for (int x = 0; x < EW(); x += 2) oled->drawPixel(x, y);
+}
+
+// Etiqueta a la izquierda y valor en negrita a la derecha (más pequeño si no cabe)
+static void eRow(int y, const char* label, const char* value) {
+  oled->setFont(E_R10);
+  text(0, y + 1, label);
+  int room = EW() - textW(label) - 8;
+  oled->setFont(E_B12);
+  if (textW(value) > room) oled->setFont(E_B10);
+  eRight(y, value);
+}
+
+static int eBar() {
+  const int H = tall() ? 18 : 16;
+  oled->setFont(E_B10);
+  const char* m = modeShort();
+  int mw = textW(m) + 6;
+  oled->drawBox(0, 0, mw, H - 2);
+  oled->setDrawColor(0);
+  text(3, 1, m);
+  oled->setDrawColor(1);
+  int x = mw + 6, iy = (H - 2 - 8) / 2;
+  char b[6];
+  if (Gps::powered()) {
+    oled->drawXBM(x, iy, 8, 8, ICON_GPS);
+    snprintf(b, sizeof(b), "%u", Gps::sats());
+    text(x + 10, 1, b);
+    x += 10 + textW(b) + 6;
+  }
+  uint8_t un = unreadMsgs();
+  if (un) {
+    oled->drawXBM(x, iy, 9, 7, ICON_MSG);
+    x += 11;
+    if (un > 1) {
+      snprintf(b, sizeof(b), "%u", un);
+      text(x, 1, b);
+      x += textW(b);
+    }
+    x += 5;
+  }
+  if (Comms::bleConnected()) {
+    oled->drawXBM(x, iy, 8, 8, ICON_BT);
+    x += 12;
+  }
+  auto badge = [&](int w, bool up) {
+    if (up) oled->drawBox(x, 0, w, H - 2);
+    else oled->drawFrame(x, 0, w, H - 2);
+    oled->setDrawColor(up ? 0 : 1);
+  };
+  if (Net::wifiOn()) {
+    badge(12, Net::wifiUp());
+    oled->drawXBM(x + 2, (H - 2 - 6) / 2, 7, 6, ICON_WIFI);
+    oled->setDrawColor(1);
+    x += 15;
+  }
+  if (Net::igateOn()) {
+    badge(9, Net::igateUp());
+    oled->drawVLine(x + 4, 3, H - 8);
+    oled->drawHLine(x + 3, 3, 3);
+    oled->drawHLine(x + 3, H - 6, 3);
+    oled->setDrawColor(1);
+    x += 12;
+  }
+  int pct = Battery::percent();
+  int bx = EW() - 22;
+  oled->drawFrame(bx, 2, 19, 10);
+  oled->drawBox(bx + 19, 5, 2, 4);
+  if (pct >= 0) {
+    oled->drawBox(bx + 2, 4, (15 * pct + 50) / 100, 6);
+    snprintf(b, sizeof(b), "%d%%", pct);
+    text(bx - 3 - textW(b), 1, b);
+  }
+  eHLine(H - 1);
+  return H;
+}
+
+static void eDots(uint8_t n, uint8_t idx) {
+  int y = EH() - 4;
+  for (uint8_t i = 0; i < n; ++i) {
+    int x = EW() - (n - i) * 7;
+    if (i == idx) oled->drawBox(x, y, 5, 4);
+    else oled->drawFrame(x + 1, y + 1, 3, 3);
+  }
+}
+
+// Última y siguiente baliza
+static void eBeacons(int y, int step) {
+  char b[32], t[12];
+  if (st.beaconSentMs) fmtWhen(b, sizeof(b), st.beaconSentMs);
+  else snprintf(b, sizeof(b), "--");
+  eRow(y, TR("Última baliza", "Last beacon"), b);
+  int s = App::secondsToBeacon();
+  if (!ConfigStore::canTransmit()) snprintf(b, sizeof(b), TR("Solo escucha", "Listen only"));
+  else if (st.lowBat) snprintf(b, sizeof(b), TR("Batería baja", "Low battery"));
+  else if (s < 0) snprintf(b, sizeof(b), TR("Esperando GPS", "Waiting for GPS"));
+  else if (s == 0) snprintf(b, sizeof(b), TR("(ahora)", "(now)"));
+  else {
+    fmtNext(t, sizeof(t), s);
+    // SmartBeaconing: puede salir antes si giras o cambias de velocidad
+    bool smart = cfg.mode != OpMode::Digi && cfg.tracker.smart;
+    snprintf(b, sizeof(b), smart ? TR("(%s o al girar)", "(%s or on turn)") : "(%s)", t);
+  }
+  eRow(y + step, tall() ? TR("Siguiente", "Next") : TR("Siguiente baliza", "Next beacon"), b);
+}
+
+static void eLastHeard(int y) {
+  oled->setFont(E_R10);
+  if (!st.heardN) {
+    text(0, y, TR("Nada oído aún", "Nothing heard yet"));
+    return;
+  }
+  const Heard& h = st.heard[0];
+  char b[48], d[10], w[16];
+  fmtDist(d, sizeof(d), h.distKm);
+  fmtWhen(w, sizeof(w), h.ms);
+  if (tall()) {
+    snprintf(b, sizeof(b), TR("Oído: %s  %s", "Heard: %s  %s"), h.call, d);
+    text(0, y, b);
+    snprintf(b, sizeof(b), clkEpoch ? TR("a las %s", "at %s") : "%s", w);
+    text(0, y + 14, b);
+  } else {
+    snprintf(b, sizeof(b), TR("Oído: %s  %s  %s", "Heard: %s  %s  %s"), h.call, d, w);
+    text(0, y, b);
+  }
+}
+
+static void eHome() {
+  char b[28];
+  bool move = cfg.mode != OpMode::Digi && Gps::hasFix();
+  String callS = ConfigStore::myCall();
+  if (!tall()) {
+    oled->setFont(E_B18);
+    if (textW(callS.c_str()) > 160) oled->setFont(E_B12);
+    text(0, 20, callS.c_str());
+    oled->setFont(E_R10);
+    snprintf(b, sizeof(b), "%.3f MHz  SF%u", cfg.radio.freq, cfg.radio.sf);
+    text(0, 42, b);
+    if (move) {
+      snprintf(b, sizeof(b), "%03.0f° %s", Gps::course(), cardinal(Gps::course()));
+      eRight(42, b);
+      oled->setFont(E_B12);
+      snprintf(b, sizeof(b), "%.0f km/h", Gps::speedKmh());
+      eRight(23, b);
+    } else {
+      eRight(42, modeLong());
+    }
+    eHLine(57);
+    eBeacons(61, 17);
+    eHLine(96);
+    eLastHeard(101);
+    return;
+  }
+  oled->setFont(E_B18);
+  if (textW(callS.c_str()) > EW() - 4) oled->setFont(E_B12);
+  eCenter(24, callS.c_str());
+  oled->setFont(E_R10);
+  snprintf(b, sizeof(b), "%.3f MHz  SF%u", cfg.radio.freq, cfg.radio.sf);
+  eCenter(48, b);
+  eHLine(64);
+  if (move) {
+    oled->setFont(E_B24);
+    snprintf(b, sizeof(b), "%.0f", Gps::speedKmh());
+    text(0, 72, b);
+    int w = textW(b);
+    oled->setFont(E_R10);
+    text(w + 4, 84, "km/h");
+    snprintf(b, sizeof(b), "Alt %.0f m  %03.0f° %s", Gps::altM(), Gps::course(), cardinal(Gps::course()));
+    text(0, 104, b);
+    oled->drawCircle(172, 92, 24);
+    float a = Gps::course() * DEG_TO_RAD;
+    oled->drawTriangle(172 + 21 * sinf(a), 92 - 21 * cosf(a), 172 + 13 * sinf(a + 2.5f), 92 - 13 * cosf(a + 2.5f),
+                       172 + 13 * sinf(a - 2.5f), 92 - 13 * cosf(a - 2.5f));
+  } else {
+    oled->setFont(E_B12);
+    eCenter(78, modeLong());
+    oled->setFont(E_R10);
+    if (Gps::powered() && cfg.mode != OpMode::Digi) {
+      snprintf(b, sizeof(b), TR("Sin posición · %u satélites", "No position · %u satellites"), Gps::sats());
+      eCenter(100, b);
+    }
+  }
+  eHLine(122);
+  eBeacons(128, 18);
+  eHLine(166);
+  eLastHeard(172);
+}
+
+static void eList(int barH) {
+  char b[12];
+  oled->setFont(E_B10);
+  text(0, barH + 2, TR("Estaciones oídas", "Stations heard"));
+  snprintf(b, sizeof(b), "%u", st.heardN);
+  eRight(barH + 2, b);
+  int top = barH + 16;
+  eHLine(top);
+  oled->setFont(E_R10);
+  if (!st.heardN) {
+    eCenter(top + 20, TR("Nada oído aún", "Nothing heard yet"));
+    return;
+  }
+  int step = tall() ? 18 : 13;
+  int rows = (EH() - top - 8) / step;
+  for (uint8_t i = 0; i < st.heardN && i < rows; ++i) {
+    const Heard& h = st.heard[i];
+    int y = top + 3 + i * step;
+    char d[10], w[16];
+    text(0, y, h.call);
+    fmtDist(d, sizeof(d), h.distKm);
+    text(EW() - (tall() ? 50 : 90) - textW(d), y, d);
+    if (!tall() && h.bearing >= 0) text(EW() - 82, y, cardinal(h.bearing));
+    fmtWhen(w, sizeof(w), h.ms);
+    if (!clkEpoch) {  // sin hora: «3m» en vez de «hace 3 min», que no cabe
+      fmtAgo(w, sizeof(w), h.ms);
+    }
+    eRight(y, w);
+    if (tall() && i + 1 < st.heardN && i + 1 < rows) eDotted(y + 15);
+  }
+}
+
+static void eMsgs(int barH) {
+  const InMsg& m = st.msgs[0];
+  char b[40], w[16];
+  oled->setFont(E_B10);
+  snprintf(b, sizeof(b), TR("De %s", "From %s"), m.from);
+  text(0, barH + 2, b);
+  fmtWhen(w, sizeof(w), m.ms);
+  eRight(barH + 2, w);
+  eHLine(barH + 16);
+  oled->setFont(E_R12);
+  uint8_t maxL = tall() ? 7 : 3;
+  char lines[7][WRAP_MAX];
+  uint8_t n = wrapText(m.text, EW(), lines, maxL);
+  for (uint8_t i = 0; i < n; ++i) text(0, barH + 22 + i * 17, lines[i]);
+  int fy = EH() - 23;
+  eDotted(fy - 4);
+  oled->setFont(E_R10);
+  snprintf(b, sizeof(b), TR("1 de %u   Larga: leer", "1 of %u   Long: read"), st.msgN);
+  text(0, fy, b);
+}
+
+static void eSys(int barH) {
+  char b[32];
+  int step = tall() ? 22 : 15, y = barH + 3;
+  auto row = [&](const char* l, const char* v) {
+    oled->setFont(E_R10);
+    text(0, y, l);
+    oled->setFont(E_B10);
+    eRight(y, v);
+    y += step;
+  };
+  int pct = Battery::percent();
+  if (pct >= 0) snprintf(b, sizeof(b), "%.2f V  %d%%", Battery::volts(), pct);
+  else snprintf(b, sizeof(b), "--");
+  row(TR("Batería", "Battery"), b);
+  snprintf(b, sizeof(b), "%s  %d dBm", Radio::chipName(), (int)effPower());
+  row("Radio", b);
+  row("Bluetooth", !cfg.ble.enabled ? TR("apagado", "off") : Comms::bleConnected() ? TR("conectado", "connected") : "visible");
+  if (Net::wifiOn()) row("WiFi", Net::wifiUp() ? Net::ip().c_str() : TR("conectando", "connecting"));
+  if (Net::igateOn()) row("iGate", Net::igateUp() ? TR("conectado", "connected") : TR("conectando", "connecting"));
+  uint32_t up = millis() / 60000;
+  snprintf(b, sizeof(b), "%lu d %lu h  v%s", (unsigned long)(up / 1440), (unsigned long)(up / 60 % 24), CHIRP_FW_VERSION);
+  row(TR("Encendido", "Uptime"), b);
+}
+
+static void einkPage(Page pg, uint8_t n) {
+  oled->native(true);
+  int barH = eBar();
+  switch (pg) {
+    case P_HOME: eHome(); break;
+    case P_LIST: eList(barH); break;
+    case P_MSG: eMsgs(barH); break;
+    case P_SYS: eSys(barH); break;
+    default:
+      einkPageLayout(oled, barH);  // la página del OLED, ampliada debajo de la barra
+      switch (pg) {
+        case P_SOSRX: pageSosRx(); break;
+        case P_MOVE: pageMove(); break;
+        case P_LAST: pageLast(); break;
+        case P_DIGI: pageDigi(); break;
+        case P_WX: pageWx(); break;
+        default: pageChannel(); break;
+      }
+      oled->native(true);
+  }
+  eDots(n, pageIdx);
+}
+#endif  // CHIRP_EINK
+
 // ---------------------------------------------------------------- API
 static bool dirty = true;  // redibujar ya (tras una pulsación), sin esperar al segundo
 static uint32_t lastDraw = 0;
@@ -990,21 +1358,27 @@ void begin() {
   digitalWrite(RESET_OLED, HIGH);
   delay(20);
 #endif
-  uint8_t addr = probe(0x3C) ? 0x3C : (probe(0x3D) ? 0x3D : 0);
-  if (!addr) return;
-  const u8g2_cb_t* rot = cfg.display.flip ? U8G2_R2 : U8G2_R0;
-  if (cfg.display.type == 2) oled = new U8G2_SH1106_128X64_NONAME_F_HW_I2C(rot);
-  else oled = new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(rot);
-  oled->setI2CAddress(addr << 1);
-  oled->begin();
-  oled->setContrast(cfg.display.contrast);
-  oled->setFontPosTop();
-  oled->enableUTF8Print();
+  oled = einkBegin(cfg.display.flip);  // placas con e-ink
+  if (!oled) {
+    uint8_t addr = probe(0x3C) ? 0x3C : (probe(0x3D) ? 0x3D : 0);
+    if (!addr) return;
+    const u8g2_cb_t* rot = cfg.display.flip ? U8G2_R2 : U8G2_R0;
+    U8G2* u;
+    if (cfg.display.type == 2) u = new U8G2_SH1106_128X64_NONAME_F_HW_I2C(rot);
+    else u = new U8G2_SSD1306_128X64_NONAME_F_HW_I2C(rot);
+    u->setI2CAddress(addr << 1);
+    u->begin();
+    u->setContrast(cfg.display.contrast);
+    u->setFontPosTop();
+    u->enableUTF8Print();
+    oled = new OledGfx(u);
+  }
   lastActivity = millis();
   flash("Chirptenna", "LoRa APRS  v" CHIRP_FW_VERSION, 2000);  // CHIRP_NAME_LONG en dos líneas
 }
 
 bool present() { return oled != nullptr; }
+bool eink() { return oled && oled->eink(); }
 // en el menú y en el lector la pulsación corta no espera a la multipulsación
 bool menuOpen() { return (inMenu || inReader || inReply) && !asleep; }
 
@@ -1089,7 +1463,7 @@ void onRx(const String& call, float distKm) {
   fmtDist(d, sizeof(d), distKm);
   rxText = "RX " + call + (distKm >= 0 ? String(" ") + d : String(""));
   rxUntil = millis() + 2000;  // no despierta la pantalla: un digi recibe mucho
-  dirty = true;
+  if (!oled || !oled->eink()) dirty = true;  // e-ink: sale en la lista, sin prisa
 }
 
 // Si la pantalla estaba apagada, cualquier pulsación sólo la enciende
@@ -1103,7 +1477,8 @@ static bool consumeWake() {
 void onShortPress() {
   if (consumeWake()) return;
   if (inMenu) {
-    menuSel = (menuSel + 1) % M_COUNT;
+    do menuSel = (menuSel + 1) % M_COUNT;
+    while (oled->eink() && menuSel == M_BRIGHT);  // la e-ink no tiene brillo
     return;
   }
   if (inReply) {
@@ -1160,19 +1535,25 @@ void update() {
   uint32_t now = millis();
   bool sos = sosLeft > 0 || now < sosResultUntil || st.sosRx.alert;
   if (!dirty && now - lastDraw < (sos ? 200u : 1000u)) return;
+  bool urgent = dirty;  // tras pulsar o un aviso: la e-ink refresca ya
   dirty = false;
   lastDraw = now;
 
   if ((inMenu || inReader || inReply) && now - lastActivity > 20000) inMenu = inReader = inReply = false;  // se cierran solos
   if (msgPopup && (int32_t)(now - msgPopupUntil) >= 0) msgPopup = false;
-  if (!sos && !msgPopup && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
+  // La e-ink no se apaga: conserva la imagen sin gastar y solo refresca si algo cambia
+  if (!oled->eink() && !sos && !msgPopup && cfg.display.timeout && !asleep && now - lastActivity > cfg.display.timeout * 1000UL) {
     oled->setPowerSave(1);
     asleep = true;
     inMenu = inReader = inReply = false;
   }
   if (asleep) return;
 
+#if defined(CHIRP_EINK)
+  syncClock();
+#endif
   oled->clearBuffer();
+  oled->native(false);  // e-ink: avisos y menús con la disposición del OLED, ampliada
   if (sosLeft > 0 || now < sosResultUntil) {
     drawSos(now);
   } else if (st.sosRx.alert) {
@@ -1195,6 +1576,14 @@ void update() {
     Page p[MAX_PAGES];
     uint8_t n = pages(p);
     if (pageIdx >= n) pageIdx = 0;
+#if defined(CHIRP_EINK)
+    if (oled->eink()) {
+      einkPage(p[pageIdx], n);
+      if (urgent) oled->urgent();
+      oled->sendBuffer();
+      return;
+    }
+#endif
     statusBar();
     switch (p[pageIdx]) {
       case P_SOSRX: pageSosRx(); break;
@@ -1223,6 +1612,7 @@ void update() {
       oled->setDrawColor(1);
     }
   }
+  if (urgent) oled->urgent();
   oled->sendBuffer();
 }
 

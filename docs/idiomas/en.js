@@ -340,5 +340,13 @@ window.CHIRP_I18N.en = {
   "iGate conectado sin validar (revisa el passcode)": "iGate connected but unverified (check the passcode)",
   "iGate: conectando…": "iGate: connecting…",
   "{0} cliente(s) KISS TCP": "{0} KISS TCP client(s)",
-  "<b>Esta placa tiene también Bluetooth clásico.</b> Con la casilla marcada, el equipo es además un TNC KISS por Bluetooth clásico (SPP), con el mismo nombre: el APRSdroid oficial (protocolo KISS, conexión Bluetooth SPP) y casi cualquier app de APRS de Android se conectan por ahí. Empareja el equipo antes en los ajustes de Bluetooth del móvil.": "<b>This board also has classic Bluetooth.</b> With the box ticked, the device is also a KISS TNC over classic Bluetooth (SPP), with the same name: the official APRSdroid (KISS protocol, Bluetooth SPP connection) and almost any Android APRS app connect that way. Pair the device first in the phone's Bluetooth settings."
+  "<b>Esta placa tiene también Bluetooth clásico.</b> Con la casilla marcada, el equipo es además un TNC KISS por Bluetooth clásico (SPP), con el mismo nombre: el APRSdroid oficial (protocolo KISS, conexión Bluetooth SPP) y casi cualquier app de APRS de Android se conectan por ahí. Empareja el equipo antes en los ajustes de Bluetooth del móvil.": "<b>This board also has classic Bluetooth.</b> With the box ticked, the device is also a KISS TNC over classic Bluetooth (SPP), with the same name: the official APRSdroid (KISS protocol, Bluetooth SPP connection) and almost any Android APRS app connect that way. Pair the device first in the phone's Bluetooth settings.",
+  "Zona horaria (hora en las pantallas e-ink)": "Time zone (clock on e-ink displays)",
+  "Horario de verano europeo": "European summer time",
+  "UTC+1 (España peninsular, Baleares)": "UTC+1 (mainland Spain, Balearics)",
+  "UTC+0 (Canarias, Portugal, R. Unido)": "UTC+0 (Canaries, Portugal, UK)",
+  "UTC-3 (Argentina)": "UTC-3 (Argentina)",
+  "UTC-5 (Colombia, Perú)": "UTC-5 (Colombia, Peru)",
+  "UTC-6 (México)": "UTC-6 (Mexico)",
+  "UTC-4 (Chile, Venezuela)": "UTC-4 (Chile, Venezuela)"
 };

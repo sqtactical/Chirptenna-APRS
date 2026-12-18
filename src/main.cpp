@@ -21,6 +21,10 @@
 #include "radio.h"
 
 static void powerUpPeripherals() {
+#if defined(PIN_POWER_EN)
+  pinMode(PIN_POWER_EN, OUTPUT);  // T-Echo: alimenta e-ink, GPS, radio y sensores
+  digitalWrite(PIN_POWER_EN, HIGH);
+#endif
 #if defined(PIN_3V3_EN)
   pinMode(PIN_3V3_EN, OUTPUT);
   digitalWrite(PIN_3V3_EN, HIGH);

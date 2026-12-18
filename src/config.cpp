@@ -199,6 +199,8 @@ void toJson(JsonObject o, bool secrets) {
   s["timeout"] = cfg.display.timeout;
   s["flip"] = cfg.display.flip;
   s["contrast"] = cfg.display.contrast;
+  s["tz"] = cfg.display.tz;
+  s["dst"] = cfg.display.dst;
 
   o["ble"]["enabled"] = cfg.ble.enabled;
   o["ble"]["kiss"] = cfg.ble.kiss;
@@ -337,6 +339,8 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.display.timeout, s["timeout"]);
     setNum(cfg.display.flip, s["flip"]);
     setNum(cfg.display.contrast, s["contrast"]);
+    setNum(cfg.display.tz, s["tz"]);
+    setNum(cfg.display.dst, s["dst"]);
   }
   if (!o["ble"].isNull()) {
     setNum(cfg.ble.enabled, o["ble"]["enabled"]);

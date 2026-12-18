@@ -219,10 +219,14 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
         if esp:
             ini += "board_build.variants_dir = variants\n"
         ini += f"board_build.variant = {name}\n"
+    # Pantalla e-ink (Meshtastic la marca con USE_EINK): librería GxEPD2 y CHIRP_EINK
+    eink = re.search(r"-D\s*USE_EINK\b", ini_text) is not None
     ini += (
         f"build_flags = ${{{base}.build_flags}} -Ivariants/{name} "
-        f"-DCHIRP_BOARD_NAME=\\\"{name}\\\" {flags}\n"
+        f"-DCHIRP_BOARD_NAME=\\\"{name}\\\" {flags}{' -DCHIRP_EINK' if eink else ''}\n"
     )
+    if eink:
+        ini += f"lib_deps = ${{{base}.lib_deps}} ${{eink.lib_deps}}\n"
     with open(os.path.join(dest, "chirptenna.ini"), "w", encoding="utf-8") as out:
         out.write(ini)
     print(f"    chirptenna.ini  (board={board}, defines={defines})")

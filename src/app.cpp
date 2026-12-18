@@ -235,7 +235,7 @@ static bool digiBeacon() {
 
 bool beaconNow() {
   bool ok = (cfg.mode == OpMode::Digi) ? digiBeacon() : trackerBeacon();
-  if (ok) st.lastBeaconMs = millis();
+  if (ok) st.lastBeaconMs = st.beaconSentMs = millis();
   return ok;
 }
 
@@ -342,8 +342,11 @@ static void trackerTick() {
   }
   if (!due) return;
   // Aviso en pantalla mientras sale (a SF12 la transmisión dura un par de segundos)
-  Display::flash(TR("BALIZA", "BEACON"), TR("Enviando posición", "Sending position"), 2500);
-  Display::update();
+  // En e-ink no: serían dos refrescos seguidos; allí se ve en «Última baliza»
+  if (!Display::eink()) {
+    Display::flash(TR("BALIZA", "BEACON"), TR("Enviando posición", "Sending position"), 2500);
+    Display::update();
+  }
   if (beaconNow() && gpsSaver()) Gps::setPower(false);
 }
 
