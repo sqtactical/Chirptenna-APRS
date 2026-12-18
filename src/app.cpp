@@ -708,6 +708,14 @@ bool sendMessage(const String& to, const String& text) {
   om.to = dest;
   om.tnc2 = pkt;
   snprintf(om.id, sizeof(om.id), "%u", n);
+  const uint8_t cap = sizeof(st.sent) / sizeof(st.sent[0]);
+  uint8_t k = st.sentN < cap ? st.sentN : cap - 1;
+  for (int j = k; j > 0; --j) st.sent[j] = st.sent[j - 1];
+  strlcpy(st.sent[0].to, dest.c_str(), sizeof(st.sent[0].to));
+  strlcpy(st.sent[0].text, t.c_str(), sizeof(st.sent[0].text));
+  st.sent[0].ms = millis();
+  st.sent[0].state = OUT_SENDING;
+  st.sentN = k + 1;
   om.left = OUT_SENDS;  // 3 reenvíos y, tras el último, una espera más antes de darlo por perdido
   om.gap = OUT_FIRST_GAP_MS;
   om.nextAt = millis() + om.gap;
@@ -718,6 +726,7 @@ static void outTick() {
   if (!om.left || (int32_t)(millis() - om.nextAt) < 0) return;
   if (--om.left == 0) {  // tras el último envío ha pasado otra espera sin acuse
     Comms::log(String(TR("Sin acuse de ", "No ack from ")) + om.to + " {" + om.id + "}");
+    if (st.sentN && om.to.equalsIgnoreCase(st.sent[0].to)) st.sent[0].state = OUT_LOST;
     return;
   }
   transmit(om.tnc2, "msg");  // con solo RX o batería baja no sale, pero cuenta igual
@@ -731,6 +740,7 @@ static void outAck(const String& from, const String& id, bool rej) {
   if (!om.tnc2.length() || !from.equalsIgnoreCase(om.to) || id != om.id) return;
   om.left = 0;
   om.tnc2 = "";
+  if (st.sentN && from.equalsIgnoreCase(st.sent[0].to)) st.sent[0].state = rej ? OUT_REJECTED : OUT_ACKED;
   Display::flash(rej ? TR("RECHAZADO", "REJECTED") : TR("RECIBIDO", "RECEIVED"), from, 3000);
 }
 

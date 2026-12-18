@@ -159,6 +159,10 @@
 #if !defined(BUTTON_PIN) && defined(PIN_BUTTON1)
 #define BUTTON_PIN PIN_BUTTON1
 #endif
+// T-Deck: el botón es la pulsación de la bola
+#if !defined(BUTTON_PIN) && defined(TB_PRESS)
+#define BUTTON_PIN TB_PRESS
+#endif
 // Las variantes ESP32 de Meshtastic llaman LED_PIN al LED (las nRF52, PIN_LED1)
 #if !defined(PIN_LED1) && defined(LED_PIN)
 #define PIN_LED1 LED_PIN

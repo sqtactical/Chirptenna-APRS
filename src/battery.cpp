@@ -7,6 +7,7 @@
 #include "config.h"
 #include "peripherals.h"
 #include "pmu.h"
+#include <Wire.h>
 #if defined(CHIRP_ESP32)
 #include <hal/adc_types.h>  // ADC_ATTEN_DB_* de las variantes de Meshtastic
 #endif
@@ -33,6 +34,17 @@ void update() {
     v = Pmu::battVolts();
     return;
   }
+#if defined(T_LORA_PAGER)
+  // T-LoRa Pager: medidor de batería BQ27220 por I2C (0x55); registro 0x08 = tensión en mV
+  Wire.beginTransmission(0x55);
+  Wire.write(0x08);
+  if (Wire.endTransmission(false) == 0 && Wire.requestFrom(0x55, 2) == 2) {
+    uint16_t mv = Wire.read();
+    mv |= Wire.read() << 8;
+    if (mv > 2500 && mv < 5000) v = mv / 1000.0f;
+  }
+  return;
+#endif
 #if defined(BATTERY_PIN)
 #if defined(ADC_CTRL)
 #ifndef ADC_CTRL_ENABLED

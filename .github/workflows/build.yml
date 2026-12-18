@@ -196,11 +196,12 @@ jobs:
             | `chirptenna-aprs-rak3401_lr2021.uf2` | RAK3401 con LR2021 (variante de Jentastic) |
             | `chirptenna-aprs-nrf52_promicro_diy_tcxo.uf2` | Pro Micro DIY con SX1262 / LR1121 / SX1280 (TCXO) |
             | `chirptenna-aprs-nrf52_promicro_diy_nicerf_lr2021.uf2` | Pro Micro DIY con NiceRF LR2021 |
-            | `chirptenna-aprs-t-echo.uf2` | LilyGO T-Echo (sin pantalla: no maneja e-ink) |
-            | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (sin pantalla: no maneja TFT) |
+            | `chirptenna-aprs-t-echo.uf2` | LilyGO T-Echo (con su pantalla e-ink) |
+            | `chirptenna-aprs-heltec_mesh_node_t114.uf2` | Heltec Mesh Node T114 (con su pantalla a color) |
 
             **ESP32 y ESP32-S3** (Heltec V1–V4, LilyGO T-Beam, T3 y T3-S3, Station G1–G3, RAK11200 y
-            RAK3312, ThinkNode M2, EoRa…): `chirptenna-aprs-<placa>.factory.bin`, con WiFi e iGate.
+            RAK3312, ThinkNode M2, EoRa, Wireless Paper, Wireless Tracker, Vision Master T190, T-Deck,
+            T-LoRa Pager…): `chirptenna-aprs-<placa>.factory.bin`, con WiFi e iGate.
             Se instala desde la web (pestaña *Instalar*) o con
             `esptool.py write_flash 0x0 chirptenna-aprs-<placa>.factory.bin`.
 

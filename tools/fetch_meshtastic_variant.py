@@ -47,6 +47,8 @@ SKIP_PREFIXES = ("LV_", "LGFX", "TOUCH", "HAS_TFT", "HAS_TOUCHSCREEN", "HAS_SCRE
                  "SCREEN_", "BRIGHTNESS", "MAP_", "RAM_SIZE", "STBI", "INPUTDRIVER", "USE_PACKET_API", "CUSTOM_",
                  "PRIVATE_HW", "USE_EINK", "EINK", "ARDUINO_USB", "BOARD_HAS_PSRAM", "CORE_DEBUG", "HAS_ETHERNET",
                  "USE_PIN_BUZZER", "PIN_BUZZER", "HAS_SDCARD", "USE_SX1302", "HAS_WIFI", "HAS_BLUETOOTH")
+# "skip" de tools/boards.json: archivos de la variante que no se copian (p. ej. el variant.cpp del
+# T-LoRa Pager, que enciende el expansor con una librería de Meshtastic: ya lo hace main.cpp).
 # "defines" de tools/boards.json: lo que la variante de Meshtastic no trae. P.ej. el Pro Micro
 # DIY añade SX1280 con TXEN en P1.06 (pin 32+6 = 38; RXEN es el P0.17 del SX126x).
 
@@ -144,7 +146,7 @@ def esp32_flags(text: str, env: str = None):
 
 
 def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch: str = "nrf52840",
-          env: str = None):
+          env: str = None, skip=()):
     repo, ref = REPOS[source]
     RAW = f"https://raw.githubusercontent.com/{repo}/{ref}"
     API = f"https://api.github.com/repos/{repo}/contents"
@@ -155,7 +157,7 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
     os.makedirs(dest, exist_ok=True)
     ini_text = ""
     for f in listing:
-        if f.get("type") != "file" or f["name"] not in WANTED:
+        if f.get("type") != "file" or f["name"] not in WANTED or f["name"] in skip:
             continue
         data = http_get(f["download_url"])
         if f["name"] == "platformio.ini":
@@ -221,9 +223,16 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
         ini += f"board_build.variant = {name}\n"
     # Pantalla e-ink (Meshtastic la marca con USE_EINK): librería GxEPD2 y CHIRP_EINK
     eink = re.search(r"-D\s*USE_EINK\b", ini_text) is not None
+    # Pantalla a color por SPI (sus pines en variant.h): CHIRP_TFT, controlador propio (gfx_tft.cpp)
+    vh = ""
+    if os.path.exists(os.path.join(dest, "variant.h")):
+        with open(os.path.join(dest, "variant.h"), encoding="utf-8", errors="replace") as f:
+            vh = f.read()
+    tft = not eink and re.search(r"#define\s+(ST7735_CS|ST7789_CS|ST7789_NSS|ST7796_CS)\b", vh) is not None
+    extra = (" -DCHIRP_EINK" if eink else "") + (" -DCHIRP_TFT" if tft else "")
     ini += (
         f"build_flags = ${{{base}.build_flags}} -Ivariants/{name} "
-        f"-DCHIRP_BOARD_NAME=\\\"{name}\\\" {flags}{' -DCHIRP_EINK' if eink else ''}\n"
+        f"-DCHIRP_BOARD_NAME=\\\"{name}\\\" {flags}{extra}\n"
     )
     if eink:
         ini += f"lib_deps = ${{{base}.lib_deps}} ${{eink.lib_deps}}\n"
@@ -247,7 +256,7 @@ def main():
         with open(os.path.join(ROOT, "tools", "boards.json"), encoding="utf-8") as f:
             for b in json.load(f):
                 fetch(b["name"], b.get("path", b["name"]), b.get("defines"), b.get("repo", "meshtastic"),
-                      b.get("arch", "nrf52840"), b.get("env"))
+                      b.get("arch", "nrf52840"), b.get("env"), b.get("skip", ()))
     elif a.name:
         fetch(a.name, a.path or a.name, a.defines, a.repo, a.arch, a.env)
     else:

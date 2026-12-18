@@ -1,10 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Capa de dibujo de la pantalla: los mismos métodos que U8g2 (los que usa display.cpp), para
-// dibujar igual en el OLED (U8g2) y en las e-ink (GxEPD2, gfx_eink.cpp).
+// dibujar igual en el OLED (U8g2), en las e-ink (GxEPD2, gfx_eink.cpp) y en las pantallas a color
+// (gfx_tft.cpp).
 #pragma once
 #include <Arduino.h>
 #include <U8g2lib.h>
+
+// Colores de las pantallas a color (índices de su paleta). En el OLED y la e-ink no hacen nada:
+// se dibuja igual, en blanco y negro.
+enum : uint8_t {
+  C_BG,     // fondo
+  C_TXT,    // texto
+  C_DIM,    // texto secundario
+  C_PANEL,  // barra de estado, paneles
+  C_LINE,   // separadores
+  C_GREEN,
+  C_AMBER,
+  C_BLUE,
+  C_RED,
+  C_CYAN,
+  C_ROW,   // filas alternas de las listas
+  C_MINE,  // burbuja de los mensajes propios
+  C_COUNT
+};
 
 class Gfx {
  public:
@@ -38,6 +57,12 @@ class Gfx {
   virtual int height() { return 64; }
   // e-ink: el siguiente sendBuffer() refresca ya aunque haga poco del anterior (tras pulsar)
   virtual void urgent() {}
+  // e-ink y color: dibujar una página del OLED (de y=12 a 64) ampliada bajo una barra de barH px
+  virtual void pageLayout(int barH) { (void)barH; }
+  // Pantalla a color: color con el que dibuja setDrawColor(1) (setDrawColor(0) usa el fondo)
+  virtual bool color() { return false; }
+  virtual void setColor(uint8_t c) { (void)c; }
+  virtual void setBackground(uint8_t c) { (void)c; }
 };
 
 class OledGfx : public Gfx {
@@ -71,5 +96,5 @@ class OledGfx : public Gfx {
 
 // e-ink (solo en las placas con CHIRP_EINK): nullptr si no hay
 Gfx* einkBegin(bool flip);
-// e-ink: dibujar una página del OLED (de y=12 a 64) debajo de una barra de estado de barH px
-void einkPageLayout(Gfx* g, int barH);
+// pantalla a color (solo en las placas con CHIRP_TFT): nullptr si no hay
+Gfx* tftBegin(bool flip);

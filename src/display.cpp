@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2, y e-ink (Wireless Paper, T-Echo): ver gfx_eink.cpp
+// Interfaz OLED I2C 128x64 (SSD1306 / SH1106) con U8g2, e-ink (Wireless Paper, T-Echo: ver
+// gfx_eink.cpp) y pantallas a color (Wireless Tracker, T114, T190, T-Deck, Pager: gfx_tft.cpp)
 #include "lang.h"
 #include "display.h"
 #include "gfx.h"
@@ -15,6 +16,7 @@
 #include "platform.h"
 #include "radio.h"
 #include "state.h"
+#include "keys.h"
 #include <U8g2lib.h>
 #include <Wire.h>
 
@@ -196,7 +198,11 @@ static uint8_t pages(Page* out) {
   if (trk && Gps::powered()) out[n++] = P_MOVE;
   out[n++] = P_LAST;
   out[n++] = P_LIST;
+#if defined(CHIRP_KEYBOARD)
+  out[n++] = P_MSG;  // con teclado, siempre: desde ahí se escribe
+#else
   if (st.msgN) out[n++] = P_MSG;  // sólo si ha llegado alguno
+#endif
   if (digi && ConfigStore::canTransmit()) out[n++] = P_DIGI;
   if (Sensors::hasTemp() || Sensors::hasPress()) out[n++] = P_WX;
   out[n++] = P_CHAN;
@@ -973,8 +979,8 @@ static void pressPreview(uint8_t n, const char*& title, const char*& line) {
   }
 }
 
-#if defined(CHIRP_EINK)
-// ---------------------------------------------------------------- reloj (e-ink)
+#if defined(CHIRP_EINK) || defined(CHIRP_TFT)
+// ---------------------------------------------------------------- reloj (e-ink y color)
 // La hora sale del GPS (UTC). Se guarda con el millis() de entonces, así sigue valiendo aunque
 // el GPS se apague (modo ahorro). Hora local: cfg.display.tz y el horario de verano europeo.
 static uint32_t clkEpoch = 0, clkMs = 0;
@@ -1032,6 +1038,9 @@ static void fmtNext(char* b, size_t n, int s) {
   snprintf(b, n, TR("en %d min", "in %d min"), max(1, (s + 59) / 60));
 }
 
+#endif
+
+#if defined(CHIRP_EINK)
 // ---------------------------------------------------------------- e-ink
 // Páginas principales a tamaño real (inicio, estaciones, mensajes, sistema); el resto, las del
 // OLED ampliadas debajo de la barra. Nada cambia cada segundo: así el panel solo se refresca
@@ -1324,7 +1333,7 @@ static void einkPage(Page pg, uint8_t n) {
     case P_MSG: eMsgs(barH); break;
     case P_SYS: eSys(barH); break;
     default:
-      einkPageLayout(oled, barH);  // la página del OLED, ampliada debajo de la barra
+      oled->pageLayout(barH);  // la página del OLED, ampliada debajo de la barra
       switch (pg) {
         case P_SOSRX: pageSosRx(); break;
         case P_MOVE: pageMove(); break;
@@ -1338,6 +1347,633 @@ static void einkPage(Page pg, uint8_t n) {
   eDots(n, pageIdx);
 }
 #endif  // CHIRP_EINK
+
+#if defined(CHIRP_TFT)
+// ---------------------------------------------------------------- pantallas a color
+// Fondo oscuro y texto blanco; el color dice el estado: modo (TRK verde, DIGI ámbar, RX azul),
+// GPS, WiFi e iGate (verde conectado, gris conectando), batería, señal de cada estación (punto
+// verde/ámbar/rojo) y la siguiente baliza (verde). Inicio, estaciones, mensajes y sistema tienen
+// diseño propio para cada tamaño; el resto son las del OLED ampliadas (gfx_scaled.h).
+#define C_R08 u8g2_font_helvR08_tf
+#define C_R10 u8g2_font_helvR10_tf
+#define C_B10 u8g2_font_helvB10_tf
+#define C_B12 u8g2_font_helvB12_tf
+#define C_B18 u8g2_font_helvB18_tf
+#define C_B24 u8g2_font_helvB24_tf
+
+static int CW() { return oled->width(); }
+static int CH() { return oled->height(); }
+static bool cSmall() { return CW() <= 160; }  // Wireless Tracker (160x80)
+static bool cWide() { return CW() >= 300; }   // T190, T-Deck, Pager
+static void col(uint8_t c) { oled->setColor(c); }
+static void fill(int x, int y, int w, int h, uint8_t c) {
+  col(c);
+  oled->drawBox(x, y, w, h);
+}
+static void ctext(int x, int y, const char* s, uint8_t c) {
+  col(c);
+  text(x, y, s);
+}
+static void cright(int xr, int y, const char* s, uint8_t c) { ctext(xr - textW(s), y, s, c); }
+static uint8_t rssiCol(float r) { return r > -100 ? C_GREEN : r > -112 ? C_AMBER : C_RED; }
+static uint8_t modeCol() {
+  if (!ConfigStore::canTransmit()) return C_BLUE;
+  if (st.lowBat) return C_RED;
+  switch (cfg.mode) {
+    case OpMode::Digi: return C_AMBER;
+    case OpMode::TrackerDigi: return C_CYAN;
+    default: return C_GREEN;
+  }
+}
+
+static int cBar() {
+  const int H = cSmall() ? 13 : cWide() ? 22 : 18;
+  fill(0, 0, CW(), H, C_PANEL);
+  oled->setFont(cSmall() ? C_R08 : C_B10);
+  int ty = max(0, (H - oled->getAscent()) / 2 - 1);
+  const char* m = modeShort();
+  int mw = textW(m) + 8;
+  col(modeCol());
+  oled->drawRBox(2, 2, mw, H - 4, 3);
+  ctext(6, ty, m, C_BG);
+  int x = mw + 8, iy = (H - 8) / 2;
+  char b[6];
+  if (Gps::powered()) {
+    col(Gps::hasFix() ? C_GREEN : C_AMBER);
+    oled->drawXBM(x, iy, 8, 8, ICON_GPS);
+    snprintf(b, sizeof(b), "%u", Gps::sats());
+    ctext(x + 10, ty, b, C_TXT);
+    x += 10 + textW(b) + 6;
+  }
+  uint8_t un = unreadMsgs();
+  if (un) {
+    col(C_AMBER);
+    oled->drawXBM(x, iy + 1, 9, 7, ICON_MSG);
+    x += 11;
+    if (un > 1) {
+      snprintf(b, sizeof(b), "%u", un);
+      ctext(x, ty, b, C_AMBER);
+      x += textW(b);
+    }
+    x += 5;
+  }
+  if (Comms::bleConnected()) {
+    col(C_BLUE);
+    oled->drawXBM(x, iy, 8, 8, ICON_BT);
+    x += 12;
+  }
+  if (Net::wifiOn()) {
+    col(Net::wifiUp() ? C_GREEN : C_DIM);
+    oled->drawXBM(x, iy + 1, 7, 6, ICON_WIFI);
+    x += 11;
+  }
+  if (Net::igateOn()) {
+    col(Net::igateUp() ? C_GREEN : C_DIM);
+    oled->drawRFrame(x, iy - 2, 11, 12, 2);
+    oled->drawVLine(x + 5, iy, 8);  // «I» con remates
+    oled->drawHLine(x + 4, iy, 3);
+    oled->drawHLine(x + 4, iy + 7, 3);
+    x += 15;
+  }
+  int pct = Battery::percent();
+  int bx = CW() - 22;
+  col(C_DIM);
+  oled->drawFrame(bx, iy - 1, 18, 10);
+  oled->drawBox(bx + 18, iy + 2, 2, 4);
+  if (pct >= 0) {
+    fill(bx + 2, iy + 1, (14 * pct + 50) / 100, 6, pct > 40 ? C_GREEN : pct > 15 ? C_AMBER : C_RED);
+    snprintf(b, sizeof(b), "%d%%", pct);
+    cright(bx - 4, ty, b, C_TXT);
+  }
+  return H;
+}
+
+static void cDots(uint8_t n, uint8_t idx) {
+  int y = CH() - 5;
+  for (uint8_t i = 0; i < n; ++i) {
+    int x = CW() - (n - i) * 8 - 2;
+    if (i == idx) fill(x, y, 6, 3, C_TXT);
+    else fill(x, y, 3, 3, C_LINE);
+  }
+}
+
+static void cCompass(int cx, int cy, int r, float deg) {
+  col(C_LINE);
+  oled->drawCircle(cx, cy, r);
+  oled->drawCircle(cx, cy, r - 1);
+  col(C_DIM);
+  for (int k = 0; k < 4; ++k) {
+    float a = k * HALF_PI;
+    oled->drawBox(cx + (r - 3) * sinf(a) - 1, cy - (r - 3) * cosf(a) - 1, 2, 2);
+  }
+  float a = deg * DEG_TO_RAD, tip = r - 4, base = r * 0.5f;
+  col(C_CYAN);
+  oled->drawTriangle(cx + tip * sinf(a), cy - tip * cosf(a), cx + base * sinf(a + 2.5f), cy - base * cosf(a + 2.5f),
+                     cx + base * sinf(a - 2.5f), cy - base * cosf(a - 2.5f));
+}
+
+// Hora de la última baliza y de la siguiente (con su color); smart: «o al girar»
+static void cBeaconTimes(char* last, size_t nl, char* next, size_t nn, uint8_t& nextCol, bool& smart) {
+  if (st.beaconSentMs) fmtWhen(last, nl, st.beaconSentMs);
+  else snprintf(last, nl, "--");
+  smart = false;
+  nextCol = C_GREEN;
+  int s = App::secondsToBeacon();
+  if (!ConfigStore::canTransmit()) snprintf(next, nn, TR("Solo RX", "RX only")), nextCol = C_BLUE;
+  else if (st.lowBat) snprintf(next, nn, TR("Bat. baja", "Low bat.")), nextCol = C_RED;
+  else if (s < 0) snprintf(next, nn, TR("Sin GPS", "No GPS")), nextCol = C_AMBER;
+  else if (s == 0) snprintf(next, nn, TR("ahora", "now"));
+  else {
+    fmtNext(next, nn, s);
+    smart = cfg.mode != OpMode::Digi && cfg.tracker.smart;
+  }
+}
+
+// Dos filas: etiqueta a la izquierda (x), hora a la derecha (xr)
+static void cBeaconRows(int x, int y, int step, int xr, const uint8_t* lf, const uint8_t* vf, bool longLabel,
+                        bool hint = true) {
+  char last[16], next[16];
+  uint8_t nc;
+  bool smart;
+  cBeaconTimes(last, sizeof(last), next, sizeof(next), nc, smart);
+  oled->setFont(lf);
+  ctext(x, y + 1, TR("Última baliza", "Last beacon"), C_DIM);
+  ctext(x, y + step + 1, longLabel ? TR("Siguiente baliza", "Next beacon") : TR("Siguiente", "Next"), C_DIM);
+  oled->setFont(vf);
+  cright(xr, y, last, C_TXT);
+  int w = textW(next);
+  cright(xr, y + step, next, nc);
+  if (smart && hint) {
+    oled->setFont(longLabel ? lf : C_R08);
+    cright(xr - w - 5, y + step + (longLabel ? 1 : 4), TR("o al girar", "or on turn"), C_DIM);
+  }
+}
+
+// Última estación oída en una línea, con su punto de señal
+static void cLastHeard(int x, int y, const uint8_t* f) {
+  oled->setFont(f);
+  if (!st.heardN) {
+    ctext(x, y, TR("Nada oído aún", "Nothing heard yet"), C_DIM);
+    return;
+  }
+  const Heard& h = st.heard[0];
+  char b[64], d[10], w[16];
+  fmtDist(d, sizeof(d), h.distKm);
+  fmtWhen(w, sizeof(w), h.ms);
+  int r = max(2, oled->getAscent() / 3);
+  col(rssiCol(h.rssi));
+  oled->drawDisc(x + r, y + oled->getAscent() / 2 + 1, r);
+  if (h.bearing >= 0 && !cSmall()) snprintf(b, sizeof(b), "%s   %s %s   %s", h.call, d, cardinal(h.bearing), w);
+  else snprintf(b, sizeof(b), "%s  %s  %s", h.call, d, w);
+  ctext(x + 2 * r + 5, y, b, C_TXT);
+}
+
+// Bloque principal de los anchos (T190, T-Deck, columna izquierda del Pager): indicativo,
+// frecuencia, velocidad con brújula y las balizas
+static void cMainWide(int y0, int w, bool beaconsBelow) {
+  char b[40];
+  bool move = cfg.mode != OpMode::Digi && Gps::hasFix();
+  String callS = ConfigStore::myCall();
+  oled->setFont(C_B18);
+  ctext(6, y0 + 6, callS.c_str(), C_TXT);
+  oled->setFont(C_R10);
+  snprintf(b, sizeof(b), "%.3f MHz  SF%u  ·  %s", cfg.radio.freq, cfg.radio.sf, cfg.path[0] ? cfg.path : TR("directo", "direct"));
+  ctext(6, y0 + 30, b, C_DIM);
+  fill(0, y0 + 48, w, 1, C_LINE);
+  int y = y0 + 56;
+  if (move) {
+    oled->setFont(C_B24);
+    snprintf(b, sizeof(b), "%.0f", Gps::speedKmh());
+    ctext(6, y, b, C_CYAN);
+    int sw = textW(b);
+    oled->setFont(C_R10);
+    ctext(sw + 12, y + 14, "km/h", C_DIM);
+    snprintf(b, sizeof(b), "Alt %.0f m", Gps::altM());
+    ctext(6, y + 30, b, C_DIM);
+    cCompass(beaconsBelow ? w - 36 : w - 40, y + 22, 26, Gps::course());
+  } else {
+    oled->setFont(C_B12);
+    ctext(6, y + 2, modeLong(), modeCol());
+    oled->setFont(C_R10);
+    if (Gps::powered() && cfg.mode != OpMode::Digi) {
+      snprintf(b, sizeof(b), TR("Sin posición · %u sat.", "No position · %u sat."), Gps::sats());
+      ctext(6, y + 24, b, C_AMBER);
+    }
+  }
+  if (beaconsBelow) {
+    fill(0, y0 + 116, w, 1, C_LINE);
+    cBeaconRows(6, y0 + 124, 20, w - 8, C_R10, C_B12, false);
+  } else {
+    cBeaconRows(120, y + 2, 20, move ? w - 74 : w - 8, C_R10, C_B12, false, false);
+  }
+}
+
+// Lista de oídas: punto de señal, indicativo, distancia (y dirección) y hora; filas alternas
+static void cHeardRows(int top, int step, int rows, int x0, int x1, const uint8_t* f) {
+  oled->setFont(f);
+  int a = oled->getAscent();
+  bool dir = x1 - x0 >= 230;
+  for (uint8_t i = 0; i < st.heardN && i < rows; ++i) {
+    const Heard& h = st.heard[i];
+    int y = top + i * step;
+    if (i % 2) fill(x0, y - 2, x1 - x0, step, C_ROW);
+    col(rssiCol(h.rssi));
+    oled->drawDisc(x0 + 5, y + a / 2 + 1, a >= 9 ? 3 : 2);
+    ctext(x0 + 12, y, h.call, C_TXT);
+    char d[10], w[16];
+    fmtDist(d, sizeof(d), h.distKm);
+    int xd = x0 + (dir ? (x1 - x0) * 62 / 100 : (x1 - x0) * 70 / 100);
+    cright(xd, y, d, C_DIM);
+    if (dir && h.bearing >= 0) ctext(xd + 8, y, cardinal(h.bearing), C_DIM);
+    if (clkEpoch) fmtWhen(w, sizeof(w), h.ms);
+    else fmtAgo(w, sizeof(w), h.ms);
+    cright(x1 - 4, y, w, C_TXT);
+  }
+}
+
+static void cFooter(const char* s) {
+  fill(0, CH() - 14, CW(), 14, C_PANEL);
+  oled->setFont(C_R08);
+  ctext(6, CH() - 12, s, C_DIM);
+}
+
+static void cHome(int barH) {
+  char b[32];
+  bool move = cfg.mode != OpMode::Digi && Gps::hasFix();
+  String callS = ConfigStore::myCall();
+  if (cSmall()) {  // Wireless Tracker
+    oled->setFont(C_B12);
+    ctext(3, 16, callS.c_str(), C_TXT);
+    oled->setFont(C_B10);
+    if (move) {
+      snprintf(b, sizeof(b), "%.0f km/h", Gps::speedKmh());
+      cright(CW() - 3, 17, b, C_CYAN);
+    } else {
+      cright(CW() - 3, 17, modeLong(), modeCol());
+    }
+    oled->setFont(C_R08);
+    snprintf(b, sizeof(b), "%.3f MHz SF%u", cfg.radio.freq, cfg.radio.sf);
+    ctext(3, 33, b, C_DIM);
+    if (move) {
+      snprintf(b, sizeof(b), "%03.0f° %s", Gps::course(), cardinal(Gps::course()));
+      cright(CW() - 3, 33, b, C_DIM);
+    }
+    fill(0, 45, CW(), 1, C_LINE);
+    char last[16], next[16];
+    uint8_t nc;
+    bool smart;
+    cBeaconTimes(last, sizeof(last), next, sizeof(next), nc, smart);
+    if (!clkEpoch && st.beaconSentMs) fmtAgo(last, sizeof(last), st.beaconSentMs);  // «hace 3 min» no cabe
+    oled->setFont(C_R08);
+    ctext(3, 49, TR("Última", "Last"), C_DIM);
+    ctext(84, 49, TR("Sig.", "Next"), C_DIM);
+    oled->setFont(C_B10);
+    ctext(36, 48, last, C_TXT);
+    cright(CW() - 3, 48, next, nc);
+    fill(0, 64, CW(), 16, C_PANEL);
+    cLastHeard(2, 67, C_R08);
+    return;
+  }
+  if (!cWide()) {  // T114 (240x135)
+    oled->setFont(C_B18);
+    ctext(4, barH + 5, callS.c_str(), C_TXT);
+    oled->setFont(C_B12);
+    if (move) {
+      snprintf(b, sizeof(b), "%.0f km/h", Gps::speedKmh());
+      cright(CW() - 4, barH + 8, b, C_CYAN);
+    } else {
+      cright(CW() - 4, barH + 8, modeLong(), modeCol());
+    }
+    oled->setFont(C_R10);
+    snprintf(b, sizeof(b), "%.3f MHz  SF%u", cfg.radio.freq, cfg.radio.sf);
+    ctext(4, barH + 29, b, C_DIM);
+    if (move) {
+      snprintf(b, sizeof(b), "%03.0f° %s", Gps::course(), cardinal(Gps::course()));
+      cright(CW() - 4, barH + 29, b, C_DIM);
+    }
+    fill(0, barH + 45, CW(), 1, C_LINE);
+    cBeaconRows(4, barH + 50, 18, CW() - 4, C_R10, C_B12, true);
+    fill(0, CH() - 27, CW(), 27, C_PANEL);
+    cLastHeard(4, CH() - 21, C_R10);
+    return;
+  }
+  if (CW() >= 440) {  // Pager: a dos columnas, oídas a la derecha
+    cMainWide(barH, 236, true);
+    fill(240, barH, 1, CH() - barH - 14, C_LINE);
+    oled->setFont(C_B10);
+    ctext(250, barH + 6, TR("Estaciones oídas", "Stations heard"), C_TXT);
+    snprintf(b, sizeof(b), "%u", st.heardN);
+    cright(CW() - 8, barH + 6, b, C_DIM);
+    if (!st.heardN) {
+      oled->setFont(C_R10);
+      ctext(250, barH + 34, TR("Nada oído aún", "Nothing heard yet"), C_DIM);
+    }
+    cHeardRows(barH + 28, 21, (CH() - barH - 44) / 21, 242, CW(), C_R10);
+    cFooter(TR("Rueda: páginas   Intro: menú   M: mensajes   B: baliza", "Wheel: pages   Enter: menu   M: messages   B: beacon"));
+    return;
+  }
+  cMainWide(barH, CW(), false);
+  if (CH() >= 200) {  // T-Deck: debajo, las últimas oídas
+    fill(0, barH + 110, CW(), 1, C_LINE);
+    oled->setFont(C_B10);
+    ctext(8, barH + 116, TR("Oídas", "Heard"), C_TXT);
+    snprintf(b, sizeof(b), "%u", st.heardN);
+    cright(CW() - 8, barH + 116, b, C_DIM);
+    cHeardRows(barH + 134, 15, (CH() - 14 - barH - 134) / 15, 0, CW(), C_R10);
+    cFooter(TR("Bola: páginas   Intro: menú   M: mensajes   B: baliza", "Ball: pages   Enter: menu   M: messages   B: beacon"));
+    return;
+  }
+  // T190: abajo, la última oída y el tráfico
+  fill(0, CH() - 44, CW(), 44, C_PANEL);
+  cLastHeard(6, CH() - 39, C_R10);
+  oled->setFont(C_R10);
+  snprintf(b, sizeof(b), "RX %lu  ·  TX %lu  ·  Digi %lu", (unsigned long)st.rx, (unsigned long)st.tx, (unsigned long)st.digi);
+  ctext(20, CH() - 21, b, C_DIM);
+}
+
+static void cList(int barH) {
+  char b[8];
+  bool big = !cSmall();
+  int y = barH + (big ? 4 : 2);
+  if (big) {
+    oled->setFont(cWide() ? C_B12 : C_B10);
+    ctext(6, y, TR("Estaciones oídas", "Stations heard"), C_TXT);
+    snprintf(b, sizeof(b), "%u", st.heardN);
+    cright(CW() - 6, y, b, C_DIM);
+    y += cWide() ? 20 : 16;
+    fill(0, y - 1, CW(), 1, C_LINE);
+    y += 5;
+  }
+  if (!st.heardN) {
+    oled->setFont(big ? C_R10 : C_R08);
+    ctext(6, y + 4, TR("Nada oído aún", "Nothing heard yet"), C_DIM);
+    return;
+  }
+  int step = cSmall() ? 12 : cWide() ? (CH() >= 200 ? 20 : 16) : 15;
+  int bottom = CH() - (CW() >= 300 && CH() >= 200 ? 14 : 4);
+  cHeardRows(y, step, (bottom - y) / step, 0, CW(), cSmall() ? C_R08 : C_R10);
+}
+
+static void cMsgs(int barH) {
+  const InMsg& m = st.msgs[0];
+  char b[40], w[16];
+  bool small = cSmall();
+  int y = barH + (small ? 1 : 3);
+  oled->setFont(small ? C_R08 : C_B10);
+  snprintf(b, sizeof(b), TR("De %s", "From %s"), m.from);
+  ctext(4, y, b, C_AMBER);
+  fmtWhen(w, sizeof(w), m.ms);
+  cright(CW() - 4, y, w, C_DIM);
+  y += small ? 12 : 17;
+  fill(0, y - 2, CW(), 1, C_LINE);
+  const uint8_t* f = small ? C_R08 : cWide() ? C_B12 : C_R10;
+  oled->setFont(f);
+  int lh = oled->getAscent() + (small ? 3 : 6);
+  int maxL = (CH() - y - (small ? 2 : 18)) / lh;
+  if (maxL > 6) maxL = 6;
+  char lines[6][WRAP_MAX];
+  uint8_t n = wrapText(m.text, CW() - 8, lines, maxL);
+  col(C_TXT);
+  for (uint8_t i = 0; i < n; ++i) text(4, y + 2 + i * lh, lines[i]);
+  if (!small) {
+    oled->setFont(C_R08);
+    snprintf(b, sizeof(b), TR("1 de %u   Larga: leer", "1 of %u   Long: read"), st.msgN);
+    ctext(4, CH() - 12, b, C_DIM);
+  }
+}
+
+static void cSys(int barH) {
+  char b[32];
+  bool small = cSmall();
+  int step = small ? 11 : cWide() ? (CH() >= 200 ? 24 : 20) : 16, y = barH + (small ? 1 : 4);
+  auto row = [&](const char* l, const char* v, uint8_t c) {
+    if (y + step > CH() + 2) return;
+    oled->setFont(small ? C_R08 : C_R10);
+    ctext(4, y + 1, l, C_DIM);
+    oled->setFont(small ? C_R08 : C_B10);
+    cright(CW() - 4, y, v, c);
+    y += step;
+  };
+  int pct = Battery::percent();
+  if (pct >= 0) snprintf(b, sizeof(b), "%.2f V  %d%%", Battery::volts(), pct);
+  else snprintf(b, sizeof(b), "--");
+  row(TR("Batería", "Battery"), b, pct < 0 ? C_DIM : pct > 40 ? C_GREEN : pct > 15 ? C_AMBER : C_RED);
+  snprintf(b, sizeof(b), "%s  %d dBm", Radio::chipName(), (int)effPower());
+  row("Radio", b, C_TXT);
+  if (!cfg.ble.enabled) row("Bluetooth", TR("apagado", "off"), C_DIM);
+  else if (Comms::bleConnected()) row("Bluetooth", TR("conectado", "connected"), C_GREEN);
+  else row("Bluetooth", "visible", C_BLUE);
+  if (Net::wifiOn()) row("WiFi", Net::wifiUp() ? Net::ip().c_str() : TR("conectando", "connecting"), Net::wifiUp() ? C_GREEN : C_AMBER);
+  if (Net::igateOn()) row("iGate", Net::igateUp() ? TR("conectado", "connected") : TR("conectando", "connecting"), Net::igateUp() ? C_GREEN : C_AMBER);
+  uint32_t up = millis() / 60000;
+  snprintf(b, sizeof(b), "%lu d %lu h  v%s", (unsigned long)(up / 1440), (unsigned long)(up / 60 % 24), CHIRP_FW_VERSION);
+  row(TR("Encendido", "Uptime"), b, C_TXT);
+}
+
+#if defined(CHIRP_KEYBOARD)
+// ---------------------------------------------------------------- conversación (con teclado)
+// La página de mensajes es una conversación con una estación: recibidos a la izquierda, los
+// tuyos a la derecha en verde con su estado, y abajo el cuadro para escribir. Al escribir en
+// esta página empieza un mensaje a esa estación; Intro lo envía. Borrar con el cuadro vacío
+// pasa a «Para:» para elegir otra (o la bola/rueda recorre las conocidas).
+static bool composing = false, askTo = false;
+static char draft[68] = "", toBuf[10] = "", chatPeer[10] = "";
+
+// Estaciones con las que hay mensajes, de la más reciente a la más antigua
+static uint8_t peers(char out[][10], uint8_t max) {
+  uint8_t n = 0;
+  uint8_t i = 0, j = 0;
+  while (n < max && (i < st.msgN || j < st.sentN)) {
+    const char* c;
+    if (j >= st.sentN || (i < st.msgN && (int32_t)(st.msgs[i].ms - st.sent[j].ms) >= 0)) c = st.msgs[i++].from;
+    else c = st.sent[j++].to;
+    bool dup = false;
+    for (uint8_t k = 0; k < n; ++k) dup |= !strcasecmp(out[k], c);
+    if (!dup) strlcpy(out[n++], c, 10);
+  }
+  return n;
+}
+
+static const char* currentPeer() {
+  if (!chatPeer[0]) {
+    char p[1][10];
+    if (peers(p, 1)) strlcpy(chatPeer, p[0], sizeof(chatPeer));
+  }
+  return chatPeer;
+}
+
+struct ChatItem {
+  bool mine;
+  const char* text;
+  uint32_t ms;
+  uint8_t state;
+};
+
+// Burbujas de abajo arriba en la zona (x0..x1, top..bottom)
+static void cBubbles(int x0, int x1, int top, int bottom, const char* peer) {
+  ChatItem it[8];
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < st.msgN && n < 8; ++i)
+    if (!strcasecmp(st.msgs[i].from, peer)) it[n++] = {false, st.msgs[i].text, st.msgs[i].ms, 0};
+  for (uint8_t i = 0; i < st.sentN && n < 8; ++i)
+    if (!strcasecmp(st.sent[i].to, peer)) it[n++] = {true, st.sent[i].text, st.sent[i].ms, st.sent[i].state};
+  for (uint8_t a = 1; a < n; ++a)  // de la más nueva a la más vieja
+    for (uint8_t b = a; b > 0 && (int32_t)(it[b].ms - it[b - 1].ms) > 0; --b) {
+      ChatItem t = it[b];
+      it[b] = it[b - 1];
+      it[b - 1] = t;
+    }
+  const int pad = 5, maxW = (x1 - x0) * 78 / 100;
+  int y = bottom;
+  for (uint8_t i = 0; i < n; ++i) {
+    oled->setFont(C_R10);
+    int lh = oled->getAscent() + 5;
+    char lines[3][WRAP_MAX];
+    uint8_t nl = wrapText(it[i].text, maxW - 2 * pad, lines, 3);
+    int w = 0;
+    for (uint8_t l = 0; l < nl; ++l) w = max(w, textW(lines[l]));
+    w += 2 * pad;
+    int h = nl * lh + 2 * pad - 4, meta = 12;
+    y -= h + meta + 4;
+    if (y < top) break;
+    int x = it[i].mine ? x1 - w - 4 : x0 + 4;
+    col(it[i].mine ? C_MINE : C_PANEL);
+    oled->drawRBox(x, y, w, h, 5);
+    col(C_TXT);
+    for (uint8_t l = 0; l < nl; ++l) text(x + pad, y + pad - 2 + l * lh, lines[l]);
+    char m[24], t[12];
+    fmtWhen(t, sizeof(t), it[i].ms);
+    oled->setFont(C_R08);
+    if (!it[i].mine) {
+      ctext(x0 + 6, y + h + 2, t, C_DIM);
+      continue;
+    }
+    static const char* const ST_ES[] = {"enviando", "recibido", "rechazado", "sin acuse"};
+    static const char* const ST_EN[] = {"sending", "received", "rejected", "no ack"};
+    snprintf(m, sizeof(m), "%s  %s", t, TR(ST_ES, ST_EN)[it[i].state & 3]);
+    uint8_t c = it[i].state == OUT_ACKED ? C_GREEN : it[i].state == OUT_SENDING ? C_DIM : C_RED;
+    cright(x1 - 6, y + h + 2, m, c);
+  }
+  if (!n) {
+    oled->setFont(C_R10);
+    const char* s = peer[0] ? TR("Aún no hay mensajes con esta estación", "No messages with this station yet")
+                            : TR("Escribe para mandar un mensaje", "Type to send a message");
+    ctext(x0 + ((x1 - x0) - textW(s)) / 2, (top + bottom) / 2 - 6, s, C_DIM);
+  }
+}
+
+static void cInput(int x0, int x1, int y, const char* peer) {
+  col(composing ? C_GREEN : C_LINE);
+  oled->drawRFrame(x0 + 4, y, x1 - x0 - 8, 26, 6);
+  oled->drawRFrame(x0 + 5, y + 1, x1 - x0 - 10, 24, 5);
+  oled->setFont(C_R10);
+  char b[90];
+  if (composing && askTo) {
+    snprintf(b, sizeof(b), TR("Para: %s", "To: %s"), toBuf);
+  } else if (composing) {
+    strlcpy(b, draft, sizeof(b));
+  } else {
+    if (peer[0]) snprintf(b, sizeof(b), TR("Escribe a %s…", "Message %s…"), peer);
+    else snprintf(b, sizeof(b), TR("Escribe para empezar", "Type to start"));
+    ctext(x0 + 12, y + 6, b, C_DIM);
+    return;
+  }
+  // si no cabe, se ve el final
+  const char* s = b;
+  int room = x1 - x0 - 70;
+  while (*s && textW(s) > room) ++s;
+  int x = x0 + 12;
+  ctext(x, y + 6, s, C_TXT);
+  fill(x + textW(s) + 2, y + 5, 2, 15, C_GREEN);  // cursor
+  if (!askTo) {
+    oled->setFont(C_R08);
+    snprintf(b, sizeof(b), "%u/67", (unsigned)strlen(draft));
+    cright(x1 - 12, y + 9, b, C_DIM);
+  }
+}
+
+static void cChat(int barH) {
+  const char* peer = currentPeer();
+  char b[48];
+  for (uint8_t i = 0; i < st.msgN; ++i)  // a la vista: leídos
+    if (!strcasecmp(st.msgs[i].from, peer)) st.msgs[i].unread = false;
+  if (CW() >= 440) {  // Pager: conversaciones a la izquierda
+    char p[4][10];
+    uint8_t n = peers(p, 4);
+    fill(0, barH, 150, CH() - barH - 14, C_ROW);
+    for (uint8_t i = 0; i < n; ++i) {
+      int y = barH + 6 + i * 34;
+      bool sel = !strcasecmp(p[i], peer);
+      if (sel) fill(0, y - 4, 150, 34, C_MINE);
+      oled->setFont(C_B10);
+      ctext(8, y, p[i], C_TXT);
+      const char* last = "";
+      for (uint8_t k = 0; k < st.msgN && !last[0]; ++k)
+        if (!strcasecmp(st.msgs[k].from, p[i])) last = st.msgs[k].text;
+      for (uint8_t k = 0; k < st.sentN && !last[0]; ++k)
+        if (!strcasecmp(st.sent[k].to, p[i])) last = st.sent[k].text;
+      oled->setFont(C_R08);
+      fitEllipsis(b, sizeof(b), last, 138);
+      ctext(8, y + 15, b, C_DIM);
+    }
+    fill(150, barH, 1, CH() - barH - 14, C_LINE);
+    cBubbles(151, CW(), barH + 4, CH() - 50, peer);
+    cInput(151, CW(), CH() - 46, peer);
+    cFooter(composing ? TR("Intro: enviar   Borrar (vacío): cambiar estación   Espacio mantenido: números",
+                           "Enter: send   Backspace (empty): change station   Hold space: numbers")
+                      : TR("Escribe para responder   Rueda: páginas   Intro: nuevo", "Type to reply   Wheel: pages   Enter: new"));
+    return;
+  }
+  // T-Deck: la estación arriba
+  fill(0, barH, CW(), 22, C_PANEL);
+  oled->setFont(C_B12);
+  ctext(8, barH + 4, peer[0] ? peer : TR("Mensajes", "Messages"), C_TXT);
+  for (uint8_t i = 0; i < st.heardN; ++i)
+    if (!strcasecmp(st.heard[i].call, peer)) {
+      char d[10];
+      fmtDist(d, sizeof(d), st.heard[i].distKm);
+      snprintf(b, sizeof(b), "%s · %.0f dBm", d, st.heard[i].rssi);
+      oled->setFont(C_R08);
+      cright(CW() - 8, barH + 7, b, C_DIM);
+      break;
+    }
+  cBubbles(0, CW(), barH + 26, CH() - 48, peer);
+  cInput(0, CW(), CH() - 44, peer);
+  cFooter(composing ? TR("Intro: enviar   Borrar (vacío): cambiar estación", "Enter: send   Backspace (empty): change station")
+                    : TR("Escribe para responder   Bola ←→: conversación", "Type to reply   Ball left/right: conversation"));
+}
+#endif  // CHIRP_KEYBOARD
+
+static void colorPage(Page pg, uint8_t n) {
+  oled->native(true);
+  int barH = cBar();
+  col(C_TXT);
+  switch (pg) {
+    case P_HOME: cHome(barH); break;
+    case P_LIST: cList(barH); break;
+#if defined(CHIRP_KEYBOARD)
+    case P_MSG: cChat(barH); break;
+#else
+    case P_MSG: cMsgs(barH); break;
+#endif
+    case P_SYS: cSys(barH); break;
+    default:
+      oled->pageLayout(barH);  // la página del OLED, ampliada debajo de la barra
+      switch (pg) {
+        case P_SOSRX: col(C_RED); pageSosRx(); break;
+        case P_MOVE: pageMove(); break;
+        case P_LAST: pageLast(); break;
+        case P_DIGI: pageDigi(); break;
+        case P_WX: pageWx(); break;
+        default: pageChannel(); break;
+      }
+      oled->native(true);
+  }
+  // los indicadores de página no se tapan con el pie de las de teclado
+  bool footer = cWide() && CH() >= 200 && (pg == P_HOME || pg == P_MSG);
+  if (!footer && !(CW() >= 440 && pg == P_HOME)) cDots(n, pageIdx);
+}
+#endif  // CHIRP_TFT
 
 // ---------------------------------------------------------------- API
 static bool dirty = true;  // redibujar ya (tras una pulsación), sin esperar al segundo
@@ -1359,6 +1995,8 @@ void begin() {
   delay(20);
 #endif
   oled = einkBegin(cfg.display.flip);  // placas con e-ink
+  if (!oled) oled = tftBegin(cfg.display.flip);  // placas con pantalla a color
+  if (oled && oled->color()) oled->setContrast(cfg.display.contrast);
   if (!oled) {
     uint8_t addr = probe(0x3C) ? 0x3C : (probe(0x3D) ? 0x3D : 0);
     if (!addr) return;
@@ -1530,6 +2168,138 @@ void onLongPress() {
   }
 }
 
+// ---------------------------------------------------------------- teclado (T-Deck, Pager)
+#if defined(CHIRP_KEYBOARD)
+static void gotoPage(Page want) {
+  Page p[MAX_PAGES];
+  uint8_t n = pages(p);
+  for (uint8_t i = 0; i < n; ++i)
+    if (p[i] == want) pageIdx = i;
+}
+#endif
+
+void onKey(char c) {
+#if defined(CHIRP_KEYBOARD)
+  if (!oled) return;
+  bool was = asleep;
+  wake();
+  if (was) return;  // con la pantalla apagada, la primera tecla solo la enciende
+  if (msgPopup) {  // aviso de mensaje: a su conversación
+    msgPopupDismiss();
+    if (st.msgN) strlcpy(chatPeer, st.msgs[0].from, sizeof(chatPeer));
+    gotoPage(P_MSG);
+    return;
+  }
+  if (inMenu || inReply || inReader) {
+    if (c == '\n') onLongPress();  // Intro = elegir (la pulsación larga del botón)
+    else if (c == '\b') inMenu = inReply = inReader = false;
+    return;
+  }
+  bool printable = (uint8_t)c >= 32 && (uint8_t)c < 127;
+  if (composing && currentPage() != P_MSG) composing = false;  // se cambió de página con el botón
+  if (composing) {
+    if (askTo) {
+      size_t L = strlen(toBuf);
+      if (c == '\b') {
+        if (L) toBuf[L - 1] = 0;
+        else composing = false;
+      } else if (c == '\n') {
+        if (L) {
+          strlcpy(chatPeer, toBuf, sizeof(chatPeer));
+          askTo = false;
+        }
+      } else if (printable && c != ' ' && L < sizeof(toBuf) - 1) {
+        toBuf[L] = toupper(c);
+        toBuf[L + 1] = 0;
+      }
+      return;
+    }
+    size_t L = strlen(draft);
+    if (c == '\b') {
+      if (L) draft[L - 1] = 0;
+      else {  // borrar con el cuadro vacío: elegir otra estación
+        askTo = true;
+        strlcpy(toBuf, chatPeer, sizeof(toBuf));
+      }
+    } else if (c == '\n') {
+      if (!L) return;
+      if (App::sendMessage(chatPeer, draft)) {
+        draft[0] = 0;
+        composing = false;
+      } else {
+        flash(TR("MENSAJE", "MESSAGE"), TR("No enviado: sin TX o batería baja", "Not sent: no TX or low battery"));
+      }
+    } else if (printable && L < sizeof(draft) - 1) {
+      draft[L] = c;
+      draft[L + 1] = 0;
+    }
+    return;
+  }
+  if (currentPage() == P_MSG) {  // en la conversación, escribir empieza un mensaje
+    composing = true;
+    draft[0] = toBuf[0] = 0;
+    askTo = !currentPeer()[0];
+    if (c != '\n' && c != '\b') onKey(c);  // la primera letra ya cuenta
+    return;
+  }
+  switch (c) {
+    case 'b':
+    case 'B': onDoublePress(); break;  // baliza
+    case 'm':
+    case 'M': gotoPage(P_MSG); break;
+    case '\n':
+      inMenu = true;
+      menuSel = 0;
+      break;
+  }
+#else
+  (void)c;
+#endif
+}
+
+void onNav(int8_t dx, int8_t dy) {
+  if (!oled) return;
+  bool was = asleep;
+  wake();
+  if (was) return;
+  int d = dy ? dy : dx;
+  if (inMenu) {
+    do menuSel = (uint8_t)(((int)menuSel + M_COUNT + d) % M_COUNT);
+    while (oled->eink() && menuSel == M_BRIGHT);
+    return;
+  }
+  if (inReply) {
+    const char* q[Config::QUICK_N];
+    int k = quickList(q) + 1;
+    replySel = (uint8_t)(((int)replySel + k + d) % k);
+    return;
+  }
+  if (inReader) {
+    if (st.msgN) {
+      readIdx = (uint8_t)(((int)readIdx + st.msgN + d) % st.msgN);
+      st.msgs[readIdx].unread = false;
+    }
+    return;
+  }
+#if defined(CHIRP_KEYBOARD)
+  char p[4][10];
+  uint8_t np = peers(p, 4);
+  bool onChat = currentPage() == P_MSG;
+  if (np && ((composing && askTo) || (onChat && dx && !dy))) {  // recorrer las estaciones conocidas
+    const char* cur = (composing && askTo) ? toBuf : chatPeer;
+    int i = 0;
+    while (i < np && strcasecmp(p[i], cur)) ++i;
+    i = i >= np ? 0 : (i + np + d) % np;
+    strlcpy((composing && askTo) ? toBuf : chatPeer, p[i], 10);
+    return;
+  }
+  composing = false;  // al cambiar de página se deja el borrador (sigue ahí al volver)
+#endif
+  Page pp[MAX_PAGES];
+  int n = pages(pp);
+  pageIdx = (uint8_t)(((int)pageIdx + n + d) % n);
+}
+
 void update() {
   if (!oled) return;
   uint32_t now = millis();
@@ -1549,11 +2319,12 @@ void update() {
   }
   if (asleep) return;
 
-#if defined(CHIRP_EINK)
+#if defined(CHIRP_EINK) || defined(CHIRP_TFT)
   syncClock();
 #endif
   oled->clearBuffer();
   oled->native(false);  // e-ink: avisos y menús con la disposición del OLED, ampliada
+  if (oled->color() && (sosLeft > 0 || now < sosResultUntil || st.sosRx.alert)) oled->setColor(C_RED);
   if (sosLeft > 0 || now < sosResultUntil) {
     drawSos(now);
   } else if (st.sosRx.alert) {
@@ -1580,6 +2351,13 @@ void update() {
     if (oled->eink()) {
       einkPage(p[pageIdx], n);
       if (urgent) oled->urgent();
+      oled->sendBuffer();
+      return;
+    }
+#endif
+#if defined(CHIRP_TFT)
+    if (oled->color()) {
+      colorPage(p[pageIdx], n);
       oled->sendBuffer();
       return;
     }

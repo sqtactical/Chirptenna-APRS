@@ -254,6 +254,7 @@ function netStatus(n) {
 const ADC_MULT = {
   heltec_mesh_node_t114: 4.916, nrf52_promicro_diy_tcxo: 1.73, nrf52_promicro_diy_nicerf_lr2021: 1.73,
   rak3401_lr2021: 1.73, rak4631: 1.73, 't-echo': 2.0,
+  heltec_wireless_tracker: 5.1205, heltec_vision_master_t190: 5.047, 't-deck': 2.11,
 };
 
 async function calibrarBateria() {

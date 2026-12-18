@@ -34,9 +34,20 @@ struct InMsg {
   bool unread;
 };
 
+// Mensaje enviado desde el equipo (para la conversación en las pantallas con teclado)
+enum : uint8_t { OUT_SENDING, OUT_ACKED, OUT_REJECTED, OUT_LOST };
+struct OutMsg {
+  char to[10];
+  char text[68];
+  uint32_t ms;
+  uint8_t state;  // OUT_*
+};
+
 struct Status {
   InMsg msgs[4];   // el más reciente, el primero
   uint8_t msgN = 0;
+  OutMsg sent[4];  // el más reciente, el primero
+  uint8_t sentN = 0;
   uint32_t rx = 0, tx = 0, digi = 0, dupes = 0, gpsSkipped = 0;
   char lastDigi[12] = "";   // último indicativo repetido
   uint32_t lastDigiMs = 0;

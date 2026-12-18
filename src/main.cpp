@@ -15,6 +15,7 @@
 #include "comms.h"
 #include "config.h"
 #include "display.h"
+#include "keys.h"
 #include "net.h"
 #include "pmu.h"
 #include "peripherals.h"
@@ -36,8 +37,35 @@ static void powerUpPeripherals() {
   pinMode(VEXT_ENABLE, OUTPUT);
   digitalWrite(VEXT_ENABLE, VEXT_ON_VALUE);
 #endif
+#if defined(KB_POWERON)
+  pinMode(KB_POWERON, OUTPUT);  // T-Deck: alimenta radio, pantalla y teclado
+  digitalWrite(KB_POWERON, HIGH);
+#endif
   delay(20);
 }
+
+#if defined(USE_XL9555)
+// T-LoRa Pager: un expansor de E/S (XL9555, I2C 0x20) da corriente a la radio, el GPS, el
+// teclado... Todo encendido como en la librería de LilyGO, menos el amplificador de audio.
+static void expanderPowerUp() {
+  const uint8_t ADDR = 0x20;
+  const uint8_t on[] = {EXPANDS_DRV_EN, EXPANDS_KB_RST, EXPANDS_LORA_EN, EXPANDS_GPS_EN, EXPANDS_NFC_EN,
+                        EXPANDS_GPS_RST, EXPANDS_KB_EN, EXPANDS_GPIO_EN, EXPANDS_SD_EN};
+  uint16_t mask = 0;
+  for (uint8_t p : on) mask |= 1u << p;
+  auto wr = [&](uint8_t reg, uint8_t v) {
+    Wire.beginTransmission(ADDR);
+    Wire.write(reg);
+    Wire.write(v);
+    Wire.endTransmission();
+  };
+  wr(0x02, mask & 0xFF);  // salidas a 1
+  wr(0x03, mask >> 8);
+  wr(0x06, ~mask & 0xFF);  // y como salidas (0); el resto, entradas
+  wr(0x07, ~mask >> 8);
+  delay(50);
+}
+#endif
 
 void setup() {
   Serial.begin(115200);
@@ -49,8 +77,12 @@ void setup() {
 #else
   Wire.begin();
 #endif
+#if defined(USE_XL9555)
+  expanderPowerUp();
+#endif
   Pmu::begin();  // T-Beam: alimenta radio, GPS y OLED antes de usarlos
   Display::begin();
+  Keys::begin();
   Sensors::begin();
   Battery::begin();
   Gps::begin();
@@ -70,5 +102,6 @@ void loop() {
   Net::poll();
   Gps::poll();
   App::loop();
+  Keys::poll();
   delay(2);  // cede a FreeRTOS (en el nRF52, bajo consumo en reposo)
 }

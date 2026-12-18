@@ -23,6 +23,9 @@ void pressCount(uint8_t n);  // multipulsación en curso: n>=2 muestra qué va a
 void onShortPress();
 void onDoublePress();
 void onLongPress();
+// Placas con teclado (T-Deck, Pager): una tecla ('\n' Intro, '\b' borrar) y la bola o rueda
+void onKey(char c);
+void onNav(int8_t dx, int8_t dy);
 bool menuOpen();          // con el menú abierto la pulsación corta no espera a la doble
 
 void sosCountdown(int8_t secondsLeft);  // >0: pantalla SOS parpadeando; 0: quitarla
