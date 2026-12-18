@@ -240,7 +240,7 @@ web page itself, in the browser: pick the board, press a button and choose the p
 for the first install and for updates.}
 
 \subsection{Pick your board}
-These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED display, with \textbf{the same
+These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED or e-ink display, with \textbf{the same
 pinout}: pick the same name as in Meshtastic.
 \begin{center}
 \small
@@ -260,6 +260,7 @@ nano\_g1 / nano\_g1\_explorer & B\&Q Nano G1 and Nano G1 Explorer \\
 station\_g1 / g2 / g3 & B\&Q Station G1, G2 and G3 \\
 rak11200 / rak3312 & RAK WisBlock RAK11200 and RAK3312 \\
 thinknode\_m2 & Elecrow ThinkNode M2 \\
+heltec\_wireless\_paper & Heltec Wireless Paper (SX1262, 2.13'' e-ink) \\
 eora\_s3 / eora\_hub & CDEBYTE EoRa-S3 and EoRa Hub \\
 icarus / dreamcatcher & Icarus and Othernet Dreamcatcher \\
 bpi\_picow\_s3 / link32\_s3\_v1 & Banana Pi PicoW-S3 and Link32 S3 \\
@@ -982,6 +983,39 @@ only), \emph{No callsign: set it in the web} (when trying to switch to a transmi
 change after a restart), \emph{LOW BATTERY / TX stopped} and \emph{BATTERY / TX resumed}
 (low-battery protection), and \emph{BEACON / Sending position}, shown for about 2~s each time the
 tracker sends its automatic beacon.
+
+\subsection{E-ink display (Heltec Wireless Paper)}
+\label{sec:eink}
+The Heltec Wireless Paper has a 2.13'' \textbf{electronic ink} (e-ink) display. It works like paper: the picture stays
+without using battery, even if the device doesn't touch it. That's why some things change compared with
+the OLED:
+\begin{itemize}
+  \item \textbf{It only refreshes when something changes}: a beacon goes out, a station is heard, a
+        message arrives or you press the button. Without pressing, at most every 5~s; when you press,
+        straight away. Each refresh takes half a second and, every 10, it does a full one with a flash
+        that clears leftovers of earlier pictures.
+  \item \textbf{It doesn't switch off}: the \web{Turn display off after} setting isn't used, and
+        \emph{Brightness} isn't in the menu.
+  \item \textbf{Nothing blinks or counts seconds}: the GPS and the envelope are steady, SOS shows in
+        black without blinking, times are in minutes and the \emph{Sending position} notice isn't shown
+        (you see it in \emph{Last beacon}).
+  \item \textbf{Home, stations heard, messages and system} have their own, bigger layout. The other
+        pages, the menu and the pop-ups are the OLED ones, enlarged.
+\end{itemize}
+\begin{center}
+\includegraphics[width=0.47\linewidth]{eink-en/wp-inicio}\hspace{0.03\linewidth}%
+\includegraphics[width=0.47\linewidth]{eink-en/wp-estaciones}\\[2mm]
+\includegraphics[width=0.47\linewidth]{eink-en/wp-mensajes}\hspace{0.03\linewidth}%
+\includegraphics[width=0.47\linewidth]{eink-en/wp-sistema}
+\end{center}
+On \textbf{Home}: your callsign and the frequency; with GPS, speed and heading; \textbf{Last beacon}, the time it went out, and \textbf{Next}, the time of the next one. With
+SmartBeaconing it says \emph{or on turn}, because it goes out earlier if you turn or change speed. At the
+bottom, the last station heard. On \textbf{Stations heard}, the latest ones with their distance, direction
+and time. On \textbf{Messages}, the last one in full (long press for the reader). On \textbf{System},
+battery, radio, Bluetooth, WiFi, iGate and uptime. The bar has the WiFi and iGate boxes, as on the OLED.
+
+The \textbf{time} comes from the GPS, in local time: choose the time zone and European summer time on
+the web page, in the \web{Hardware} card, next to the display settings. Until the GPS gives the time, you'll see \emph{3 min ago} or \emph{in 12 min}.
 
 % ==================================================================
 \capitulo{The four modes}{MODES}

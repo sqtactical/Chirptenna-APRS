@@ -256,7 +256,7 @@ un fichero \texttt{.uf2} dentro. La primera vez se hace así; las siguientes, la
 …rak3401\_lr2021.uf2 & RAK3401 con LR2021 (variante de Jentastic) \\
 …nrf52\_promicro\_diy\_tcxo.uf2 & Pro Micro DIY con SX1262, LR1121 o SX1280 (TCXO) \\
 …nrf52\_promicro\_diy\_nicerf\_lr2021.uf2 & Pro Micro DIY con NiceRF LR2021 \\
-…t-echo.uf2 & LilyGO T-Echo (la e-ink no se usa) \\
+…t-echo.uf2 & LilyGO T-Echo (con su pantalla e-ink) \\
 …heltec\_mesh\_node\_t114.uf2 & Heltec Mesh Node T114 (la TFT no se usa) \\
 \bottomrule
 \end{tabularx}
@@ -846,6 +846,36 @@ solo escucha), \emph{Sin indicativo: ponlo en la web} (al intentar cambiar a un 
 Bluetooth cambiará tras reiniciar), \emph{BATERÍA BAJA / Sin transmitir} y \emph{BATERÍA / Transmite
 de nuevo} (protección de batería baja), y \emph{BALIZA / Enviando posición}, que sale unos 2~s cada vez
 que el tracker manda su baliza automática.
+
+\subsection{Pantalla e-ink (LilyGO T-Echo)}
+\label{sec:eink}
+La T-Echo lleva una pantalla de \textbf{tinta electrónica} (e-ink) de 1,54''. Funciona como el papel:
+la imagen se queda sin gastar batería, aunque el equipo no la toque. Por eso cambia algunas cosas
+respecto a la OLED:
+\begin{itemize}
+  \item \textbf{Solo se refresca cuando cambia algo}: sale una baliza, se oye una estación, llega un
+        mensaje o pulsas el botón. Sin pulsar, como mucho cada 5~s; al pulsar, al momento. Cada
+        refresco tarda medio segundo y, cada 20, hace uno completo con un parpadeo que limpia los
+        restos de imágenes anteriores.
+  \item \textbf{No se apaga}: el ajuste \web{Apagar pantalla tras} no se usa, y en el menú no está
+        \emph{Brillo}.
+  \item \textbf{Nada parpadea ni cuenta segundos}: el GPS y la carta salen fijos, el SOS sale en negro
+        sin parpadear, los tiempos van en minutos y no sale el aviso \emph{Enviando posición} (se ve en
+        \emph{Última baliza}).
+  \item \textbf{Inicio, estaciones oídas, mensajes y sistema} tienen su propio diseño, más grande. Las
+        demás páginas, el menú y los avisos son los de la OLED, ampliados.
+\end{itemize}
+\begin{center}
+\includegraphics[width=0.42\linewidth]{eink/te-inicio}\hspace{0.04\linewidth}%
+\includegraphics[width=0.42\linewidth]{eink/te-estaciones}
+\end{center}
+En \textbf{Inicio}: tu indicativo y la frecuencia; con GPS, la velocidad, la altitud y el rumbo, con
+brújula; \textbf{Última baliza}, la hora a la que salió, y \textbf{Siguiente}, la hora de la próxima.
+Con SmartBeaconing pone \emph{o al girar}, porque sale antes si giras o cambias de velocidad. Abajo, la
+última estación oída. En \textbf{Estaciones oídas}, las últimas con su distancia y la hora.
+
+La \textbf{hora} sale del GPS, en hora local: elige la zona horaria y el horario de verano europeo en
+la web, en la tarjeta \web{Hardware}, junto a los ajustes de la pantalla. Hasta que el GPS da la hora, verás \emph{hace 3 min} o \emph{en 12 min}.
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}

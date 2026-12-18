@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-"""Maquetas de las pantallas e-ink (Heltec Wireless Paper 250x122 y LilyGO T-Echo 200x200), con las
-fuentes reales de U8g2, como pantallas_oled.py. Sirven para decidir el diseño antes del firmware.
+"""Pantallas e-ink del manual (Heltec Wireless Paper 250x122 y LilyGO T-Echo 200x200), con las fuentes
+reales de U8g2, como pantallas_oled.py. Repiten la disposición de las páginas e-ink de src/display.cpp.
 
-    python tools/manual/pantallas_eink.py <u8g2_fonts.c> <carpeta_salida>
+    python tools/manual/pantallas_eink.py <u8g2_fonts.c> [--lang en]
+        ->  manual/img/eink/*.png (español) o manual/img/eink-en/*.png (inglés)
 """
 import math
 import os
@@ -13,6 +14,22 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pantallas_oled import Fuente, cargar_fuente, ICON_GPS, ICON_BT, ICON_WIFI, ICON_MSG  # noqa: E402
+
+
+LANG = "es"
+EN = {
+    "Última baliza": "Last beacon", "Siguiente baliza": "Next beacon", "Siguiente": "Next",
+    "(14:47 o al girar)": "(14:47 or on turn)", "Oído: EA4XYZ-9  12 km  14:30": "Heard: EA4XYZ-9  12 km  14:30",
+    "Oído: EA4XYZ-9  12 km": "Heard: EA4XYZ-9  12 km", "a las 14:30": "at 14:30",
+    "Estaciones oídas": "Stations heard", "SO": "SW", "De EB1QRS-7": "From EB1QRS-7",
+    "Estoy en el refugio, bajamos": "At the hut, heading down", "a las 18h. Cambio y corto": "at 6pm. Over and out",
+    "1 de 3   Larga: leer": "1 of 3   Long: read", "Batería": "Battery", "Encendido": "Uptime",
+    "conectado": "connected", "Alt 712 m  062° NE": "Alt 712 m  062° NE",
+}
+
+
+def t(s):
+    return EN.get(s, s) if LANG == "en" else s
 
 
 class Eink:
@@ -45,6 +62,7 @@ class Eink:
         self.font = self.F[f]
 
     def textW(self, s):
+        s = t(s)
         w, ult = 0, None
         for ch in s.encode("latin-1"):
             gw, gh, gx, gy, dx, _ = self.font.glifo(ch)
@@ -55,6 +73,7 @@ class Eink:
         return w
 
     def text(self, x, y, s):
+        s = t(s)
         base = y + self.font.ascent + 1
         for ch in s.encode("latin-1"):
             gw, gh, gx, gy, dx, px = self.font.glifo(ch)
@@ -179,17 +198,17 @@ def wp_mensajes(o):
     for i, l in enumerate(("Estoy en el refugio, bajamos", "a las 18h. Cambio y corto")):
         o.text(0, 38 + i * 17, l)
     o.dotted(0, 92, o.W)
-    o.setFont("R10"); o.text(0, 99, "1 de 3   Pulsa: responder")
+    o.setFont("R10"); o.text(0, 99, "1 de 3   Larga: leer")
     puntos(o, 5, 2)
 
 
 def wp_sistema(o):
     barra(o, wifi=True, igate=True)
     o.setFont("R10")
-    items = (("Batería", "3.98 V  82%"), ("Encendido", "2 d 3 h"), ("Bluetooth", "Chirptenna-1A2B"),
-             ("WiFi", "192.168.1.57"), ("iGate", "conectado, 127 subidos"), ("Firmware", "0.2.0b1"))
+    items = (("Batería", "3.98 V  82%"), ("Radio", "SX1262  22 dBm"), ("Bluetooth", "visible"),
+             ("WiFi", "192.168.1.57"), ("iGate", "conectado"), ("Encendido", "2 d 3 h  v0.2.0b1"))
     for i, (a, b) in enumerate(items):
-        y = 19 + i * 16
+        y = 19 + i * 15
         o.text(0, y, a); o.setFont("B10"); o.textRight(o.W, y, b); o.setFont("R10")
     puntos(o, 5, 4)
 
@@ -253,16 +272,22 @@ def guardar(o, ruta, k=3):
 
 
 def main():
-    src = open(sys.argv[1], encoding="latin-1").read()
-    out = sys.argv[2]
+    global LANG
+    args = sys.argv[1:]
+    if "--lang" in args:
+        i = args.index("--lang")
+        LANG = args[i + 1]
+        del args[i:i + 2]
+    src = open(args[0], encoding="latin-1").read()
+    raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    out = args[1] if len(args) > 1 else os.path.join(raiz, "manual", "img", "eink" + ("-en" if LANG == "en" else ""))
     os.makedirs(out, exist_ok=True)
     F = {k: Fuente(cargar_fuente(src, "u8g2_font_" + v)) for k, v in {
         "R10": "helvR10_tf", "R12": "helvR12_tf", "B10": "helvB10_tf", "B12": "helvB12_tf",
         "B18": "helvB18_tf", "B24": "helvB24_tf"}.items()}
     pant = {
-        "wp-inicio": (250, 122, wp_inicio), "wp-inicio-fijo": (250, 122, lambda o: wp_inicio(o, smart=False)),
-        "wp-estaciones": (250, 122, wp_estaciones), "wp-mensajes": (250, 122, wp_mensajes),
-        "wp-sistema": (250, 122, wp_sistema), "wp-reposo": (250, 122, wp_apagada),
+        "wp-inicio": (250, 122, wp_inicio), "wp-estaciones": (250, 122, wp_estaciones),
+        "wp-mensajes": (250, 122, wp_mensajes), "wp-sistema": (250, 122, wp_sistema),
         "te-inicio": (200, 200, te_inicio), "te-estaciones": (200, 200, te_estaciones),
     }
     for n, (w, h, f) in pant.items():

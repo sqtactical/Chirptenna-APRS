@@ -243,7 +243,7 @@ con el navegador: eliges la placa, pulsas un botón y escoges el puerto. Sirve i
 vez que para actualizar.}
 
 \subsection{Elige tu placa}
-Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED, con \textbf{el mismo
+Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED o e-ink, con \textbf{el mismo
 pinout}: elige el mismo nombre que en Meshtastic.
 \begin{center}
 \small
@@ -263,6 +263,7 @@ nano\_g1 / nano\_g1\_explorer & B\&Q Nano G1 y Nano G1 Explorer \\
 station\_g1 / g2 / g3 & B\&Q Station G1, G2 y G3 \\
 rak11200 / rak3312 & RAK WisBlock RAK11200 y RAK3312 \\
 thinknode\_m2 & Elecrow ThinkNode M2 \\
+heltec\_wireless\_paper & Heltec Wireless Paper (SX1262, e-ink de 2,13'') \\
 eora\_s3 / eora\_hub & CDEBYTE EoRa-S3 y EoRa Hub \\
 icarus / dreamcatcher & Icarus y Othernet Dreamcatcher \\
 bpi\_picow\_s3 / link32\_s3\_v1 & Banana Pi PicoW-S3 y Link32 S3 \\
@@ -983,6 +984,39 @@ solo escucha), \emph{Sin indicativo: ponlo en la web} (al intentar cambiar a un 
 Bluetooth cambiará tras reiniciar), \emph{BATERÍA BAJA / Sin transmitir} y \emph{BATERÍA / Transmite
 de nuevo} (protección de batería baja), y \emph{BALIZA / Enviando posición}, que sale unos 2~s cada vez
 que el tracker manda su baliza automática.
+
+\subsection{Pantalla e-ink (Heltec Wireless Paper)}
+\label{sec:eink}
+La Heltec Wireless Paper lleva una pantalla de \textbf{tinta electrónica} (e-ink) de 2,13''. Funciona como el papel:
+la imagen se queda sin gastar batería, aunque el equipo no la toque. Por eso cambia algunas cosas
+respecto a la OLED:
+\begin{itemize}
+  \item \textbf{Solo se refresca cuando cambia algo}: sale una baliza, se oye una estación, llega un
+        mensaje o pulsas el botón. Sin pulsar, como mucho cada 5~s; al pulsar, al momento. Cada
+        refresco tarda medio segundo y, cada 10, hace uno completo con un parpadeo que limpia los
+        restos de imágenes anteriores.
+  \item \textbf{No se apaga}: el ajuste \web{Apagar pantalla tras} no se usa, y en el menú no está
+        \emph{Brillo}.
+  \item \textbf{Nada parpadea ni cuenta segundos}: el GPS y la carta salen fijos, el SOS sale en negro
+        sin parpadear, los tiempos van en minutos y no sale el aviso \emph{Enviando posición} (se ve en
+        \emph{Última baliza}).
+  \item \textbf{Inicio, estaciones oídas, mensajes y sistema} tienen su propio diseño, más grande. Las
+        demás páginas, el menú y los avisos son los de la OLED, ampliados.
+\end{itemize}
+\begin{center}
+\includegraphics[width=0.47\linewidth]{eink/wp-inicio}\hspace{0.03\linewidth}%
+\includegraphics[width=0.47\linewidth]{eink/wp-estaciones}\\[2mm]
+\includegraphics[width=0.47\linewidth]{eink/wp-mensajes}\hspace{0.03\linewidth}%
+\includegraphics[width=0.47\linewidth]{eink/wp-sistema}
+\end{center}
+En \textbf{Inicio}: tu indicativo y la frecuencia; con GPS, la velocidad y el rumbo; \textbf{Última baliza}, la hora a la que salió, y \textbf{Siguiente}, la hora de la próxima.
+Con SmartBeaconing pone \emph{o al girar}, porque sale antes si giras o cambias de velocidad. Abajo, la
+última estación oída. En \textbf{Estaciones oídas}, las últimas con su distancia, dirección y hora. En \textbf{Mensajes}, el
+último entero (pulsación larga para el lector). En \textbf{Sistema}, batería, radio, Bluetooth, WiFi,
+iGate y tiempo encendido. La barra lleva los recuadros de WiFi e iGate, como en la OLED.
+
+La \textbf{hora} sale del GPS, en hora local: elige la zona horaria y el horario de verano europeo en
+la web, en la tarjeta \web{Hardware}, junto a los ajustes de la pantalla. Hasta que el GPS da la hora, verás \emph{hace 3 min} o \emph{en 12 min}.
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}
