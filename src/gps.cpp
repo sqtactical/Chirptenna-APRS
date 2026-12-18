@@ -5,6 +5,7 @@
 #include "peripherals.h"
 #include "pmu.h"
 #include <TinyGPSPlus.h>
+#include <Wire.h>
 
 #if !defined(GPS_RX_PIN) && defined(PIN_SERIAL1_RX)
 #define GPS_RX_PIN PIN_SERIAL1_RX
@@ -17,9 +18,31 @@ static TinyGPSPlus gps;
 static bool on = false;
 static bool seenNmea = false;
 
+#if defined(USE_XL9555) && defined(EXPANDS_GPS_EN)
+// T-LoRa Pager: el GPS se alimenta desde una salida del expansor XL9555 (I2C 0x20), que
+// main.cpp deja encendida al arrancar. Se cambia sólo ese bit del registro de salida.
+static void expanderGps(bool p) {
+  const uint8_t ADDR = 0x20;
+  const uint8_t reg = EXPANDS_GPS_EN < 8 ? 0x02 : 0x03;
+  const uint8_t bit = 1u << (EXPANDS_GPS_EN & 7);
+  Wire.beginTransmission(ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(ADDR, (uint8_t)1) != 1) return;
+  uint8_t v = Wire.read();
+  v = p ? (v | bit) : (v & ~bit);
+  Wire.beginTransmission(ADDR);
+  Wire.write(reg);
+  Wire.write(v);
+  Wire.endTransmission();
+}
+#endif
+
 void setPower(bool p) {
   on = p;
   Pmu::setGps(p);  // T-Beam: el GPS cuelga de un raíl del AXP
+#if defined(USE_XL9555) && defined(EXPANDS_GPS_EN)
+  expanderGps(p);
+#endif
 #if defined(PIN_GPS_EN)
   // MOSFET / pin de alimentación del GPS, igual que en Meshtastic
   digitalWrite(PIN_GPS_EN, p ? GPS_EN_ACTIVE : !GPS_EN_ACTIVE);
@@ -69,7 +92,7 @@ bool powered() { return on; }
 
 // ¿Puede la placa cortar de verdad la alimentación del GPS? (MOSFET o standby)
 bool canSwitch() {
-#if defined(PIN_GPS_EN) || defined(PIN_GPS_STANDBY)
+#if defined(PIN_GPS_EN) || defined(PIN_GPS_STANDBY) || (defined(USE_XL9555) && defined(EXPANDS_GPS_EN))
   return true;
 #else
   return Pmu::present();  // T-Beam con AXP

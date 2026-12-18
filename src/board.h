@@ -134,6 +134,11 @@
 #endif
 
 // ---------- GPS ----------
+// T-Beam 1W: la variante lo llama GPS_WAKEUP_PIN, pero es el GPS_EN_PIN de LilyGO (en alto,
+// GPS encendido): sirve para apagarlo
+#if defined(T_BEAM_1W) && defined(GPS_WAKEUP_PIN) && !defined(PIN_GPS_EN)
+#define PIN_GPS_EN GPS_WAKEUP_PIN
+#endif
 #ifndef GPS_EN_ACTIVE
 #define GPS_EN_ACTIVE HIGH
 #endif
