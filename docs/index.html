@@ -80,7 +80,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <span slot="not-allowed" data-t>Abre esta web por https.</span>
       </esp-web-install-button>
     </div>
-    <p class="hint" data-t>Si la placa está conectada a esta web, pulsa antes <b>Desconectar</b>. Si no la detecta, mantén
+    <p class="hint" data-t>Si la placa está conectada a esta web por USB, se desconecta sola al pulsar el botón. Si no la detecta, mantén
       pulsado el botón BOOT (o PRG) mientras la enchufas. Para grabarla a mano:
       <code>esptool.py write_flash 0x0 chirptenna-aprs-&lt;placa&gt;.factory.bin</code></p>
     <p><a id="dlEsp" class="button" href="#" download>Descargar firmware .factory.bin</a></p>

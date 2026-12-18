@@ -121,6 +121,9 @@ class SerialTransport {
   async close() {
     this.closed = true;
     try { await this.reader?.cancel(); } catch {}
+    // Hay que esperar a que el pipeTo suelte port.readable: si no, port.close() falla (en
+    // silencio) y el puerto queda abierto, y el instalador de ESP32 ya no puede abrirlo.
+    try { await this.pipe; } catch {}
     try { this.writer.releaseLock(); } catch {}
     try { await this.port.close(); } catch {}
   }
@@ -676,6 +679,12 @@ function espSetup(b, f) {
   espTools ??= import('https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module')
     .catch(() => { espTools = null; toast(T('No se pudo cargar el instalador de ESP32 (¿sin Internet?)'), true); });
 }
+
+// El instalador de ESP32 abre el puerto por su cuenta: si la web tiene la placa conectada por
+// USB, se desconecta al pulsar «Instalar firmware» (mientras se elige el puerto ya ha terminado).
+$('#espInstall').addEventListener('click', () => {
+  if (app.t instanceof SerialTransport) app.disconnect();
+}, true);
 
 function selectBoardFromDevice(name) {
   const sel = $('#boardSelect');
