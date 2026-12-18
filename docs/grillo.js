@@ -16,7 +16,7 @@
 
   // ---------- qué dice ----------
   const PESTANA = {
-    flash: () => ({ id: 'tab-flash', img: 'flasheo', texto: T('Elige tu placa con el mismo nombre que en Meshtastic. Si ya lleva Chirptenna APRS, «Actualizar firmware» y listo. Si no, la «Primera instalación»: doble pulsación de RESET y arrastras el .uf2.') }),
+    flash: () => ({ id: 'tab-flash', img: 'flasheo', texto: T('Elige tu placa por su dibujo o búscala por el nombre. Si ya lleva Chirptenna APRS, «Actualizar firmware» y listo. Si no, la «Primera instalación»: doble pulsación de RESET y arrastras el .uf2.') }),
     config: (con) => con
       ? { id: 'tab-config', img: 'lupa', texto: T('Lo básico es arriba: indicativo, SSID, modo y región. Lo demás viene bien de fábrica. Cuando acabes, «Guardar en el equipo».') }
       : { id: 'tab-config-sin', img: 'portatil', texto: T('Para configurar, conecta la placa con «Conectar USB» (Chrome o Edge) o «Conectar Bluetooth». Leo lo que tiene y lo cambias aquí.') },

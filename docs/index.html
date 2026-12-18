@@ -38,10 +38,31 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 <!-- ======================= INSTALAR ======================= -->
 <section id="tab-flash" class="tab active">
   <div class="card">
-    <label>Tu placa (mismo nombre que en Meshtastic / Jentastic)
+    <div class="board-head">
+      <h2>Tu placa</h2>
+      <button type="button" class="link-btn" id="boardView">Ver como lista</button>
+    </div>
+    <div id="boardPicker">
+      <div class="board-filters">
+        <div class="seg" id="boardChip" role="group">
+          <button type="button" class="on" data-v="">Todas</button><button type="button" data-v="nrf">nRF52</button><button type="button" data-v="esp">ESP32</button>
+        </div>
+        <button type="button" class="fchip" data-f="pant">Con pantalla</button>
+        <button type="button" class="fchip" data-f="c">A color</button>
+        <button type="button" class="fchip" data-f="e">E-ink</button>
+        <button type="button" class="fchip" data-f="k">Teclado</button>
+        <button type="button" class="fchip" data-f="g">GPS integrado</button>
+        <input id="boardSearch" type="search" placeholder="Buscar: T-Deck, Heltec V3, RAK…" aria-label="Buscar placa">
+      </div>
+      <p class="hint" id="boardCount"></p>
+      <div id="boardGrid"></div>
+      <p class="hint" data-t>Dibujos de las placas basados en los del <a href="https://github.com/meshtastic/web-flasher" target="_blank" rel="noopener">flasheador de Meshtastic</a> (GPL-3.0).</p>
+    </div>
+    <label id="boardListLabel" hidden>Elige la placa
       <select id="boardSelect"><option>Cargando lista…</option></select>
     </label>
-    <p class="hint nrf-only" data-t>¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>nrf52_promicro_diy_tcxo</b>. Las PCBs del <a href="https://sqtactical.github.io/mesh-configurator/" target="_blank" rel="noopener">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.</p>
+    <p class="board-chosen" id="boardChosen"></p>
+    <p class="hint nrf-only" data-t>¿Te montas el nodo? Con un Pro Micro y un E22, HT-RA62, E80 o E28, elige <b>Pro Micro DIY</b>. Las PCBs del <a href="https://sqtactical.github.io/mesh-configurator/" target="_blank" rel="noopener">Mesh Configurator</a> te dan el BOM y el montaje paso a paso.</p>
     <label>Idioma del equipo (pantalla y mensajes)
       <select id="fwLang"><option value="es">Español</option><option value="en">English</option></select>
     </label>
@@ -408,6 +429,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 <script src="idiomas/en.js"></script>
 <script src="i18n.js"></script>
 <script src="dfu.js"></script>
+<script src="placas.js"></script>
 <script src="app.js"></script>
 <script src="grillo.js"></script>
 </body>

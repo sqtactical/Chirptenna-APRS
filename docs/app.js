@@ -483,34 +483,118 @@ function toast(msg, bad) {
 // ------------------------------------------------------------------ instalar
 let manifest = null;
 
-// Nombre de cada placa en la lista (el manifest solo trae el del firmware) y qué pantalla lleva:
-// c = a color, e = e-ink, k = a color con teclado; sin letra, OLED o ninguna
-const BOARD_LABEL = {
-  rak4631: 'RAK4631 WisBlock', rak3401_lr2021: 'RAK3401 + LR2021 (Jentastic)',
-  nrf52_promicro_diy_tcxo: 'Pro Micro DIY (SX1262 / LR1121 / SX1280)',
-  nrf52_promicro_diy_nicerf_lr2021: 'Pro Micro DIY + NiceRF LR2021',
-  't-echo': ['LilyGO T-Echo', 'e'], heltec_mesh_node_t114: ['Heltec Mesh Node T114', 'c'],
-  heltec_v1: 'Heltec WiFi LoRa 32 V1', heltec_v2: 'Heltec WiFi LoRa 32 V2', heltec_v2_1: 'Heltec WiFi LoRa 32 V2.1',
-  heltec_v3: 'Heltec WiFi LoRa 32 V3', heltec_v4: 'Heltec WiFi LoRa 32 V4',
-  tlora_v1: 'LilyGO T-LoRa V1', tlora_v1_3: 'LilyGO T-LoRa V1.3', tlora_v2: 'LilyGO T-LoRa V2',
-  tlora_v2_1_16: 'LilyGO T3 V2.1 1.6', tlora_v2_1_18: 'LilyGO T3 V2.1 1.8 (SX1280)', tlora_t3s3_v1: 'LilyGO T3-S3',
-  tbeam: 'LilyGO T-Beam v1.x', tbeam_v07: 'LilyGO T-Beam v0.7', tbeam_s3_core: 'LilyGO T-Beam S3 Core',
-  t_beam_1w: 'LilyGO T-Beam 1W', nano_g1: 'B&Q Nano G1', nano_g1_explorer: 'B&Q Nano G1 Explorer',
-  station_g1: 'B&Q Station G1', station_g2: 'B&Q Station G2', station_g3: 'B&Q Station G3',
-  rak11200: 'RAK11200 WisBlock', rak3312: 'RAK3312 WisBlock', thinknode_m2: 'Elecrow ThinkNode M2',
-  eora_s3: 'CDEBYTE EoRa-S3', eora_hub: 'CDEBYTE EoRa Hub', icarus: 'Icarus', dreamcatcher: 'Othernet Dreamcatcher',
-  bpi_picow_s3: 'Banana Pi PicoW-S3', link32_s3_v1: 'Link32 S3', nugget_s3_lora: 'Nugget S3 LoRa',
-  seeed_xiao_s3: 'Seeed XIAO ESP32-S3', heltec_wireless_paper: ['Heltec Wireless Paper', 'e'],
-  heltec_wireless_tracker: ['Heltec Wireless Tracker V1.1', 'c'], heltec_wireless_tracker_v2: ['Heltec Wireless Tracker V2', 'c'],
-  heltec_vision_master_t190: ['Heltec Vision Master T190', 'c'], 't-deck': ['LilyGO T-Deck', 'k'],
-  'tlora-pager': ['LilyGO T-LoRa Pager', 'k'],
+// Cada placa: [nombre, pantalla, GPS integrado]. Pantalla: o = OLED, e = e-ink, c = a color,
+// k = a color con teclado, '' = sin pantalla. El manifest solo trae el nombre del firmware.
+const BOARD_INFO = {
+  rak4631: ['RAK4631 WisBlock', '', 0], rak3401_lr2021: ['RAK3401 + LR2021 (Jentastic)', '', 0],
+  nrf52_promicro_diy_tcxo: ['Pro Micro DIY (SX1262 / LR1121 / SX1280)', '', 0],
+  nrf52_promicro_diy_nicerf_lr2021: ['Pro Micro DIY + NiceRF LR2021', '', 0],
+  't-echo': ['LilyGO T-Echo', 'e', 1], heltec_mesh_node_t114: ['Heltec Mesh Node T114', 'c', 0],
+  heltec_v1: ['Heltec WiFi LoRa 32 V1', 'o', 0], heltec_v2: ['Heltec WiFi LoRa 32 V2', 'o', 0],
+  heltec_v2_1: ['Heltec WiFi LoRa 32 V2.1', 'o', 0], heltec_v3: ['Heltec WiFi LoRa 32 V3', 'o', 0],
+  heltec_v4: ['Heltec WiFi LoRa 32 V4', 'o', 0],
+  tlora_v1: ['LilyGO T-LoRa V1', 'o', 0], tlora_v1_3: ['LilyGO T-LoRa V1.3', 'o', 0], tlora_v2: ['LilyGO T-LoRa V2', 'o', 0],
+  tlora_v2_1_16: ['LilyGO T3 V2.1 1.6', 'o', 0], tlora_v2_1_18: ['LilyGO T3 V2.1 1.8 (SX1280)', 'o', 0],
+  tlora_t3s3_v1: ['LilyGO T3-S3', 'o', 0],
+  tbeam: ['LilyGO T-Beam v1.x', 'o', 1], tbeam_v07: ['LilyGO T-Beam v0.7', 'o', 1],
+  tbeam_s3_core: ['LilyGO T-Beam S3 Core', 'o', 1], t_beam_1w: ['LilyGO T-Beam 1W', 'o', 1],
+  nano_g1: ['B&Q Nano G1', 'o', 0], nano_g1_explorer: ['B&Q Nano G1 Explorer', 'o', 0],
+  station_g1: ['B&Q Station G1', 'o', 0], station_g2: ['B&Q Station G2', 'o', 0], station_g3: ['B&Q Station G3', 'o', 0],
+  rak11200: ['RAK11200 WisBlock', '', 0], rak3312: ['RAK3312 WisBlock', '', 0], thinknode_m2: ['Elecrow ThinkNode M2', 'o', 0],
+  eora_s3: ['CDEBYTE EoRa-S3', 'o', 0], eora_hub: ['CDEBYTE EoRa Hub', 'o', 0], icarus: ['Icarus', 'o', 0],
+  dreamcatcher: ['Othernet Dreamcatcher', '', 0], bpi_picow_s3: ['Banana Pi PicoW-S3', '', 0],
+  link32_s3_v1: ['Link32 S3', 'o', 0], nugget_s3_lora: ['Nugget S3 LoRa', 'o', 0], seeed_xiao_s3: ['Seeed XIAO ESP32-S3', '', 0],
+  heltec_wireless_paper: ['Heltec Wireless Paper', 'e', 0],
+  heltec_wireless_tracker: ['Heltec Wireless Tracker V1.1', 'c', 1], heltec_wireless_tracker_v2: ['Heltec Wireless Tracker V2', 'c', 1],
+  heltec_vision_master_t190: ['Heltec Vision Master T190', 'c', 0], 't-deck': ['LilyGO T-Deck', 'k', 0],
+  'tlora-pager': ['LilyGO T-LoRa Pager', 'k', 1],
 };
+const boardInfo = (b) => BOARD_INFO[b.name] || [b.label || b.name, '', 0];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// En la lista: el nombre y, si la tiene, qué pantalla especial lleva
 function boardLabel(b) {
   if (b.label) return b.label;
-  const [n, k] = [].concat(BOARD_LABEL[b.name] || b.name);
+  const [n, k] = boardInfo(b);
   const tag = { c: T('pantalla a color'), e: T('pantalla e-ink'), k: T('pantalla a color y teclado') }[k];
   return tag ? `${n} · ${tag}` : n;
+}
+
+function boardTags(b) {
+  const [, k, gps] = boardInfo(b);
+  const t = [[ESP_CHIP[b.arch] || 'nRF52', '']];
+  if (k === 'o') t.push(['OLED', '']);
+  if (k === 'e') t.push([T('E-ink'), 't-e']);
+  if (k === 'c' || k === 'k') t.push([T('A color'), 't-c']);
+  if (k === 'k') t.push([T('Teclado'), 't-k']);
+  if (gps) t.push(['GPS', 't-g']);
+  return t.map(([x, c]) => `<span class="${c}">${x}</span>`).join('');
+}
+
+// Cuadrícula de placas con su dibujo, filtros y buscador. Elegir una cambia el <select> (que sigue
+// siendo el que manda) y lanza su «change». «Ver como lista» deja solo el <select>; se recuerda.
+const boardFilter = { chip: '', f: new Set(), q: '' };
+function boardPasses(b) {
+  const [n, k, gps] = boardInfo(b), f = boardFilter.f, esp = (b.arch || '').startsWith('esp32');
+  if (boardFilter.chip === 'nrf' && esp) return false;
+  if (boardFilter.chip === 'esp' && !esp) return false;
+  if (f.has('pant') && !k) return false;
+  if (f.has('c') && k !== 'c' && k !== 'k') return false;
+  if (f.has('e') && k !== 'e') return false;
+  if (f.has('k') && k !== 'k') return false;
+  if (f.has('g') && !gps) return false;
+  const q = boardFilter.q.trim().toLowerCase();
+  return !q || `${n} ${b.name}`.toLowerCase().includes(q);
+}
+function renderBoardGrid() {
+  if (!manifest) return;
+  const cur = $('#boardSelect').value, vis = manifest.boards.filter(boardPasses);
+  $('#boardCount').textContent = T('{0} de {1} placas', vis.length, manifest.boards.length);
+  const grupos = [[false, T('nRF52840')], [true, T('ESP32 y ESP32-S3 · WiFi e iGate')]];
+  let h = '';
+  for (const [esp, tit] of grupos) {
+    const l = vis.filter((b) => (b.arch || '').startsWith('esp32') === esp)
+      .sort((a, b) => boardInfo(a)[0].localeCompare(boardInfo(b)[0]));
+    if (!l.length) continue;
+    h += `<div class="board-group">${tit}</div><div class="board-grid">` + l.map((b) =>
+      `<button type="button" class="board-card" data-board="${b.name}" aria-pressed="${b.name === cur}">` +
+      `${PLACA_SVG(b.name)}<b>${esc(boardInfo(b)[0])}</b><span class="board-tags">${boardTags(b)}</span></button>`).join('') + '</div>';
+  }
+  $('#boardGrid').innerHTML = h || `<p class="hint">${T('Ninguna placa cumple los filtros.')}</p>`;
+  const b = selectedBoard();
+  $('#boardChosen').innerHTML = b && !$('#boardPicker').hidden ? T('Elegida: <b>{0}</b>', esc(boardInfo(b)[0])) : '';
+}
+function setBoardView(lista) {
+  $('#boardPicker').hidden = lista;
+  $('#boardListLabel').hidden = !lista;
+  $('#boardView').textContent = lista ? T('Ver con dibujos') : T('Ver como lista');
+  try { localStorage.setItem('vistaPlacas', lista ? 'lista' : 'dibujos'); } catch { /* sin almacenamiento */ }
+  renderBoardGrid();
+}
+function initBoardGrid() {
+  $('#boardGrid').addEventListener('click', (e) => {
+    const c = e.target.closest('.board-card');
+    if (!c) return;
+    $('#boardSelect').value = c.dataset.board;
+    $('#boardSelect').dispatchEvent(new Event('change'));
+    try { localStorage.setItem('placa', c.dataset.board); } catch { /* sin almacenamiento */ }
+  });
+  $$('#boardChip button').forEach((btn) => btn.addEventListener('click', () => {
+    boardFilter.chip = btn.dataset.v;
+    $$('#boardChip button').forEach((x) => x.classList.toggle('on', x === btn));
+    renderBoardGrid();
+  }));
+  $$('.fchip').forEach((btn) => btn.addEventListener('click', () => {
+    const f = boardFilter.f, k = btn.dataset.f;
+    f.has(k) ? f.delete(k) : f.add(k);
+    btn.classList.toggle('on', f.has(k));
+    renderBoardGrid();
+  }));
+  $('#boardSearch').addEventListener('input', (e) => { boardFilter.q = e.target.value; renderBoardGrid(); });
+  $('#boardView').addEventListener('click', () => setBoardView(!$('#boardPicker').hidden));
+  let v = null;
+  try { v = localStorage.getItem('vistaPlacas'); } catch { /* sin almacenamiento */ }
+  setBoardView(v === 'lista');
 }
 
 function selectedBoard() {
@@ -533,6 +617,9 @@ async function loadBoards() {
     const lista = manifest.boards.map((b) => [boardLabel(b), b.name]);
     lista.sort((a, b) => a[0].localeCompare(b[0]));
     for (const [l, n] of lista) sel.add(new Option(l, n));
+    let guardada = null;
+    try { guardada = localStorage.getItem('placa'); } catch { /* sin almacenamiento */ }
+    if (guardada && manifest.boards.some((b) => b.name === guardada)) sel.value = guardada;
     const upd = () => {
       const f = selectedFirmware(), b = selectedBoard();
       const esp = (b?.arch || '').startsWith('esp32');
@@ -547,9 +634,14 @@ async function loadBoards() {
         $('#dlLink').textContent = T('No hay firmware en ese idioma para esta placa');
       }
     };
-    sel.addEventListener('change', upd);
+    sel.addEventListener('change', () => {
+      upd();
+      renderBoardGrid();
+      try { localStorage.setItem('placa', sel.value); } catch { /* sin almacenamiento */ }
+    });
     $('#fwLang').addEventListener('change', upd);
     upd();
+    initBoardGrid();
   } catch {
     sel.innerHTML = `<option>${T('No hay firmware publicado todavía')}</option>`;
     $('#dlLink').removeAttribute('href');
