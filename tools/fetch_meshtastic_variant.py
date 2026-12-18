@@ -159,7 +159,6 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
           env: str = None, skip=()):
     repo, ref = REPOS[source]
     RAW = f"https://raw.githubusercontent.com/{repo}/{ref}"
-    API = f"https://api.github.com/repos/{repo}/contents"
     esp = arch.startswith("esp32")
     print(f"==> {name}  ({repo}: variants/{arch}/{path})")
     dest = os.path.join(ROOT, "variants", name)
@@ -189,21 +188,34 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
     if not found:
         sys.exit(f"No encuentro la variante variants/{arch}/{path} en {repo}")
     # Cabeceras compartidas que la variante incluye por un -I a otra carpeta (p. ej.
-    # station_common.h de variants/esp32s3/station-common): se copian junto a variant.h
+    # station_common.h de variants/esp32s3/station-common): los #include "x.h" que no están en
+    # la carpeta se buscan en esas otras (por raw, sin la API) y se copian junto a variant.h
     own = f"variants/{arch}/{path}"
-    for inc in sorted(set(re.findall(r"-I\s*(variants/[\w./-]+)", ini_text))):
-        inc = inc.rstrip("/")
-        if inc == own:
+    dirs = [d.rstrip("/") for d in sorted(set(re.findall(r"-I\s*(variants/[\w./-]+)", ini_text)))]
+    dirs = [d for d in dirs if d != own]
+    pending = []
+    for fname in os.listdir(dest):
+        if fname.endswith((".h", ".cpp")):
+            with open(os.path.join(dest, fname), encoding="utf-8", errors="replace") as fh:
+                pending += re.findall(r'#\s*include\s+"([\w.-]+\.h)"', fh.read())
+    seen = set()
+    while pending:
+        h = pending.pop()
+        if h in seen or os.path.exists(os.path.join(dest, h)):
             continue
-        try:
-            shared = json.loads(http_get(f"{API}/{inc}?ref={ref}"))
-        except urllib.error.HTTPError:
-            continue
-        for f in shared:
-            if f.get("type") == "file" and f["name"].endswith(".h") and not os.path.exists(os.path.join(dest, f["name"])):
-                with open(os.path.join(dest, f["name"]), "wb") as out:
-                    out.write(http_get(f["download_url"]))
-                print(f"    {f['name']}  (de {inc})")
+        seen.add(h)
+        for inc in dirs:
+            try:
+                data = http_get(f"{RAW}/{inc}/{h}")
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    continue
+                raise
+            with open(os.path.join(dest, h), "wb") as out:
+                out.write(data)
+            print(f"    {h}  (de {inc})")
+            pending += re.findall(r'#\s*include\s+"([\w.-]+\.h)"', data.decode("utf-8", "replace"))
+            break
 
     if esp:
         env_name, board, defines = esp32_flags(ini_text, env)
