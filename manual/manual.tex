@@ -257,7 +257,7 @@ un fichero \texttt{.uf2} dentro. La primera vez se hace así; las siguientes, la
 …nrf52\_promicro\_diy\_tcxo.uf2 & Pro Micro DIY con SX1262, LR1121 o SX1280 (TCXO) \\
 …nrf52\_promicro\_diy\_nicerf\_lr2021.uf2 & Pro Micro DIY con NiceRF LR2021 \\
 …t-echo.uf2 & LilyGO T-Echo (con su pantalla e-ink) \\
-…heltec\_mesh\_node\_t114.uf2 & Heltec Mesh Node T114 (la TFT no se usa) \\
+…heltec\_mesh\_node\_t114.uf2 & Heltec Mesh Node T114 (con su pantalla a color) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -876,6 +876,26 @@ Con SmartBeaconing pone \emph{o al girar}, porque sale antes si giras o cambias 
 
 La \textbf{hora} sale del GPS, en hora local: elige la zona horaria y el horario de verano europeo en
 la web, en la tarjeta \web{Hardware}, junto a los ajustes de la pantalla. Hasta que el GPS da la hora, verás \emph{hace 3 min} o \emph{en 12 min}.
+
+\subsection{Pantalla a color (Heltec T114)}
+\label{sec:color}
+La T114 lleva una pantalla a color (TFT) de 1,14'' y 240x135 puntos. Funciona como la OLED: se apaga
+tras el tiempo de \web{Apagar pantalla tras}, se enciende con el botón y \emph{Brillo}, en el menú,
+regula la luz. Lo que cambia:
+\begin{itemize}
+  \item \textbf{Inicio, estaciones oídas, mensajes y sistema} tienen su propio diseño, más grande. Las
+        demás páginas, el menú y los avisos son los de la OLED, ampliados.
+  \item \textbf{Colores}: la etiqueta del modo es verde en tracker, ámbar en digi, cian en tracker y
+        digi, azul si no transmite y roja con la batería baja. Cada estación oída lleva un punto con su
+        señal: verde por encima de $-$100~dBm, ámbar hasta $-$112~dBm y rojo por debajo. La batería va en
+        verde, ámbar (por debajo del 40~\%) o rojo (por debajo del 15~\%), y el SOS sale en rojo.
+  \item \textbf{La hora del GPS}, como en la e-ink (sección~\ref{sec:eink}): \emph{Última baliza 14:32}
+        y \emph{Siguiente 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=3.6cm]{color/t114-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=3.6cm]{color/t114-lista}
+\end{center}
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}

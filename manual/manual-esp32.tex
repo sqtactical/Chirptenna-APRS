@@ -243,7 +243,7 @@ con el navegador: eliges la placa, pulsas un botón y escoges el puerto. Sirve i
 vez que para actualizar.}
 
 \subsection{Elige tu placa}
-Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED o e-ink, con \textbf{el mismo
+Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED, e-ink o a color, con \textbf{el mismo
 pinout}: elige el mismo nombre que en Meshtastic.
 \begin{center}
 \small
@@ -264,6 +264,10 @@ station\_g1 / g2 / g3 & B\&Q Station G1, G2 y G3 \\
 rak11200 / rak3312 & RAK WisBlock RAK11200 y RAK3312 \\
 thinknode\_m2 & Elecrow ThinkNode M2 \\
 heltec\_wireless\_paper & Heltec Wireless Paper (SX1262, e-ink de 2,13'') \\
+heltec\_wireless\_tracker / \_v2 & Heltec Wireless Tracker V1.1 y V2 (GPS, color de 0,96'') \\
+heltec\_vision\_master\_t190 & Heltec Vision Master T190 (color de 1,9'') \\
+t-deck & LilyGO T-Deck (teclado, bola y color de 2,8'') \\
+tlora-pager & LilyGO T-LoRa Pager (teclado, rueda y color de 2,33'') \\
 eora\_s3 / eora\_hub & CDEBYTE EoRa-S3 y EoRa Hub \\
 icarus / dreamcatcher & Icarus y Othernet Dreamcatcher \\
 bpi\_picow\_s3 / link32\_s3\_v1 & Banana Pi PicoW-S3 y Link32 S3 \\
@@ -1017,6 +1021,56 @@ iGate y tiempo encendido. La barra lleva los recuadros de WiFi e iGate, como en 
 
 La \textbf{hora} sale del GPS, en hora local: elige la zona horaria y el horario de verano europeo en
 la web, en la tarjeta \web{Hardware}, junto a los ajustes de la pantalla. Hasta que el GPS da la hora, verás \emph{hace 3 min} o \emph{en 12 min}.
+
+\subsection{Pantallas a color}
+\label{sec:color}
+Llevan pantalla a color (TFT) la Heltec \textbf{Wireless Tracker} (V1.1 y V2: 0,96'', 160x80), la
+Heltec \textbf{Vision Master T190} (1,9'', 320x170), la LilyGO \textbf{T-Deck} (2,8'', 320x240) y la
+LilyGO \textbf{T-LoRa Pager} (2,33'', 480x222). Funciona como la OLED: se apaga tras el tiempo de
+\web{Apagar pantalla tras} y se enciende con el botón (o con cualquier tecla). \emph{Brillo}, en el
+menú, regula la luz; en el T-Deck y el Pager solo se enciende o se apaga. Lo que cambia:
+\begin{itemize}
+  \item \textbf{Inicio, estaciones oídas, mensajes y sistema} tienen su propio diseño para cada tamaño.
+        Las demás páginas, el menú y los avisos son los de la OLED, ampliados.
+  \item \textbf{Colores}: la etiqueta del modo es verde en tracker, ámbar en digi, cian en tracker y
+        digi, azul si no transmite y roja con la batería baja. Cada estación oída lleva un punto con su
+        señal: verde por encima de $-$100~dBm, ámbar hasta $-$112~dBm y rojo por debajo. La batería va en
+        verde, ámbar (por debajo del 40~\%) o rojo (por debajo del 15~\%); el WiFi y el iGate, en verde
+        cuando están conectados, y el SOS, en rojo.
+  \item \textbf{La hora del GPS}, como en la e-ink (sección~\ref{sec:eink}): \emph{Última baliza 14:32}
+        y \emph{Siguiente 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=2.6cm]{color/wt-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=2.6cm]{color/t190-inicio}\\[2mm]
+\includegraphics[height=4.2cm]{color/tdeck-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color/pager-inicio}
+\end{center}
+
+\subsubsection*{Mensajes desde el teclado (T-Deck y T-LoRa Pager)}
+Con teclado, los mensajes APRS se escriben y se envían desde el propio equipo, sin móvil.
+\begin{itemize}
+  \item \textbf{Teclas}: \textbf{B} manda una baliza, \textbf{M} abre los mensajes e \textbf{Intro}
+        abre el menú. La bola (T-Deck) o la rueda (Pager) pasa de página, y pulsarla es el botón de
+        siempre (corta, larga y doble). En el menú, la bola o la rueda elige, \textbf{Intro} confirma y
+        \textbf{Borrar} sale.
+  \item \textbf{La página de mensajes es una conversación} con una estación: lo recibido a la izquierda
+        y lo tuyo a la derecha, con su estado: \emph{enviando}, \emph{recibido} (llegó el acuse),
+        \emph{rechazado} o \emph{sin acuse} (se acabaron los reintentos). Al verlos, los mensajes quedan
+        leídos.
+  \item \textbf{Escribir}: en esa página, empieza a escribir; el texto va al cuadro de abajo (hasta 67
+        caracteres) e \textbf{Intro} lo envía. Si no hay estación, primero pide el indicativo
+        (\emph{Para:}). \textbf{Borrar} con el cuadro vacío cambia de estación: escribe otro indicativo o
+        recorre las conocidas con la bola o la rueda.
+  \item \textbf{T-Deck}: la bola a izquierda y derecha cambia de conversación. \textbf{Pager}: las
+        conversaciones van en una lista a la izquierda, y la barra espaciadora mantenida da los números y
+        los símbolos.
+  \item Al llegar un mensaje, cualquier tecla abre su conversación.
+\end{itemize}
+\begin{center}
+\includegraphics[height=4.2cm]{color/tdeck-chat}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color/pager-chat}
+\end{center}
 
 % ==================================================================
 \capitulo{Los cuatro modos}{MODOS}

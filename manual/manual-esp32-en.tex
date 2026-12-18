@@ -240,7 +240,7 @@ web page itself, in the browser: pick the board, press a button and choose the p
 for the first install and for updates.}
 
 \subsection{Pick your board}
-These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED or e-ink display, with \textbf{the same
+These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED, e-ink or colour display, with \textbf{the same
 pinout}: pick the same name as in Meshtastic.
 \begin{center}
 \small
@@ -261,6 +261,10 @@ station\_g1 / g2 / g3 & B\&Q Station G1, G2 and G3 \\
 rak11200 / rak3312 & RAK WisBlock RAK11200 and RAK3312 \\
 thinknode\_m2 & Elecrow ThinkNode M2 \\
 heltec\_wireless\_paper & Heltec Wireless Paper (SX1262, 2.13'' e-ink) \\
+heltec\_wireless\_tracker / \_v2 & Heltec Wireless Tracker V1.1 and V2 (GPS, 0.96'' colour) \\
+heltec\_vision\_master\_t190 & Heltec Vision Master T190 (1.9'' colour) \\
+t-deck & LilyGO T-Deck (keyboard, trackball, 2.8'' colour) \\
+tlora-pager & LilyGO T-LoRa Pager (keyboard, wheel, 2.33'' colour) \\
 eora\_s3 / eora\_hub & CDEBYTE EoRa-S3 and EoRa Hub \\
 icarus / dreamcatcher & Icarus and Othernet Dreamcatcher \\
 bpi\_picow\_s3 / link32\_s3\_v1 & Banana Pi PicoW-S3 and Link32 S3 \\
@@ -1016,6 +1020,55 @@ battery, radio, Bluetooth, WiFi, iGate and uptime. The bar has the WiFi and iGat
 
 The \textbf{time} comes from the GPS, in local time: choose the time zone and European summer time on
 the web page, in the \web{Hardware} card, next to the display settings. Until the GPS gives the time, you'll see \emph{3 min ago} or \emph{in 12 min}.
+
+\subsection{Colour displays}
+\label{sec:color}
+The Heltec \textbf{Wireless Tracker} (V1.1 and V2: 0.96'', 160x80), the Heltec \textbf{Vision Master
+T190} (1.9'', 320x170), the LilyGO \textbf{T-Deck} (2.8'', 320x240) and the LilyGO \textbf{T-LoRa Pager}
+(2.33'', 480x222) have a colour display (TFT). It works like the OLED: it switches off after the
+\web{Turn display off after} time and the button (or any key) turns it on. \emph{Brightness}, in the
+menu, sets the backlight; on the T-Deck and the Pager it only switches on or off. What changes:
+\begin{itemize}
+  \item \textbf{Home, stations heard, messages and system} have their own layout for each size. The
+        other pages, the menu and the pop-ups are the OLED ones, enlarged.
+  \item \textbf{Colours}: the mode label is green in tracker, amber in digi, cyan in tracker and digi,
+        blue when it doesn't transmit and red with a low battery. Each station heard has a dot with its
+        signal: green above $-$100~dBm, amber down to $-$112~dBm and red below. The battery is green,
+        amber (below 40~\%) or red (below 15~\%); WiFi and iGate are green when connected, and SOS shows
+        in red.
+  \item \textbf{GPS time}, as on the e-ink (section~\ref{sec:eink}): \emph{Last beacon 14:32} and
+        \emph{Next 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=2.6cm]{color-en/wt-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=2.6cm]{color-en/t190-inicio}\\[2mm]
+\includegraphics[height=4.2cm]{color-en/tdeck-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color-en/pager-inicio}
+\end{center}
+
+\subsubsection*{Messages from the keyboard (T-Deck and T-LoRa Pager)}
+With a keyboard, APRS messages are typed and sent from the device itself, without a phone.
+\begin{itemize}
+  \item \textbf{Keys}: \textbf{B} sends a beacon, \textbf{M} opens the messages and \textbf{Enter}
+        opens the menu. The trackball (T-Deck) or the wheel (Pager) changes page, and pressing it is the
+        usual button (short, long and double). In the menu, the ball or the wheel picks, \textbf{Enter}
+        confirms and \textbf{Backspace} leaves.
+  \item \textbf{The messages page is a conversation} with one station: what you received on the left
+        and yours on the right, with its state: \emph{sending}, \emph{received} (the ack arrived),
+        \emph{rejected} or \emph{no ack} (the retries ran out). Once you see them, messages are marked
+        read.
+  \item \textbf{Typing}: on that page, just start typing; the text goes to the box at the bottom (up to
+        67 characters) and \textbf{Enter} sends it. With no station yet, it first asks for the callsign
+        (\emph{To:}). \textbf{Backspace} on an empty box changes station: type another callsign or go
+        through the known ones with the ball or the wheel.
+  \item \textbf{T-Deck}: the ball left and right changes conversation. \textbf{Pager}: the conversations
+        are in a list on the left, and holding the space bar gives the numbers and symbols.
+  \item When a message arrives, any key opens its conversation.
+\end{itemize}
+\begin{center}
+\includegraphics[height=4.2cm]{color-en/tdeck-chat}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color-en/pager-chat}
+\end{center}
 
 % ==================================================================
 \capitulo{The four modes}{MODES}

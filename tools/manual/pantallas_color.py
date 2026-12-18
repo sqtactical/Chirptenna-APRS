@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-"""Maquetas de las pantallas a color (TFT), con las fuentes reales de U8g2, para decidir el diseño
-antes del firmware:
+"""Pantallas a color (TFT) del manual, con las fuentes reales de U8g2. Repiten la disposición de las
+páginas a color de src/display.cpp:
 
   Heltec Wireless Tracker 160x80, Heltec Mesh Node T114 240x135, Heltec Vision Master T190 320x170,
   LilyGO T-Deck 320x240 (teclado y trackball) y LilyGO T-LoRa Pager 480x222 (teclado y rueda).
 
-    python tools/manual/pantallas_color.py <u8g2_fonts.c> <carpeta_salida>
+    python tools/manual/pantallas_color.py <u8g2_fonts.c> [--lang en]
+        ->  manual/img/color/*.png (español) o manual/img/color-en/*.png (inglés)
 """
 import math
 import os
@@ -28,6 +29,29 @@ AMBER = (242, 172, 44)
 BLUE = (80, 156, 255)
 RED = (236, 72, 72)
 CYAN = (70, 200, 220)
+
+LANG = "es"
+EN = {
+    "Última baliza": "Last beacon", "Siguiente baliza": "Next beacon", "Siguiente": "Next",
+    "o al girar ·": "or on turn ·", "o al girar": "or on turn", "Última": "Last", "Sig.": "Next",
+    "Estaciones oídas": "Stations heard", "Oídas": "Heard", "SO": "SW", "O": "W", "NO": "NW",
+    "EA4XYZ-9   12 km SO   14:30": "EA4XYZ-9   12 km SW   14:30",
+    "iGate: 127 subidos · 3 bajados": "iGate: 127 up · 3 down",
+    "Bola: páginas   Intro: menú   M: mensajes   B: baliza": "Ball: pages   Enter: menu   M: messages   B: beacon",
+    "Rueda: páginas   Intro: menú   M: mensajes   B: baliza": "Wheel: pages   Enter: menu   M: messages   B: beacon",
+    "Intro: enviar   Borrar (vacío): cambiar estación": "Enter: send   Backspace (empty): change station",
+    "Intro: enviar   Borrar (vacío): cambiar estación   Espacio mantenido: números":
+        "Enter: send   Backspace (empty): change station   Hold space: numbers",
+    "¿Me oyes desde el refugio?": "Can you hear me from the hut?", "Te oigo bien, -98 dBm": "Loud and clear, -98 dBm",
+    "Bajamos a las 18h. Cambio y corto": "Heading down at 6pm. Over and out", "Recibido": "Roger",
+    "Llego en 10 min": "There in 10 min", "QRV en el 2m": "QRV on 2m", "recibido": "received", "enviando": "sending",
+    "Digi OK": "Digi OK",
+}
+
+
+def tr(s):
+    return EN.get(s, s) if LANG == "en" else s
+
 
 MODE_COL = {"TRK": GREEN, "DIGI": AMBER, "T+D": CYAN, "RX": BLUE, "BAT": RED}
 
@@ -83,7 +107,7 @@ class Tft:
 
     def textW(self, s):
         w, ult = 0, None
-        for ch in s.encode("latin-1"):
+        for ch in tr(s).encode("latin-1"):
             gw, gh, gx, gy, dx, _ = self.font.glifo(ch)
             w += dx
             ult = (gw, gx, dx)
@@ -94,7 +118,7 @@ class Tft:
     def text(self, x, y, s, c=None):
         c = c or self.c
         base = y + self.font.ascent + 1
-        for ch in s.encode("latin-1"):
+        for ch in tr(s).encode("latin-1"):
             gw, gh, gx, gy, dx, px = self.font.glifo(ch)
             top = base - (gh + gy)
             for (i, j) in px:
@@ -320,7 +344,7 @@ def tdeck_inicio(o):
     heard_rows(o, 156, 15, 4, "R10", (208, 220, o.W - 8))
     o.box(0, o.H - 14, o.W, 14, PANEL)
     o.setFont("R08")
-    o.text(6, o.H - 12, "Rueda: páginas   M: mensajes   B: baliza", DIM)
+    o.text(6, o.H - 12, "Bola: páginas   Intro: menú   M: mensajes   B: baliza", DIM)
 
 
 def chat(o, top, bottom, pad, font, maxw):
@@ -338,8 +362,7 @@ def chat(o, top, bottom, pad, font, maxw):
         o.rbox(x, y, w, lh + 2 * pad - 4, 6, (34, 74, 52) if mine else PANEL)
         o.text(x + pad, y + pad - 2, t, TXT)
         o.setFont("R08")
-        meta = h + ("  ✓" if st == "ok" else "  enviando" if st else "")
-        meta = meta.replace("✓", "OK")
+        meta = h + ("  " + tr("recibido" if st == "ok" else "enviando") if mine else "")
         if mine:
             o.right(o.W - 8, y + lh + 2 * pad - 2, meta, GREEN if st == "ok" else DIM)
         else:
@@ -365,7 +388,7 @@ def tdeck_chat(o):
     o.setFont("R08")
     o.right(o.W - 12, 205, "15/67", DIM)
     o.box(0, o.H - 14, o.W, 14, PANEL)
-    o.text(6, o.H - 12, "Intro: enviar   Rueda: elegir estación   Esc: volver", DIM)
+    o.text(6, o.H - 12, "Intro: enviar   Borrar (vacío): cambiar estación", DIM)
 
 
 # ------------------------------------------------------------------ T-LoRa Pager 480x222
@@ -406,7 +429,7 @@ def pager_inicio(o):
         o.right(o.W - 8, y, h, TXT)
     o.box(0, o.H - 14, o.W, 14, PANEL)
     o.setFont("R08")
-    o.text(6, o.H - 12, "Rueda: páginas   M: mensajes   B: baliza   S (3 s): SOS", DIM)
+    o.text(6, o.H - 12, "Rueda: páginas   Intro: menú   M: mensajes   B: baliza", DIM)
 
 
 def pager_chat(o):
@@ -436,7 +459,7 @@ def pager_chat(o):
     o.setFont("R08")
     o.right(o.W - 12, o.H - 37, "15/67", DIM)
     o.box(0, o.H - 14, o.W, 14, PANEL)
-    o.text(6, o.H - 12, "Intro: enviar   Rueda: conversación   Alt+número: respuesta rápida", DIM)
+    o.text(6, o.H - 12, "Intro: enviar   Borrar (vacío): cambiar estación   Espacio mantenido: números", DIM)
 
 
 # ------------------------------------------------------------------ salida
@@ -450,8 +473,12 @@ def guardar(o, ruta, k):
 
 
 def main():
+    global LANG
+    if "--lang" in sys.argv:
+        LANG = sys.argv[sys.argv.index("--lang") + 1]
     src = open(sys.argv[1], encoding="latin-1").read()
-    out = sys.argv[2]
+    raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    out = os.path.join(raiz, "manual", "img", "color" + ("-en" if LANG == "en" else ""))
     os.makedirs(out, exist_ok=True)
     F = {k: Fuente(cargar_fuente(src, "u8g2_font_" + v)) for k, v in {
         "R08": "helvR08_tf", "B08": "helvB08_tf", "R10": "helvR10_tf", "B10": "helvB10_tf",

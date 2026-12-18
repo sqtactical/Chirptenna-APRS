@@ -254,7 +254,7 @@ the RESET button twice in a row and a USB drive appears, like a pen drive, and y
 …nrf52\_promicro\_diy\_tcxo-en.uf2 & Pro Micro DIY with SX1262, LR1121 or SX1280 (TCXO) \\
 …nrf52\_promicro\_diy\_nicerf\_lr2021-en.uf2 & Pro Micro DIY with NiceRF LR2021 \\
 …t-echo-en.uf2 & LilyGO T-Echo (with its e-ink display) \\
-…heltec\_mesh\_node\_t114-en.uf2 & Heltec Mesh Node T114 (the TFT is not used) \\
+…heltec\_mesh\_node\_t114-en.uf2 & Heltec Mesh Node T114 (with its colour display) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -879,6 +879,26 @@ time.
 
 The \textbf{time} comes from the GPS, in local time: choose the time zone and European summer time on
 the web page, in the \web{Hardware} card, next to the display settings. Until the GPS gives the time, you'll see \emph{3 min ago} or \emph{in 12 min}.
+
+\subsection{Colour display (Heltec T114)}
+\label{sec:color}
+The T114 has a 1.14'' colour display (TFT), 240x135 pixels. It works like the OLED: it switches off
+after the \web{Turn display off after} time, the button turns it on and \emph{Brightness}, in the menu,
+sets the backlight. What changes:
+\begin{itemize}
+  \item \textbf{Home, stations heard, messages and system} have their own, bigger layout. The other
+        pages, the menu and the pop-ups are the OLED ones, enlarged.
+  \item \textbf{Colours}: the mode label is green in tracker, amber in digi, cyan in tracker and digi,
+        blue when it doesn't transmit and red with a low battery. Each station heard has a dot with its
+        signal: green above $-$100~dBm, amber down to $-$112~dBm and red below. The battery is green,
+        amber (below 40~\%) or red (below 15~\%), and SOS shows in red.
+  \item \textbf{GPS time}, as on the e-ink (section~\ref{sec:eink}): \emph{Last beacon 14:32} and
+        \emph{Next 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=3.6cm]{color-en/t114-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=3.6cm]{color-en/t114-lista}
+\end{center}
 
 % ==================================================================
 \capitulo{The four modes}{MODES}

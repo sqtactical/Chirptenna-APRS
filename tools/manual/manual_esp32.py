@@ -31,6 +31,10 @@ PLACAS = [  # (nombre del firmware, descripción ES, descripción EN)
     ("rak11200 / rak3312", "RAK WisBlock RAK11200 y RAK3312", "RAK WisBlock RAK11200 and RAK3312"),
     ("thinknode\\_m2", "Elecrow ThinkNode M2", "Elecrow ThinkNode M2"),
     ("heltec\\_wireless\\_paper", "Heltec Wireless Paper (SX1262, e-ink de 2,13'')", "Heltec Wireless Paper (SX1262, 2.13'' e-ink)"),
+    ("heltec\\_wireless\\_tracker / \\_v2", "Heltec Wireless Tracker V1.1 y V2 (GPS, color de 0,96'')", "Heltec Wireless Tracker V1.1 and V2 (GPS, 0.96'' colour)"),
+    ("heltec\\_vision\\_master\\_t190", "Heltec Vision Master T190 (color de 1,9'')", "Heltec Vision Master T190 (1.9'' colour)"),
+    ("t-deck", "LilyGO T-Deck (teclado, bola y color de 2,8'')", "LilyGO T-Deck (keyboard, trackball, 2.8'' colour)"),
+    ("tlora-pager", "LilyGO T-LoRa Pager (teclado, rueda y color de 2,33'')", "LilyGO T-LoRa Pager (keyboard, wheel, 2.33'' colour)"),
     ("eora\\_s3 / eora\\_hub", "CDEBYTE EoRa-S3 y EoRa Hub", "CDEBYTE EoRa-S3 and EoRa Hub"),
     ("icarus / dreamcatcher", "Icarus y Othernet Dreamcatcher", "Icarus and Othernet Dreamcatcher"),
     ("bpi\\_picow\\_s3 / link32\\_s3\\_v1", "Banana Pi PicoW-S3 y Link32 S3", "Banana Pi PicoW-S3 and Link32 S3"),
@@ -57,7 +61,7 @@ con el navegador: eliges la placa, pulsas un botón y escoges el puerto. Sirve i
 vez que para actualizar.}
 
 \subsection{Elige tu placa}
-Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED o e-ink, con \textbf{el mismo
+Son las placas comerciales de Meshtastic con ESP32 o ESP32-S3 y pantalla OLED, e-ink o a color, con \textbf{el mismo
 pinout}: elige el mismo nombre que en Meshtastic.
 @@PLACAS@@
 Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés}; en la web se elige con
@@ -304,6 +308,58 @@ Este es el manual de las placas \\textbf{nRF52840}. Las placas \\textbf{ESP32} t
 ES_REP.append(("\\subsubsection*{Apps recomendadas}", '\\subsubsection*{Bluetooth clásico (ESP32 original)}\nEn las placas de ESP32 original, con \\web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC\nKISS por \\textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre\n\\emph{Chirptenna…}. Así funcionan el \\textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:\n\\begin{enumerate}\n  \\item En el móvil, \\emph{Ajustes → Bluetooth}: empareja el \\emph{Chirptenna…} (no pide PIN).\n  \\item En APRSdroid, \\emph{Preferencias → Conexión}: protocolo \\emph{KISS}, conexión \\emph{Bluetooth\n        SPP}, y elige el \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la\napp respeta las mismas reglas que con BLE-KISS.\n\n' + "\\subsubsection*{Apps recomendadas}"))
 ES_REP.append(("\\textbf{El APRSdroid oficial no sirve por Bluetooth}", "\\textbf{El APRSdroid oficial y el Bluetooth}"))
 ES_REP.extend([('\\subsection{Pantalla e-ink (LilyGO T-Echo)}', '\\subsection{Pantalla e-ink (Heltec Wireless Paper)}'), ("La T-Echo lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 1,54''.", "La Heltec Wireless Paper lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 2,13''."), ('refresco tarda medio segundo y, cada 20, hace', 'refresco tarda medio segundo y, cada 10, hace'), ('\\includegraphics[width=0.42\\linewidth]{eink/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-sistema}'), ('con GPS, la velocidad, la altitud y el rumbo, con\nbrújula;', 'con GPS, la velocidad y el rumbo;'), ('En \\textbf{Estaciones oídas}, las últimas con su distancia y la hora.', 'En \\textbf{Estaciones oídas}, las últimas con su distancia, dirección y hora. En \\textbf{Mensajes}, el\núltimo entero (pulsación larga para el lector). En \\textbf{Sistema}, batería, radio, Bluetooth, WiFi,\niGate y tiempo encendido. La barra lleva los recuadros de WiFi e iGate, como en la OLED.')])
+ES["color"] = r"""
+\subsection{Pantallas a color}
+\label{sec:color}
+Llevan pantalla a color (TFT) la Heltec \textbf{Wireless Tracker} (V1.1 y V2: 0,96'', 160x80), la
+Heltec \textbf{Vision Master T190} (1,9'', 320x170), la LilyGO \textbf{T-Deck} (2,8'', 320x240) y la
+LilyGO \textbf{T-LoRa Pager} (2,33'', 480x222). Funciona como la OLED: se apaga tras el tiempo de
+\web{Apagar pantalla tras} y se enciende con el botón (o con cualquier tecla). \emph{Brillo}, en el
+menú, regula la luz; en el T-Deck y el Pager solo se enciende o se apaga. Lo que cambia:
+\begin{itemize}
+  \item \textbf{Inicio, estaciones oídas, mensajes y sistema} tienen su propio diseño para cada tamaño.
+        Las demás páginas, el menú y los avisos son los de la OLED, ampliados.
+  \item \textbf{Colores}: la etiqueta del modo es verde en tracker, ámbar en digi, cian en tracker y
+        digi, azul si no transmite y roja con la batería baja. Cada estación oída lleva un punto con su
+        señal: verde por encima de $-$100~dBm, ámbar hasta $-$112~dBm y rojo por debajo. La batería va en
+        verde, ámbar (por debajo del 40~\%) o rojo (por debajo del 15~\%); el WiFi y el iGate, en verde
+        cuando están conectados, y el SOS, en rojo.
+  \item \textbf{La hora del GPS}, como en la e-ink (sección~\ref{sec:eink}): \emph{Última baliza 14:32}
+        y \emph{Siguiente 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=2.6cm]{color/wt-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=2.6cm]{color/t190-inicio}\\[2mm]
+\includegraphics[height=4.2cm]{color/tdeck-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color/pager-inicio}
+\end{center}
+
+\subsubsection*{Mensajes desde el teclado (T-Deck y T-LoRa Pager)}
+Con teclado, los mensajes APRS se escriben y se envían desde el propio equipo, sin móvil.
+\begin{itemize}
+  \item \textbf{Teclas}: \textbf{B} manda una baliza, \textbf{M} abre los mensajes e \textbf{Intro}
+        abre el menú. La bola (T-Deck) o la rueda (Pager) pasa de página, y pulsarla es el botón de
+        siempre (corta, larga y doble). En el menú, la bola o la rueda elige, \textbf{Intro} confirma y
+        \textbf{Borrar} sale.
+  \item \textbf{La página de mensajes es una conversación} con una estación: lo recibido a la izquierda
+        y lo tuyo a la derecha, con su estado: \emph{enviando}, \emph{recibido} (llegó el acuse),
+        \emph{rechazado} o \emph{sin acuse} (se acabaron los reintentos). Al verlos, los mensajes quedan
+        leídos.
+  \item \textbf{Escribir}: en esa página, empieza a escribir; el texto va al cuadro de abajo (hasta 67
+        caracteres) e \textbf{Intro} lo envía. Si no hay estación, primero pide el indicativo
+        (\emph{Para:}). \textbf{Borrar} con el cuadro vacío cambia de estación: escribe otro indicativo o
+        recorre las conocidas con la bola o la rueda.
+  \item \textbf{T-Deck}: la bola a izquierda y derecha cambia de conversación. \textbf{Pager}: las
+        conversaciones van en una lista a la izquierda, y la barra espaciadora mantenida da los números y
+        los símbolos.
+  \item Al llegar un mensaje, cualquier tecla abre su conversación.
+\end{itemize}
+\begin{center}
+\includegraphics[height=4.2cm]{color/tdeck-chat}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color/pager-chat}
+\end{center}
+"""
+
 ES_HIST = r"""Versión & Fecha & Cambios \\ \midrule
 ESP32 0.2.0 beta 1 & diciembre 2026 & Primera versión para ESP32: placas ESP32 y ESP32-S3 con OLED,
   instalación desde la web, WiFi, iGate APRS-IS bidireccional, TNC KISS por TCP, API HTTP y, en el
@@ -321,7 +377,7 @@ web page itself, in the browser: pick the board, press a button and choose the p
 for the first install and for updates.}
 
 \subsection{Pick your board}
-These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED or e-ink display, with \textbf{the same
+These are Meshtastic's commercial ESP32 and ESP32-S3 boards with an OLED, e-ink or colour display, with \textbf{the same
 pinout}: pick the same name as in Meshtastic.
 @@PLACAS@@
 Each board has the firmware in \textbf{Spanish} and \textbf{English}; on the web page you choose with
@@ -562,6 +618,57 @@ This is the manual for \\textbf{nRF52840} boards. \\textbf{ESP32} boards have th
 EN_REP.append(("\\subsubsection*{Recommended apps}", "\\subsubsection*{Classic Bluetooth (original ESP32)}\nOn original ESP32 boards, with \\web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over\n\\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name\n\\emph{Chirptenna…}. That's how the \\textbf{official APRSdroid} and almost any Android APRS app work:\n\\begin{enumerate}\n  \\item On the phone, \\emph{Settings → Bluetooth}: pair the \\emph{Chirptenna…} (no PIN).\n  \\item In APRSdroid, \\emph{Preferences → Connection}: \\emph{KISS} protocol, \\emph{Bluetooth SPP}\n        connection, and pick the \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.\nWhat the app sends follows the same rules as with BLE-KISS.\n\n" + "\\subsubsection*{Recommended apps}"))
 EN_REP.append(("\\textbf{The official APRSdroid doesn't work over Bluetooth}", "\\textbf{The official APRSdroid and Bluetooth}"))
 EN_REP.extend([('\\subsection{E-ink display (LilyGO T-Echo)}', '\\subsection{E-ink display (Heltec Wireless Paper)}'), ("The T-Echo has a 1.54'' \\textbf{electronic ink} (e-ink) display.", "The Heltec Wireless Paper has a 2.13'' \\textbf{electronic ink} (e-ink) display."), ('Each refresh takes half a second and, every 20, it does', 'Each refresh takes half a second and, every 10, it does'), ('\\includegraphics[width=0.42\\linewidth]{eink-en/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink-en/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink-en/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-sistema}'), ('with GPS, speed, altitude and heading, with a\ncompass;', 'with GPS, speed and heading;'), ('On \\textbf{Stations heard}, the latest ones with their distance and the\ntime.', 'On \\textbf{Stations heard}, the latest ones with their distance, direction\nand time. On \\textbf{Messages}, the last one in full (long press for the reader). On \\textbf{System},\nbattery, radio, Bluetooth, WiFi, iGate and uptime. The bar has the WiFi and iGate boxes, as on the OLED.')])
+EN["color"] = r"""
+\subsection{Colour displays}
+\label{sec:color}
+The Heltec \textbf{Wireless Tracker} (V1.1 and V2: 0.96'', 160x80), the Heltec \textbf{Vision Master
+T190} (1.9'', 320x170), the LilyGO \textbf{T-Deck} (2.8'', 320x240) and the LilyGO \textbf{T-LoRa Pager}
+(2.33'', 480x222) have a colour display (TFT). It works like the OLED: it switches off after the
+\web{Turn display off after} time and the button (or any key) turns it on. \emph{Brightness}, in the
+menu, sets the backlight; on the T-Deck and the Pager it only switches on or off. What changes:
+\begin{itemize}
+  \item \textbf{Home, stations heard, messages and system} have their own layout for each size. The
+        other pages, the menu and the pop-ups are the OLED ones, enlarged.
+  \item \textbf{Colours}: the mode label is green in tracker, amber in digi, cyan in tracker and digi,
+        blue when it doesn't transmit and red with a low battery. Each station heard has a dot with its
+        signal: green above $-$100~dBm, amber down to $-$112~dBm and red below. The battery is green,
+        amber (below 40~\%) or red (below 15~\%); WiFi and iGate are green when connected, and SOS shows
+        in red.
+  \item \textbf{GPS time}, as on the e-ink (section~\ref{sec:eink}): \emph{Last beacon 14:32} and
+        \emph{Next 14:47}.
+\end{itemize}
+\begin{center}
+\includegraphics[height=2.6cm]{color-en/wt-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=2.6cm]{color-en/t190-inicio}\\[2mm]
+\includegraphics[height=4.2cm]{color-en/tdeck-inicio}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color-en/pager-inicio}
+\end{center}
+
+\subsubsection*{Messages from the keyboard (T-Deck and T-LoRa Pager)}
+With a keyboard, APRS messages are typed and sent from the device itself, without a phone.
+\begin{itemize}
+  \item \textbf{Keys}: \textbf{B} sends a beacon, \textbf{M} opens the messages and \textbf{Enter}
+        opens the menu. The trackball (T-Deck) or the wheel (Pager) changes page, and pressing it is the
+        usual button (short, long and double). In the menu, the ball or the wheel picks, \textbf{Enter}
+        confirms and \textbf{Backspace} leaves.
+  \item \textbf{The messages page is a conversation} with one station: what you received on the left
+        and yours on the right, with its state: \emph{sending}, \emph{received} (the ack arrived),
+        \emph{rejected} or \emph{no ack} (the retries ran out). Once you see them, messages are marked
+        read.
+  \item \textbf{Typing}: on that page, just start typing; the text goes to the box at the bottom (up to
+        67 characters) and \textbf{Enter} sends it. With no station yet, it first asks for the callsign
+        (\emph{To:}). \textbf{Backspace} on an empty box changes station: type another callsign or go
+        through the known ones with the ball or the wheel.
+  \item \textbf{T-Deck}: the ball left and right changes conversation. \textbf{Pager}: the conversations
+        are in a list on the left, and holding the space bar gives the numbers and symbols.
+  \item When a message arrives, any key opens its conversation.
+\end{itemize}
+\begin{center}
+\includegraphics[height=4.2cm]{color-en/tdeck-chat}\hspace{0.03\linewidth}%
+\includegraphics[height=4.2cm]{color-en/pager-chat}
+\end{center}
+"""
+
 EN_HIST = r"""Version & Date & Changes \\ \midrule
 ESP32 0.2.0 beta 1 & December 2026 & First ESP32 version: ESP32 and ESP32-S3 boards with OLED, install
   from the web page, WiFi, two-way APRS-IS iGate, KISS TNC over TCP, HTTP API and, on original ESP32,
@@ -582,6 +689,11 @@ def generar(origen, destino, lang, txt, reps, hist):
 
     for a, b in reps:
         cambia(a, b)
+    # la pantalla a color de la T114 (nRF52) se cambia por las de las placas ESP32
+    m = re.search(r"\n\\subsection\{(Pantalla a color|Colour display) \(Heltec T114\)\}.*?(?=\n% =+\n\\capitulo)", s, re.S)
+    if not m:
+        sys.exit(f"{origen}: no encuentro la sección de la T114")
+    s = s[:m.start()] + txt["color"] + s[m.end():]
     # capítulo de instalación entero
     ini = re.search(r"\\capitulo\{(Instalar el firmware|Installing the firmware)\}", s)
     fin = re.search(r"% =+\n\\capitulo\{(Primera configuración|First configuration)\}", s)
