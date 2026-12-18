@@ -162,14 +162,21 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
     API = f"https://api.github.com/repos/{repo}/contents"
     esp = arch.startswith("esp32")
     print(f"==> {name}  ({repo}: variants/{arch}/{path})")
-    listing = json.loads(http_get(f"{API}/variants/{arch}/{path}?ref={ref}"))
     dest = os.path.join(ROOT, "variants", name)
     os.makedirs(dest, exist_ok=True)
     ini_text = ""
-    for f in listing:
-        if f.get("type") != "file" or f["name"] not in WANTED or f["name"] in skip:
-            continue
-        data = http_get(f["download_url"])
+    # Los archivos se piden uno a uno por raw.githubusercontent.com (los que no existen dan 404):
+    # no gasta el cupo de la API de GitHub, que en la CI se agota con tantos trabajos
+    found = 0
+    for fname in sorted(WANTED - set(skip)):
+        try:
+            data = http_get(f"{RAW}/variants/{arch}/{path}/{fname}")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue
+            raise
+        found += 1
+        f = {"name": fname}
         if f["name"] == "platformio.ini":
             ini_text = data.decode("utf-8", "replace")
             with open(os.path.join(dest, "meshtastic.ini.txt"), "wb") as out:
@@ -179,6 +186,8 @@ def fetch(name: str, path: str, extra_defines, source: str = "meshtastic", arch:
             out.write(data)
         print(f"    {f['name']}")
 
+    if not found:
+        sys.exit(f"No encuentro la variante variants/{arch}/{path} en {repo}")
     # Cabeceras compartidas que la variante incluye por un -I a otra carpeta (p. ej.
     # station_common.h de variants/esp32s3/station-common): se copian junto a variant.h
     own = f"variants/{arch}/{path}"
