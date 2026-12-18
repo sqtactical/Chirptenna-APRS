@@ -46,7 +46,7 @@ jobs:
         run: pip install -U platformio intelhex  # intelhex: bootloader de ESP32
       - name: Descargar variantes de Meshtastic
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: python tools/fetch_meshtastic_variant.py --all
+        run: python tools/fetch_meshtastic_variant.py --all --only ${{ matrix.board }}
       - name: Instalar dependencias (el parche DIO7 de Jentastic necesita RadioLib ya descargado)
         run: pio pkg install -e ${{ matrix.board }}
       - name: Compilar

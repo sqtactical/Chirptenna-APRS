@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -58,8 +59,17 @@ def http_get(url: str) -> bytes:
     tok = os.environ.get("GITHUB_TOKEN")
     if tok and "api.github.com" in url:
         req.add_header("Authorization", f"Bearer {tok}")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    # La API de GitHub corta (403/429) si se le pide mucho a la vez, p. ej. desde muchos trabajos
+    # de la CI: se espera y se reintenta
+    for wait in (5, 20, 60, 120, 0):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 429) or not wait:
+                raise
+            print(f"    GitHub responde {e.code}: reintento en {wait} s")
+            time.sleep(wait)
 
 
 def parse_ini(text: str):
@@ -249,12 +259,15 @@ def main():
     ap.add_argument("--env", help="entorno del platformio.ini de Meshtastic (ESP32)")
     ap.add_argument("-D", dest="defines", action="append", default=[])
     ap.add_argument("--all", action="store_true", help="todas las de tools/boards.json")
+    ap.add_argument("--only", help="con --all, solo esta placa (la CI baja solo la que compila)")
     ap.add_argument("--repo", choices=list(REPOS), default="meshtastic")
     a = ap.parse_args()
 
     if a.all:
         with open(os.path.join(ROOT, "tools", "boards.json"), encoding="utf-8") as f:
             for b in json.load(f):
+                if a.only and b["name"] != a.only:
+                    continue
                 fetch(b["name"], b.get("path", b["name"]), b.get("defines"), b.get("repo", "meshtastic"),
                       b.get("arch", "nrf52840"), b.get("env"), b.get("skip", ()))
     elif a.name:
