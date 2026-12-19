@@ -76,6 +76,12 @@ bool setGps(bool on) {
   return true;
 }
 
+bool shutdown() {
+  if (!pmu) return false;
+  pmu->shutdown();
+  return true;
+}
+
 float battVolts() {
   if (!pmu || !pmu->isBatteryConnect()) return 0;
   return pmu->getBattVoltage() / 1000.0f;
@@ -89,6 +95,7 @@ namespace Pmu {
 void begin() {}
 bool present() { return false; }
 bool setGps(bool) { return false; }
+bool shutdown() { return false; }
 float battVolts() { return 0; }
 }  // namespace Pmu
 

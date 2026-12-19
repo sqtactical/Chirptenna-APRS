@@ -10,6 +10,7 @@
 #include "display.h"
 #include "net.h"
 #include "platform.h"
+#include "power.h"
 #include "peripherals.h"
 #include "radio.h"
 #include "state.h"
@@ -939,7 +940,9 @@ static void ledTick() {
 #define BUTTON_ACTIVE_LOW true
 #endif
 static const uint16_t LONG_MS = 1000, MULTI_GAP_MS = 350, DEBOUNCE_MS = 30;
-static bool btnDown = false, longFired = false, swallow = false;
+// Mantenido OFF_MS se apaga al soltarlo; desde OFF_SHOW_MS la pantalla avisa
+static const uint16_t OFF_MS = 5000, OFF_SHOW_MS = 2000;
+static bool btnDown = false, longFired = false, swallow = false, noOff = false;
 static uint32_t btnSince = 0, lastClick = 0;
 static uint8_t clicks = 0;
 
@@ -975,14 +978,33 @@ static void handleButton() {
       clicks = 0;
     }
   }
-  if (pressed && btnDown && !swallow && !longFired && now - btnSince >= LONG_MS) {
+  // Sin pantalla, la pulsación larga (cambiar de modo) espera a soltar: si se sigue
+  // manteniendo es para apagar
+  bool deferLong = !Display::present();
+  if (pressed && btnDown && !swallow && !longFired && !deferLong && now - btnSince >= LONG_MS) {
     longFired = true;  // se dispara mientras se mantiene, como en Meshtastic
     clicks = 0;
     Display::onLongPress();
   }
+  uint32_t held = pressed && btnDown && !noOff ? now - btnSince : 0;
+  if (held >= OFF_SHOW_MS) {
+    Display::powerHold(held >= OFF_MS ? 0 : (OFF_MS - held + 999) / 1000);
+#ifdef PIN_LED1
+    if (held >= OFF_MS) digitalWrite(PIN_LED1, LED_STATE_ON);  // sin pantalla: LED fijo = suelta
+#endif
+  }
   if (!pressed && btnDown) {
     btnDown = false;
+    uint32_t heldMs = now - btnSince;
+    Display::powerHold(-1);
+    if (!noOff && heldMs >= OFF_MS) Power::off(BUTTON_PIN, BUTTON_ACTIVE_LOW);
+    noOff = false;
     if (swallow) { swallow = false; return; }
+    if (deferLong && heldMs >= LONG_MS) {
+      clicks = 0;
+      Display::onLongPress();
+      return;
+    }
     if (!longFired && now - btnSince > DEBOUNCE_MS) {
       if (Display::menuOpen()) {  // en el menú no hay multipulsación: respuesta inmediata
         Display::onShortPress();
@@ -1007,6 +1029,8 @@ void begin() {
 #endif
 #if defined(BUTTON_PIN)
   pinMode(BUTTON_PIN, BUTTON_ACTIVE_LOW ? INPUT_PULLUP : INPUT_PULLDOWN);
+  // Si se enciende con el botón y aún está pulsado, esa pulsación no cuenta (ni apaga)
+  if (digitalRead(BUTTON_PIN) == (BUTTON_ACTIVE_LOW ? LOW : HIGH)) btnDown = swallow = noOff = true;
 #endif
   applyGpsPolicy();
   randomSeed(Platform::chipId());

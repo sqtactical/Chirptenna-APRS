@@ -80,6 +80,7 @@ static void mark(const char* what) {
 void setup() {
   t0 = millis();
   Serial.begin(115200);
+  Platform::releasePins();  // ESP32 tras apagar con el botón: pines retenidos en el deep sleep
   powerUpPeripherals();
 
   ConfigStore::begin();

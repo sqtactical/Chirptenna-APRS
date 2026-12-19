@@ -155,7 +155,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.2};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.3};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -655,13 +655,16 @@ Pulsaciones & Qué hace \\ \midrule
 5 o más & \textbf{SOS}: cuenta atrás de 5 s y baliza de emergencia (capítulo~\ref{sec:sos}). \\
 Larga (1 s) & Abre el \textbf{menú}. Dentro: corta = siguiente opción, larga = cambiar o elegir.
   En la página Mensajes abre el \textbf{lector} de mensajes. \\
+Mantener (5 s) & \textbf{Apagar}: a los 2 s la pantalla avisa y a los 5 s pide soltar; al soltar, se
+  apaga. Se vuelve a encender con el botón o con RESET (las T-Beam, con PWR). \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \begin{nota}
 Mientras el menú está abierto no hay multipulsación: cada pulsación corta pasa a la siguiente opción
-al momento. En placas \textbf{sin pantalla}, la pulsación larga cambia de modo.
+al momento. En placas \textbf{sin pantalla}, la pulsación larga cambia de modo al soltar; si la
+mantienes 5 s, el LED se queda encendido y al soltar se apaga.
 \end{nota}
 
 \subsection{¿Cómo sé que las ha contado bien?}
@@ -1428,7 +1431,10 @@ ESP32 0.2.1 & diciembre 2026 & Pantalla e-ink (Wireless Paper) y a color (Wirele
   Master T190, T-Deck y T-LoRa Pager); en el T-Deck y el Pager, mensajes escritos desde su teclado. \\
 ESP32 0.2.2 & diciembre 2026 & El GPS se puede apagar en las T-Beam (1.x, S3 y 1W) y el T-LoRa Pager;
   la T-Beam con SX1276 arranca más rápido; la T-Beam 1.2 y la S3 cargan la batería sin sensor de
-  temperatura; el registro USB dice cuánto tarda cada paso del arranque. \\ \bottomrule
+  temperatura; el registro USB dice cuánto tarda cada paso del arranque. \\
+ESP32 0.2.3 & diciembre 2026 & Manteniendo el botón 5 s se apaga (deep sleep; las T-Beam, del todo:
+  se encienden con PWR); el LED de las placas ESP32 (el azul de la T-Beam 1.1) ya no se queda
+  siempre encendido y confirma las pulsaciones. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

@@ -152,7 +152,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.2};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.3};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -651,13 +651,16 @@ Presses & What it does \\ \midrule
 5 or more & \textbf{SOS}: 5 s countdown and emergency beacon (chapter~\ref{sec:sos}). \\
 Long (1 s) & Opens the \textbf{menu}. Inside: short = next option, long = change or choose.
   On the Messages page it opens the message \textbf{reader}. \\
+Hold (5 s) & \textbf{Power off}: after 2 s the display warns, after 5 s it asks you to let go; on
+  release, it powers off. Press the button or RESET to turn it back on (PWR on the T-Beams). \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \begin{nota}
 While the menu is open there's no multi-press: each short press moves to the next option at once.
-On boards \textbf{without a display}, the long press changes the mode.
+On boards \textbf{without a display}, the long press changes the mode on release; if you hold it
+5 s, the LED stays on and it powers off when you let go.
 \end{nota}
 
 \subsection{How do I know it counted right?}
@@ -1431,7 +1434,10 @@ ESP32 0.2.1 & December 2026 & E-ink (Wireless Paper) and colour displays (Wirele
   Master T190, T-Deck and T-LoRa Pager); on the T-Deck and the Pager, messages typed on their keyboard. \\
 ESP32 0.2.2 & December 2026 & The GPS can be switched off on the T-Beams (1.x, S3 and 1W) and the
   T-LoRa Pager; faster boot on T-Beams with SX1276; T-Beam 1.2 and S3 charge the battery without a
-  temperature sensor; the USB log shows how long each boot step takes. \\ \bottomrule
+  temperature sensor; the USB log shows how long each boot step takes. \\
+ESP32 0.2.3 & December 2026 & Holding the button 5 s powers it off (deep sleep; the T-Beams fully:
+  PWR turns them on); the LED on ESP32 boards (the blue one on the T-Beam 1.1) no longer stays on
+  all the time and confirms button presses. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

@@ -172,6 +172,12 @@
 #if !defined(PIN_LED1) && defined(LED_PIN)
 #define PIN_LED1 LED_PIN
 #endif
+// ...o LED_POWER (T-Beam 1.1: el azul del GPIO4, que se enciende en bajo: sin configurarlo se
+// queda siempre encendido; Heltec, T3, Wireless Tracker...). Así se apaga al arrancar y hace
+// los parpadeos del botón
+#if !defined(PIN_LED1) && defined(LED_POWER)
+#define PIN_LED1 LED_POWER
+#endif
 #if !defined(LED_STATE_ON) && defined(LED_INVERTED)
 #define LED_STATE_ON LOW
 #endif

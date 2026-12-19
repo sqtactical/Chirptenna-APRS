@@ -19,6 +19,9 @@ void update();            // llamar en cada loop(): redibuja al instante tras un
 void wake();              // enciende y reinicia el temporizador de apagado
 void flash(const String& title, const String& line, uint16_t ms = 2500);  // aviso con marco
 void pressCount(uint8_t n);  // multipulsación en curso: n>=2 muestra qué va a hacer; 0 lo quita
+// Botón mantenido para apagar: s>0 segundos que faltan, 0 «suelta para apagar», -1 nada
+void powerHold(int8_t s);
+void off(const char* line);  // último aviso antes de apagar (la e-ink lo conserva)
 
 void onShortPress();
 void onDoublePress();

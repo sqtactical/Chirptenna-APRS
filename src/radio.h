@@ -29,4 +29,5 @@ int8_t minPowerSub();
 int8_t maxPower2g4();        // sin contar el tope del PA externo
 int8_t minPower2g4();
 bool sx1280();               // la web ofrece entonces la casilla del PA externo
+void sleep();                // antes de apagar: chip dormido y amplificadores sin corriente
 }

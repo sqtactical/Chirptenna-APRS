@@ -2073,6 +2073,26 @@ void pressCount(uint8_t n) {
   else dirty = true;
 }
 
+static int8_t holdLeft = -1;
+
+void powerHold(int8_t s) {
+  if (s == holdLeft) return;
+  holdLeft = s;
+  if (s >= 0) wake();
+  else dirty = true;
+}
+
+void off(const char* line) {
+  if (!oled) return;
+  wake();
+  oled->clearBuffer();
+  oled->native(false);
+  drawPopup(TR("APAGADO", "OFF"), line, 0);
+  oled->sendBuffer();
+  if (!oled->eink()) delay(1500);  // que se lea; la e-ink se queda con la imagen
+  oled->setPowerSave(1);
+}
+
 void sosCountdown(int8_t secondsLeft) {
   if (secondsLeft != sosLeft) dirty = true;
   sosLeft = secondsLeft;
@@ -2329,6 +2349,11 @@ void update() {
     drawSos(now);
   } else if (st.sosRx.alert) {
     drawSosRx(now);
+  } else if (holdLeft >= 0) {
+    char l[32];
+    if (holdLeft) snprintf(l, sizeof(l), TR("Mantén pulsado %d s", "Keep holding %d s"), holdLeft);
+    else strlcpy(l, TR("Suelta para apagar", "Release to power off"), sizeof(l));
+    drawPopup(TR("APAGAR", "POWER OFF"), l, 0);
   } else if (pressDots && !inMenu) {
     const char *t, *l;
     pressPreview(pressDots, t, l);

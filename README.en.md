@@ -119,12 +119,14 @@ Watch out for boards that use a different Meshtastic variant, such as [easy_E22]
 | (SOS, network) | SOS always uses path `WIDE1-1,WIDE2-2` and is sent 3 times (0, 45 and 90 s; one press stops the repeats). A digi always repeats any SOS once, even when the normal rules would not, without lengthening the path |
 | (SOS heard) | When someone else's SOS is heard (Mic-E *Emergency*), the display flashes with callsign, distance, bearing and coordinates, and the LED double-flashes. One press marks it as seen and it stays as the first page |
 | Long (1 s) | Opens the menu. Inside: short = next option, long = change or choose. On the Messages page it opens the reader; in the reader, it opens the quick replies |
+| Hold (5 s) | Power off: after 2 s the display warns, after 5 s it asks you to let go; on release it powers off (ESP32: deep sleep; nRF52: System OFF; T-Beam: the AXP cuts the power). Turn it back on with the button or RESET (PWR on the T-Beams) |
 
 From the second press, the display shows a pop-up with one dot per press and what it will do, so you
 can check it counted them right. About 350 ms after the last press the command runs, the pop-up
 shows the result and the LED (`PIN_LED1`, the red one on the Pro Micro) blinks as many times as
 presses were recognised, so it can also be used without a display. On boards without a display, the
-long press changes the mode.
+long press changes the mode on release; if you hold it 5 s, the LED stays on and it powers off when
+you let go.
 
 Menu: beacon now, reply, mode, power, beacon interval, path, GPS (Off / On / Saver), display timeout,
 brightness, flip display, Bluetooth, restart and exit. It closes by itself after 20 s.

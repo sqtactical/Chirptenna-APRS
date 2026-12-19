@@ -5,6 +5,7 @@
 #include "airtime.h"
 #include "aprs.h"
 #include "board.h"
+#include "platform.h"
 #include "config.h"
 #include <RadioLib.h>
 #include <SPI.h>
@@ -585,6 +586,38 @@ int8_t minPowerSub() { return minSub; }
 int8_t maxPower2g4() { return isSx1280 ? SX128X_MAX_POWER : max2g4; }  // sin contar el PA
 int8_t minPower2g4() { return min2g4; }
 bool sx1280() { return isSx1280; }
+
+void sleep() {
+  if (phy) phy->sleep();
+  auto off = [](int pin, int level) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, level);
+    Platform::holdPin(pin);
+  };
+  (void)off;
+  // NSS en alto: que el chip no se despierte con el pin al aire
+#if defined(SX126X_CS)
+  off(SX126X_CS, HIGH);
+#endif
+#if defined(LORA_CS)
+  off(LORA_CS, HIGH);
+#endif
+#if defined(LORA_GC1109_PA_TX_EN)
+  off(LORA_GC1109_PA_TX_EN, LOW);
+#endif
+#if defined(LORA_GC1109_PA_EN)
+  off(LORA_GC1109_PA_EN, LOW);
+#endif
+#if defined(LORA_PA_POWER)
+  off(LORA_PA_POWER, LOW);
+#endif
+#if defined(SX126X_POWER_EN)
+  off(SX126X_POWER_EN, LOW);
+#endif
+#if defined(LR2021_POWER_EN)
+  off(LR2021_POWER_EN, LOW);
+#endif
+}
 
 bool send(const String& payload) {
   if (!phy || !bandIsOk) return false;  // nunca en una banda distinta de la configurada

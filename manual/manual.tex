@@ -154,7 +154,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.2.2};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.2.3};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -515,13 +515,16 @@ Pulsaciones & Qué hace \\ \midrule
 5 o más & \textbf{SOS}: cuenta atrás de 5 s y baliza de emergencia (capítulo~\ref{sec:sos}). \\
 Larga (1 s) & Abre el \textbf{menú}. Dentro: corta = siguiente opción, larga = cambiar o elegir.
   En la página Mensajes abre el \textbf{lector} de mensajes. \\
+Mantener (5 s) & \textbf{Apagar}: a los 2 s la pantalla avisa y a los 5 s pide soltar; al soltar, se
+  apaga. Se vuelve a encender con el botón o con RESET. \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \begin{nota}
 Mientras el menú está abierto no hay multipulsación: cada pulsación corta pasa a la siguiente opción
-al momento. En placas \textbf{sin pantalla}, la pulsación larga cambia de modo.
+al momento. En placas \textbf{sin pantalla}, la pulsación larga cambia de modo al soltar; si la
+mantienes 5 s, el LED se queda encendido y al soltar se apaga.
 \end{nota}
 
 \subsection{¿Cómo sé que las ha contado bien?}
@@ -1257,7 +1260,9 @@ Versión & Fecha & Cambios \\ \midrule
   «Enviando posición» al balizar en modo tracker. \\
 0.2.1 & diciembre 2026 & Pantalla e-ink de la T-Echo y pantalla a color de la T114 (con reloj del GPS:
   «Última baliza 14:32», «Siguiente 14:47»). \\
-0.2.2 & diciembre 2026 & El registro USB dice cuánto tarda cada paso del arranque. \\ \bottomrule
+0.2.2 & diciembre 2026 & El registro USB dice cuánto tarda cada paso del arranque. \\
+0.2.3 & diciembre 2026 & Manteniendo el botón 5 s se apaga (System OFF); se enciende con el botón o
+  con RESET. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

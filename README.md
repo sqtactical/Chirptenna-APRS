@@ -119,12 +119,14 @@ Ojo con las placas que usan otra variante de Meshtastic, como la [easy_E22](http
 | (SOS, red) | El SOS sale siempre con path `WIDE1-1,WIDE2-2` y se envía 3 veces (0, 45 y 90 s; una pulsación corta las repeticiones). Un digi repite siempre una vez cualquier SOS, aunque las reglas normales no lo harían, sin alargar el path |
 | (SOS oído) | Si se oye un SOS de otro (Mic-E *Emergency*), la pantalla parpadea con indicativo, distancia, rumbo y coordenadas, y el LED da un doble destello. Una pulsación lo da por visto y queda como primera página |
 | Larga (1 s) | Abre el menú. Dentro: corta = siguiente opción, larga = cambiar o elegir. En la página Mensajes abre el lector; en el lector, abre las respuestas rápidas |
+| Mantener (5 s) | Apagar: a los 2 s la pantalla avisa y a los 5 s pide soltar; al soltar se apaga (ESP32: deep sleep; nRF52: System OFF; T-Beam: el AXP corta la corriente). Se enciende con el botón o con RESET (las T-Beam, con PWR) |
 
 Desde la segunda pulsación, la pantalla muestra un aviso con un punto por pulsación y lo que va a
 hacer, para comprobar que las ha contado bien. Unos 350 ms después de la última se ejecuta la orden,
 el aviso pasa a mostrar el resultado y el LED (`PIN_LED1`, el rojo en el Pro Micro) parpadea tantas
 veces como pulsaciones se reconocieron, así que también se puede usar sin pantalla. En placas sin
-pantalla, la pulsación larga cambia de modo.
+pantalla, la pulsación larga cambia de modo al soltar; si la mantienes 5 s, el LED se queda encendido y
+al soltar se apaga.
 
 Menú: baliza ahora, responder, modo, potencia, intervalo de baliza, ruta, GPS (Off / On / Ahorro), tiempo de
 pantalla, brillo, girar pantalla, Bluetooth, reiniciar y salir. Se cierra solo a los 20 s.
