@@ -26,6 +26,9 @@ void begin() {
   auto* a2101 = new XPowersAXP2101(bus, sda, scl, AXP2101_SLAVE_ADDRESS);
   if (a2101->init()) {
     pmu = a2101;
+    // LED azul (el de carga del AXP): sin configurarlo se queda siempre encendido; así solo
+    // luce mientras carga, como en el firmware de LilyGO
+    pmu->setChargingLedMode(XPOWERS_CHG_LED_CTRL_CHG);
     // Todos los LDO de periféricos a 3,3 V: radio, GPS, sensores, OLED y tarjeta SD
     // (en la T-Beam 1.2 la radio va en ALDO2 y el GPS en ALDO3; en la S3 Supreme, en ALDO3 y ALDO4)
     const uint8_t chans[] = {XPOWERS_ALDO1, XPOWERS_ALDO2, XPOWERS_ALDO3, XPOWERS_ALDO4, XPOWERS_BLDO1};
@@ -51,6 +54,7 @@ void begin() {
   auto* a192 = new XPowersAXP192(bus, sda, scl, AXP192_SLAVE_ADDRESS);
   if (a192->init()) {
     pmu = a192;
+    pmu->setChargingLedMode(XPOWERS_CHG_LED_CTRL_CHG);  // LED de carga: solo cargando
     // T-Beam 1.0/1.1: LDO2 radio, LDO3 GPS, DCDC1 OLED
     const uint8_t chans[] = {XPOWERS_LDO2, XPOWERS_LDO3, XPOWERS_DCDC1};
     for (uint8_t c : chans) {
