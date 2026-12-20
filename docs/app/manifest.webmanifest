@@ -1,0 +1,16 @@
+{
+  "name": "Chirptenna APRS",
+  "short_name": "Chirptenna",
+  "description": "Chat, mapa, estaciones oídas y configuración de tu equipo Chirptenna LoRa APRS por Bluetooth.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1022",
+  "theme_color": "#14163a",
+  "icons": [
+    { "src": "../img/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../img/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

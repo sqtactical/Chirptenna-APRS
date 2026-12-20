@@ -151,6 +151,7 @@ window.CHIRP_I18N.en = {
   "Enviar": "Send",
   "Manual de usuario (PDF)": "User manual (PDF)",
   "Manual nRF52 (PDF)": "nRF52 manual (PDF)",
+  "App para el móvil": "Phone app",
   "Manual ESP32 (PDF)": "ESP32 manual (PDF)",
   "· Web Serial / Web Bluetooth requieren Chrome o Edge": "· Web Serial / Web Bluetooth need Chrome or Edge",
 

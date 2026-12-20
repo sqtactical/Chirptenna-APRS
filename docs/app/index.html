@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chirptenna APRS</title>
+<meta name="description" content="App de Chirptenna APRS: chat, mapa, estaciones oídas y configuración por Bluetooth.">
+<meta name="theme-color" content="#14163a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
+<link rel="apple-touch-icon" href="../img/icono-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V10M8 6a6 6 0 0 1 8 0M5 3a10 10 0 0 1 14 0"/></svg></div>
+  <div class="dev"><b id="devCall">Chirptenna</b><span id="devLine">Sin conectar</span></div>
+  <button class="conn off" id="btnConn">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+    <span id="connTxt">Conectar</span>
+  </button>
+</header>
+<button class="sosbar" id="sosBar" hidden></button>
+
+<main>
+  <!-- ============================== CHAT -->
+  <section id="tab-chat" class="tab">
+    <div id="chatList" class="list">
+      <form class="toolbar" id="newChat">
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="newTo" placeholder="Indicativo (EA1ABC-7)" autocapitalize="characters" maxlength="9" aria-label="Indicativo para nuevo chat"></label>
+        <button class="btn">Nuevo</button>
+      </form>
+      <div id="convs"></div>
+      <p class="empty" id="convEmpty">Aún no hay mensajes. Escribe un indicativo para empezar, o toca una estación en «Oídos».</p>
+    </div>
+    <div id="chatView" class="chat" hidden>
+      <div class="chathead">
+        <button class="iconbtn" id="btnBack" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div id="chatAvatar"></div>
+        <div class="who"><b id="chatWith"></b><span id="chatInfo"></span></div>
+        <button class="iconbtn accent" id="btnChatMap" aria-label="Ver en el mapa"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></button>
+      </div>
+      <div class="bubbles" id="bubbles"></div>
+      <div class="quick" id="quick"></div>
+      <form class="composer" id="composer">
+        <input id="msgText" maxlength="67" placeholder="Mensaje" autocomplete="off" enterkeyhint="send" aria-label="Mensaje">
+        <span class="count" id="msgCount">67</span>
+        <button class="send" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg></button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============================== MAPA -->
+  <section id="tab-map" class="tab" hidden>
+    <div id="map"></div>
+    <div class="chips over">
+      <button class="chip" id="chipTrails" aria-pressed="true">Colas</button>
+      <select class="chip" id="optAge" aria-label="Antigüedad">
+        <option value="3600">Última hora</option>
+        <option value="21600">Últimas 6 h</option>
+        <option value="86400" selected>Últimas 24 h</option>
+        <option value="0">Todo</option>
+      </select>
+      <button class="chip" id="chipMoving" aria-pressed="false">Solo móviles</button>
+    </div>
+    <div class="mapbtns">
+      <button class="iconbtn card" id="btnMe" aria-label="Centrar en mi posición"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <button class="iconbtn card" id="btnFit" aria-label="Ver todas las estaciones"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div class="sheet" id="sheet" hidden>
+      <button class="grip" id="sheetClose" aria-label="Cerrar ficha"></button>
+      <div class="sheethead"><div id="sheetAvatar"></div><div class="who"><b id="sheetCall"></b><span id="sheetSub"></span></div></div>
+      <p class="sheetnote" id="sheetNote"></p>
+      <div class="tiles four" id="sheetTiles"></div>
+      <div class="row-btns">
+        <button class="btn grow" id="sheetMsg">Mensaje</button>
+        <button class="btn ghost grow" id="sheetRaw">Paquetes</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== OÍDOS -->
+  <section id="tab-heard" class="tab" hidden>
+    <label class="search full"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="heardQ" placeholder="Buscar indicativo" autocapitalize="characters" aria-label="Buscar indicativo"></label>
+    <div class="chips" id="heardSort" role="radiogroup" aria-label="Ordenar">
+      <button class="chip" data-sort="last" aria-pressed="true">Últimos</button>
+      <button class="chip" data-sort="dist" aria-pressed="false">Distancia</button>
+      <button class="chip" data-sort="rssi" aria-pressed="false">Señal</button>
+      <button class="chip" data-sort="call" aria-pressed="false">A–Z</button>
+    </div>
+    <div id="heard"></div>
+    <p class="empty" id="heardEmpty">Todavía no has oído ninguna estación.</p>
+  </section>
+
+  <!-- ============================== RAW -->
+  <section id="tab-raw" class="tab" hidden>
+    <div class="chips">
+      <button class="chip rx" id="rawRx" aria-pressed="true">RX</button>
+      <button class="chip" id="rawTx" aria-pressed="true">TX</button>
+      <button class="chip" id="rawLog" aria-pressed="false">Registro</button>
+      <input class="chip grow" id="rawQ" placeholder="Filtrar" aria-label="Filtrar paquetes">
+      <button class="iconbtn" id="btnRawPause" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+      <button class="iconbtn" id="btnRawClear" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    </div>
+    <div id="raw" class="raw"></div>
+  </section>
+
+  <!-- ============================== CONFIG -->
+  <section id="tab-cfg" class="tab" hidden>
+    <div class="card">
+      <h2>Estado</h2>
+      <div class="tiles three" id="tiles"><p class="muted">Conecta el equipo para ver su estado.</p></div>
+      <div class="row-btns">
+        <button class="btn grow" id="btnBeacon" disabled>Baliza ahora</button>
+        <button class="btn ghost grow" id="btnReboot" disabled>Reiniciar</button>
+      </div>
+    </div>
+    <form class="card" id="cfgForm">
+      <h2>Configuración rápida</h2>
+      <p class="muted" id="cfgNeed">Conecta el equipo para cambiar su configuración.</p>
+      <div class="grid3">
+        <label class="span2">Indicativo<input name="callsign" maxlength="6" autocapitalize="characters"></label>
+        <label>SSID<select name="ssid"></select></label>
+      </div>
+      <div class="field">Modo
+        <div class="seg" id="modeSeg" role="radiogroup" aria-label="Modo">
+          <button type="button" data-mode="rx" aria-pressed="false">Solo RX</button>
+          <button type="button" data-mode="tracker" aria-pressed="true">Tracker</button>
+          <button type="button" data-mode="digi" aria-pressed="false">Digi</button>
+          <button type="button" data-mode="tracker_digi" aria-pressed="false">Ambos</button>
+        </div>
+      </div>
+      <label>Comentario de la baliza<input name="comment" maxlength="40"></label>
+      <div class="grid2">
+        <label>Símbolo<select name="symbol"></select></label>
+        <label>Frecuencia
+          <select name="preset">
+            <option value="eu">433,775 Europa</option>
+            <option value="pl">434,855 Polonia</option>
+            <option value="uk">439,9125 R. Unido</option>
+            <option value="custom">Otra (la de la web)</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid2">
+        <label>Path<select name="path">
+          <option value="WIDE1-1">WIDE1-1</option>
+          <option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1</option>
+          <option value="">(ninguno)</option>
+        </select></label>
+        <label>Intervalo fijo (s)<input type="number" name="interval" min="30" max="3600"></label>
+      </div>
+      <div class="field"><span class="between">Potencia<b id="pwrOut"></b></span><input type="range" name="power" min="-9" max="22" aria-label="Potencia"></div>
+      <label class="switch"><span><span>SmartBeaconing</span><small>Baliza según velocidad y giros</small></span><input type="checkbox" name="smart" role="switch"></label>
+      <label class="switch"><span><span>TNC KISS por Bluetooth</span><small>Para APRSdroid, aprs.fi… Se aplica al reiniciar</small></span><input type="checkbox" name="kiss" role="switch"></label>
+      <div class="row-btns">
+        <button class="btn grow" id="btnSave" disabled>Guardar en el equipo</button>
+        <a class="btn ghost" href="../" target="_blank" rel="noopener">Más ajustes</a>
+      </div>
+    </form>
+    <div class="card">
+      <h2>App</h2>
+      <label class="switch"><span><span>Avisar de mensajes y SOS</span><small>Notificación del móvil con la app en segundo plano</small></span><input type="checkbox" id="optNotify" role="switch"></label>
+      <label class="switch"><span><span>Sonido de alarma en SOS</span><small>Suena hasta que pulsas «Visto»</small></span><input type="checkbox" id="optSiren" role="switch" checked></label>
+      <label class="switch"><span><span>Reconectar si se corta</span><small>Vuelve a conectar con el mismo equipo</small></span><input type="checkbox" id="optAuto" role="switch" checked></label>
+      <div class="row-btns">
+        <button class="btn ghost grow" id="btnExport">Exportar datos</button>
+        <button class="btn ghost grow danger" id="btnWipe">Borrar datos</button>
+      </div>
+      <p class="muted small" id="appVer"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat<i class="badge" id="unread" hidden></i></button>
+  <button data-tab="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>Mapa</button>
+  <button data-tab="heard"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>Oídos</button>
+  <button data-tab="raw"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h12"/></svg>Raw</button>
+  <button data-tab="cfg"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Config</button>
+</nav>
+
+<!-- ============================== SOS -->
+<div class="sosdlg" id="sos" role="alertdialog" aria-modal="true" aria-labelledby="sosTitle" hidden>
+  <div class="sosbox">
+    <div class="sosicon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></div>
+    <p class="soskicker">SOS RECIBIDO</p>
+    <h2 id="sosTitle"></h2>
+    <p class="soswhen" id="sosWhen"></p>
+    <div class="tiles two" id="sosTiles"></div>
+    <p class="soscomment" id="sosComment"></p>
+    <div class="sosbtns">
+      <button class="btn white" id="sosMap">Ver en el mapa</button>
+      <button class="btn white" id="sosMsg">Mensaje</button>
+      <button class="btn white" id="sosCopy">Copiar posición</button>
+      <button class="btn dark" id="sosOk">Visto</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="aprs.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

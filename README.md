@@ -55,6 +55,7 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 
 | Sistema | App | Conexión | Notas |
 |---|---|---|---|
+| Android (Chrome) | [App de Chirptenna](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | La nuestra, una web instalable (PWA): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Usa el protocolo JSON del equipo, no KISS. Ábrela en Chrome y «Añadir a pantalla de inicio». En desarrollo |
 | iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | La más probada con TNC BLE-KISS |
 | iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | De pago |
 | Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth o USB (OTG) | Android 11 o posterior, con Google Play |

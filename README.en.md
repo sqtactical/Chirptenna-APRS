@@ -55,6 +55,7 @@ configuration, the button and every element on the display.
 
 | System | App | Connection | Notes |
 |---|---|---|---|
+| Android (Chrome) | [Chirptenna app](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | Ours, an installable web app (PWA): chat with acks, General channel (bulletins), map with trails, heard stations, raw packets, SOS alert with siren and quick settings. Uses the device JSON protocol, not KISS. Open it in Chrome and "Add to Home screen". In development (Spanish UI) |
 | iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | The most tested with BLE-KISS TNCs |
 | iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | Paid |
 | Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth or USB (OTG) | Android 11 or later, with Google Play |
