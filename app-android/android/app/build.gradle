@@ -14,8 +14,8 @@ android {
         applicationId "io.github.sqtactical.chirptenna"
         minSdkVersion rootProject.ext.minSdkVersion
         // La CI los pone desde la etiqueta de la versión (APP_VERSION_NAME / APP_VERSION_CODE)
-        versionCode (System.getenv("APP_VERSION_CODE") ?: "1") as Integer
-        versionName System.getenv("APP_VERSION_NAME") ?: "0.1.0-dev"
+        versionCode = Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
+        versionName = (System.getenv("APP_VERSION_NAME") ?: "0.1.0-dev")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
