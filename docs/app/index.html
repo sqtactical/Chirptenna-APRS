@@ -165,6 +165,20 @@
       </div>
     </form>
     <div class="card">
+      <h2>Conexión</h2>
+      <div class="seg two" id="viaSeg" role="radiogroup" aria-label="Conectar por">
+        <button type="button" data-via="ble" aria-pressed="true">Bluetooth</button>
+        <button type="button" data-via="wifi" aria-pressed="false">WiFi</button>
+      </div>
+      <div id="wifiBox" hidden>
+        <div class="grid2">
+          <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
+          <label>Clave de la API<input id="wifiKey" type="password" placeholder="(si tiene)" autocomplete="off"></label>
+        </div>
+        <p class="muted small" id="wifiHint"></p>
+      </div>
+    </div>
+    <div class="card">
       <h2>App</h2>
       <label class="switch"><span><span>Avisar de mensajes y SOS</span><small>Notificación del móvil con la app en segundo plano</small></span><input type="checkbox" id="optNotify" role="switch"></label>
       <label class="switch"><span><span>Sonido de alarma en SOS</span><small>Suena hasta que pulsas «Visto»</small></span><input type="checkbox" id="optSiren" role="switch" checked></label>

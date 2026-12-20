@@ -49,7 +49,7 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | ESP32 (en desarrollo) | Placas comerciales de Meshtastic con OLED, e-ink o pantalla a color: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, Heltec Wireless Paper (e-ink), Heltec Wireless Tracker V1.1 y V2, Vision Master T190, LilyGO T-Deck y T-LoRa Pager (a color), ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
 | Bluetooth clásico (ESP32 original) | En las placas de ESP32 original (no S3), además del Bluetooth LE, TNC KISS por Bluetooth clásico (SPP): el APRSdroid oficial y casi cualquier app de Android. Usa Bluedroid (entorno `esp32_classic_base`); las S3 siguen con NimBLE |
 | iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
-| Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave opcional `X-API-Key`): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. Nombre `chirptenna-xxxx.local` por mDNS |
+| Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave opcional `X-API-Key`): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
 
 ## Apps compatibles
 
@@ -69,7 +69,8 @@ El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers n
 La app de [`docs/app`](docs/app) también sale como APK, en [`app-android/`](app-android) (Capacitor). Es la misma
 app, con el Bluetooth LE nativo de Android y un **servicio en primer plano**: mientras está conectada sigue
 escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»), así que los SOS y los mensajes llegan con el
-móvil en el bolsillo. El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
+móvil en el bolsillo. Se conecta por Bluetooth o, con placas ESP32, por **WiFi** (Config → Conexión: IP del equipo
+y la clave de la API si tiene; la placa en la misma red y con la API HTTP activada). El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
 al último equipo.
 
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK

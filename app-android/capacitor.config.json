@@ -3,7 +3,8 @@
   "appName": "Chirptenna APRS",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0e1022"
+    "backgroundColor": "#0e1022",
+    "allowMixedContent": true
   },
   "plugins": {
     "BluetoothLe": {
@@ -18,5 +19,8 @@
       "smallIcon": "ic_stat_chirp",
       "iconColor": "#E0B84F"
     }
+  },
+  "server": {
+    "cleartext": true
   }
 }

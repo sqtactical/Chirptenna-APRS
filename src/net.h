@@ -9,6 +9,10 @@
 //   POST /api/msg   {"to":"EA1ABC-7","text":"hola"}   mensaje APRS por radio
 //   POST /api/raw   {"tnc2":"EA1ABC-7>APZCHT:>hola"}  paquete tal cual por radio
 // Si hay clave (net.apiKey), va en la cabecera X-API-Key o en ?key=.
+//
+// JSON por WebSocket (puerto 81, para la app por WiFi): el mismo protocolo de líneas JSON
+// que por USB y BLE, en ws://<ip>:81/ (con clave, ws://<ip>:81/?key=...). Va con la API HTTP:
+// si se desactiva, también se cierra; y usa su misma clave.
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -33,6 +37,7 @@ void sendIs(const String& line);  // línea TNC2 directa a APRS-IS (si está val
 // Trama KISS (ya codificada) de un paquete oído, para los clientes KISS TCP
 void kissOut(const uint8_t* k, size_t n);
 void statusJson(JsonObject o);
+void jsonOut(const String& line);  // línea JSON (con '\n') a las apps conectadas por WiFi
 #else
 constexpr bool SUPPORTED = false;
 inline void begin() {}
@@ -47,5 +52,6 @@ inline void ownTx(const String&) {}
 inline void sendIs(const String&) {}
 inline void kissOut(const uint8_t*, size_t) {}
 inline void statusJson(JsonObject) {}
+inline void jsonOut(const String&) {}
 #endif
 }

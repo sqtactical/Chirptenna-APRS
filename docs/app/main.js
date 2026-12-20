@@ -5,7 +5,7 @@
 // ver src/comms.h.
 'use strict';
 
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -151,12 +151,52 @@ const nativeBle = {
   close() { this.up = false; if (this.id) ChirpNative.BleClient.disconnect(this.id).catch(() => {}); },
 };
 
+// WiFi (solo ESP32): el mismo protocolo JSON por WebSocket, ws://<ip>:81/. Un navegador no
+// deja abrirlo desde una web https (contenido mixto), así que en la práctica es para el APK.
+const wifiWs = {
+  ws: null,
+  available: () => NATIVE || location.protocol === 'http:',
+  async pick() {
+    const host = (store.prefs.wifiHost || '').trim();
+    if (!host) throw new Error('pon la IP del equipo en Config → Conexión');
+    return { host, key: store.prefs.wifiKey || '' };
+  },
+  open(d, onData, onDrop) {
+    return new Promise((resolve, reject) => {
+      const h = d.host.replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+      const url = `ws://${/:\d+$/.test(h) ? h : h + ':81'}/${d.key ? '?key=' + encodeURIComponent(d.key) : ''}`;
+      let ws, opened = false;
+      try { ws = new WebSocket(url); } catch (e) { return reject(e); }
+      ws.binaryType = 'arraybuffer';
+      const tm = setTimeout(() => { if (!opened) ws.close(); }, 8000);
+      ws.onopen = () => { opened = true; clearTimeout(tm); this.ws = ws; resolve(4096); };
+      ws.onmessage = (e) => onData(typeof e.data === 'string' ? new TextEncoder().encode(e.data) : new Uint8Array(e.data));
+      ws.onclose = () => {
+        clearTimeout(tm);
+        if (this.ws === ws) this.ws = null;
+        if (opened) onDrop();
+        else reject(new Error(`sin respuesta de ${h} (¿misma red WiFi, API HTTP activada, clave?)`));
+      };
+      ws.onerror = () => {};
+    });
+  },
+  write(chunk) { this.ws.send(chunk); },
+  connected() { return this.ws?.readyState === 1; },
+  close() { const w = this.ws; this.ws = null; w?.close(); },
+};
+
 const link = {
   t: NATIVE ? nativeBle : webBle, dev: null, chunk: 20, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
 
+  // Bluetooth o WiFi, según Config → Conexión
+  useVia() { this.t = store.prefs.via === 'wifi' ? wifiWs : NATIVE ? nativeBle : webBle; },
+
   async connect() {
+    this.useVia();
     if (!this.t.available()) {
-      return toast('Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.', true);
+      return toast(this.t === wifiWs
+        ? 'Por WiFi solo funciona en la app para Android: el navegador no deja abrir ws:// desde una web https.'
+        : 'Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.', true);
     }
     sos.unlockAudio();  // el sonido del SOS necesita un toque previo del usuario
     try {
@@ -165,16 +205,23 @@ const link = {
       if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast('No se pudo conectar: ' + e.message, true);
       return;
     }
-    if (NATIVE) { store.prefs.lastDev = this.dev; store.save(); }
+    if (NATIVE && this.t === nativeBle) { store.prefs.lastDev = this.dev; store.save(); }
     this.wanted = true;
+    this.everUp = false;  // si la primera conexión falla se avisa en vez de reintentar
     await this.open();
   },
 
-  // En el APK se vuelve a conectar sola al último equipo al abrirla
+  // En el APK (o por WiFi) se vuelve a conectar sola al último equipo al abrirla
   resume() {
-    if (!NATIVE || !store.prefs.auto || !store.prefs.lastDev?.id) return;
-    this.dev = store.prefs.lastDev;
+    if (!store.prefs.auto) return;
+    this.useVia();
+    if (this.t === wifiWs) {
+      if (!this.t.available() || !store.prefs.wifiHost) return;
+      this.dev = { host: store.prefs.wifiHost, key: store.prefs.wifiKey || '' };
+    } else if (NATIVE && store.prefs.lastDev?.id) this.dev = store.prefs.lastDev;
+    else return;
     this.wanted = true;
+    this.everUp = true;  // al abrir la app el equipo puede estar apagado: reintenta sin avisar
     this.open();
   },
 
@@ -190,12 +237,13 @@ const link = {
         if (buf.length > 8192) buf = '';
       }, () => this.onDrop());
       ui.conn('on');
+      this.everUp = true;
       native.keepAlive(true);
       await dev.onConnected();
     } catch (e) {
       ui.conn('off');
-      if (this.wanted && store.prefs.auto) this.retry();
-      else toast('No se pudo conectar: ' + e.message, true);
+      if (this.wanted && store.prefs.auto && this.everUp) this.retry();
+      else { this.wanted = false; toast('No se pudo conectar: ' + e.message, true); }
     }
   },
 
@@ -334,7 +382,7 @@ const dev = {
     switch (m.evt) {
       case 'hello': this.hello = m; ui.devLine(); cfg.limits(); break;
       case 'config': this.config = m.config; cfg.fill(m.config); ui.devLine(); chat.render(); break;
-      case 'status': this.status = m; ui.status(m); this.ownPosition(); break;
+      case 'status': this.status = m; ui.status(m); this.ownPosition(); conn.seen(m); break;
       case 'rx': onRx(m.pkt, m.rssi, m.snr); break;
       case 'tx': onTx(m.pkt, m.kind); break;
       case 'log': raw.add('log', m.msg); break;
@@ -1214,7 +1262,49 @@ function init() {
     // En el APK la web va dentro: sin service worker; «Más ajustes» abre la web de configuración
     $('#btnMore').href = 'https://sqtactical.github.io/Chirptenna-APRS/';
     native.init().then(() => link.resume());
-  } else if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    link.resume();  // solo hace algo por WiFi desde http (la web local del equipo, por ejemplo)
+  }
+  conn.init();
 }
+
+// ------------------------------------------------------------------ Config → Conexión
+const conn = {
+  init() {
+    const host = $('#wifiHost'), key = $('#wifiKey');
+    host.value = store.prefs.wifiHost || '';
+    key.value = store.prefs.wifiKey || '';
+    host.addEventListener('change', () => { store.prefs.wifiHost = host.value.trim(); store.save(); });
+    key.addEventListener('change', () => { store.prefs.wifiKey = key.value; store.save(); });
+    $('#viaSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.via === (store.prefs.via || 'ble')) return;
+      if (link.connected() || link.wanted) link.disconnect();
+      store.prefs.via = b.dataset.via;
+      store.save();
+      this.render();
+    });
+    this.render();
+  },
+  render() {
+    const via = store.prefs.via || 'ble';
+    for (const b of $$('#viaSeg button')) b.setAttribute('aria-pressed', b.dataset.via === via);
+    $('#wifiBox').hidden = via !== 'wifi';
+    const ip = store.prefs.wifiSeen;
+    $('#wifiHint').textContent = !wifiWs.available()
+      ? 'Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.'
+      : `Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red; si tiene clave, ponla aquí). La IP sale en la pantalla del equipo y en la web.${ip ? ` Última IP vista del equipo: ${ip}.` : ''}`;
+  },
+  // Conectado por Bluetooth: si el equipo está en una WiFi, se apunta su IP para la próxima
+  seen(m) {
+    const ip = m?.wifi?.up && m.wifi.ip;
+    if (!ip || ip === store.prefs.wifiSeen) return;
+    store.prefs.wifiSeen = ip;
+    if (!store.prefs.wifiHost) { store.prefs.wifiHost = ip; $('#wifiHost').value = ip; }
+    store.save();
+    this.render();
+  },
+};
 
 init();

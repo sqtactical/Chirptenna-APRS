@@ -74,6 +74,7 @@ static void send(JsonDocument& doc) {
   out += '\n';
   if (Serial && !usbKiss) Serial.print(out);
   if (cfg.ble.enabled && Ble::uartReady()) Ble::uartWrite((const uint8_t*)out.c_str(), out.length());
+  Net::jsonOut(out);
 }
 
 static void reply(const char* evt, const char* msg = nullptr) {
@@ -251,6 +252,8 @@ static void handle(const String& line) {
     reply("error", TR("comando desconocido", "unknown command"));
   }
 }
+
+void jsonLine(const String& line) { handle(line); }
 
 static void feed(String& buf, int c) {
   if (c == '\n' || c == '\r') {

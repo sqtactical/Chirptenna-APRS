@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Red en ESP32: WiFi, iGate APRS-IS, KISS por TCP y API HTTP (ver net.h)
+// Red en ESP32: WiFi, iGate APRS-IS, KISS por TCP, API HTTP y JSON por WebSocket (ver net.h)
 #include "platform.h"
 #if defined(CHIRP_ESP32)
 #include "net.h"
@@ -214,6 +214,242 @@ void kissOut(const uint8_t* k, size_t n) {
     if (c && c.connected()) c.write(k, n);
 }
 
+// ---------------------------------------------------------------- JSON por WebSocket
+// El mismo protocolo de líneas JSON que por USB y BLE, para la app por WiFi:
+// ws://<ip>:81/ (con clave: ws://<ip>:81/?key=...). Activo con la API HTTP y con su clave.
+// Servidor mínimo: dos clientes, tramas de texto o binarias sin fragmentar, ping y cierre.
+static const uint16_t WS_PORT = 81;
+static const size_t WS_MAX_PAYLOAD = 4096;
+
+// SHA-1 (solo para el saludo del WebSocket: RFC 6455 pide SHA-1 + base64 de la clave)
+static void sha1(const uint8_t* msg, size_t len, uint8_t out[20]) {
+  uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+  auto rol = [](uint32_t x, int n) { return (x << n) | (x >> (32 - n)); };
+  uint64_t bits = (uint64_t)len * 8;
+  size_t total = ((len + 8) / 64 + 1) * 64;
+  uint8_t blk[64];
+  for (size_t off = 0; off < total; off += 64) {
+    for (size_t i = 0; i < 64; ++i) {
+      size_t j = off + i;
+      if (j < len) blk[i] = msg[j];
+      else if (j == len) blk[i] = 0x80;
+      else if (j >= total - 8) blk[i] = (uint8_t)(bits >> (8 * (total - 1 - j)));
+      else blk[i] = 0;
+    }
+    uint32_t w[80];
+    for (int i = 0; i < 16; ++i) w[i] = (uint32_t)blk[4 * i] << 24 | (uint32_t)blk[4 * i + 1] << 16 | (uint32_t)blk[4 * i + 2] << 8 | blk[4 * i + 3];
+    for (int i = 16; i < 80; ++i) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (int i = 0; i < 80; ++i) {
+      uint32_t f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+      else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      uint32_t t = rol(a, 5) + f + e + k + w[i];
+      e = d; d = c; c = rol(b, 30); b = a; a = t;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+  }
+  for (int i = 0; i < 5; ++i)
+    for (int j = 0; j < 4; ++j) out[4 * i + j] = (uint8_t)(h[i] >> (24 - 8 * j));
+}
+
+static String base64(const uint8_t* d, size_t n) {
+  static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  String s;
+  for (size_t i = 0; i < n; i += 3) {
+    uint32_t v = (uint32_t)d[i] << 16 | (i + 1 < n ? (uint32_t)d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
+    s += T[(v >> 18) & 63];
+    s += T[(v >> 12) & 63];
+    s += i + 1 < n ? T[(v >> 6) & 63] : '=';
+    s += i + 2 < n ? T[v & 63] : '=';
+  }
+  return s;
+}
+
+struct WsClient {
+  WiFiClient c;
+  bool open = false;   // saludo hecho
+  uint32_t since = 0;  // para cortar los que no saludan
+  String req, line;
+  // Trama entrante
+  uint8_t st = 0, op = 0, mask[4] = {0}, ext = 0;
+  uint64_t len = 0, got = 0;
+  String ctrl;  // carga de ping o cierre
+};
+static WiFiServer wsSrv(WS_PORT);
+static WsClient ws[2];
+
+static void wsFrame(WsClient& k, uint8_t op, const uint8_t* p, size_t n) {
+  uint8_t hdr[4];
+  size_t h = 0;
+  hdr[h++] = 0x80 | op;
+  if (n < 126) hdr[h++] = n;
+  else { hdr[h++] = 126; hdr[h++] = n >> 8; hdr[h++] = n & 0xFF; }
+  k.c.write(hdr, h);
+  if (n) k.c.write(p, n);
+}
+
+static void wsDrop(WsClient& k, const char* why) {
+  if (k.open) Comms::log(String(TR("WiFi app: desconectada ", "WiFi app: disconnected ")) + why);
+  k.c.stop();
+  k.open = false;
+  k.req = k.line = k.ctrl = "";
+  k.st = 0;
+}
+
+// Petición HTTP de entrada: comprueba la clave y contesta el saludo
+static void wsHandshake(WsClient& k) {
+  int eol = k.req.indexOf("\r\n");
+  String first = k.req.substring(0, eol);
+  String key;
+  int p = k.req.indexOf("Sec-WebSocket-Key:");
+  if (p < 0) p = k.req.indexOf("sec-websocket-key:");
+  if (p >= 0) {
+    int e = k.req.indexOf("\r\n", p);
+    key = k.req.substring(p + 18, e);
+    key.trim();
+  }
+  bool keyOk = !cfg.net.apiKey[0];
+  int q = first.indexOf("key=");
+  if (!keyOk && q >= 0) {
+    int e = first.indexOf(' ', q);
+    int a = first.indexOf('&', q);
+    if (a >= 0 && a < e) e = a;
+    keyOk = first.substring(q + 4, e) == cfg.net.apiKey;
+  }
+  if (!first.startsWith("GET ") || !key.length() || !keyOk) {
+    k.c.print(keyOk ? "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n" : "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    Comms::log(String(TR("WiFi app: rechazada ", "WiFi app: refused ")) + k.c.remoteIP().toString() + (keyOk ? "" : TR(" (clave)", " (key)")));
+    wsDrop(k, "");
+    return;
+  }
+  String acc = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+  uint8_t dig[20];
+  sha1((const uint8_t*)acc.c_str(), acc.length(), dig);
+  k.c.print(String("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ") + base64(dig, 20) + "\r\n\r\n");
+  k.open = true;
+  k.req = "";
+  Comms::log(String(TR("WiFi app: conectada ", "WiFi app: connected ")) + k.c.remoteIP().toString());
+}
+
+static void wsPayloadByte(WsClient& k, uint8_t b) {
+  if (k.op == 1 || k.op == 2 || k.op == 0) {
+    if (b == '\n' || b == '\r') {
+      k.line.trim();
+      if (k.line.length()) Comms::jsonLine(k.line);
+      k.line = "";
+    } else if (k.line.length() < WS_MAX_PAYLOAD) {
+      k.line += (char)b;
+    }
+  } else if (k.ctrl.length() < 125) {
+    k.ctrl += (char)b;
+  }
+}
+
+static void wsFrameDone(WsClient& k) {
+  if (k.op == 1 || k.op == 2 || k.op == 0) {
+    // Una trama de texto sin salto de línea al final cuenta como una línea entera
+    if (k.line.length()) { String l = k.line; k.line = ""; l.trim(); if (l.length()) Comms::jsonLine(l); }
+  } else if (k.op == 9) {
+    wsFrame(k, 0xA, (const uint8_t*)k.ctrl.c_str(), k.ctrl.length());  // pong
+  } else if (k.op == 8) {
+    wsFrame(k, 0x8, nullptr, 0);
+    wsDrop(k, "");
+    return;
+  }
+  k.ctrl = "";
+  k.st = 0;
+}
+
+// Lector de tramas byte a byte (estados: 0 cabecera, 1 longitud, 2 longitud extendida, 3
+// máscara, 4 carga)
+static void wsByte(WsClient& k, uint8_t b) {
+  switch (k.st) {
+    case 0: k.op = b & 0x0F; k.st = 1; break;
+    case 1:
+      if (!(b & 0x80)) { wsDrop(k, TR("(trama sin máscara)", "(unmasked frame)")); return; }
+      k.len = b & 0x7F;
+      k.ext = k.len == 126 ? 2 : k.len == 127 ? 8 : 0;
+      if (k.ext) k.len = 0;
+      k.got = 0;
+      k.st = k.ext ? 2 : 3;
+      break;
+    case 2:
+      k.len = (k.len << 8) | b;
+      if (++k.got == k.ext) {
+        if (k.len > WS_MAX_PAYLOAD) { wsDrop(k, TR("(trama demasiado larga)", "(frame too long)")); return; }
+        k.got = 0;
+        k.st = 3;
+      }
+      break;
+    case 3:
+      k.mask[k.got++] = b;
+      if (k.got == 4) {
+        k.got = 0;
+        k.st = 4;
+        if (!k.len) wsFrameDone(k);
+      }
+      break;
+    case 4:
+      wsPayloadByte(k, b ^ k.mask[k.got % 4]);
+      if (++k.got == k.len) wsFrameDone(k);
+      break;
+  }
+}
+
+static void wsPoll() {
+  if (!cfg.net.http) {
+    for (auto& k : ws) if (k.c) wsDrop(k, "");
+    return;
+  }
+  if (wsSrv.hasClient()) {
+    WiFiClient nc = wsSrv.available();
+    bool placed = false;
+    for (auto& k : ws)
+      if (!placed && (!k.c || !k.c.connected())) {
+        wsDrop(k, "");
+        k.c = nc;
+        k.c.setNoDelay(true);
+        k.since = millis();
+        placed = true;
+      }
+    if (!placed) {
+      nc.print("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      nc.stop();  // como mucho dos apps a la vez
+    }
+  }
+  for (auto& k : ws) {
+    if (!k.c) continue;
+    if (!k.c.connected()) {
+      if (k.open) wsDrop(k, "");
+      else k.c.stop();
+      continue;
+    }
+    if (!k.open) {
+      while (k.c.available() && k.req.length() < 1500) {
+        k.req += (char)k.c.read();
+        if (k.req.endsWith("\r\n\r\n")) { wsHandshake(k); break; }
+      }
+      if (!k.open && k.c && (k.req.length() >= 1500 || millis() - k.since > 5000)) wsDrop(k, "");
+      continue;
+    }
+    for (int n = 0; k.open && n < 2048 && k.c.available(); ++n) wsByte(k, (uint8_t)k.c.read());
+  }
+}
+
+void jsonOut(const String& line) {
+  for (auto& k : ws)
+    if (k.open && k.c.connected()) wsFrame(k, 0x1, (const uint8_t*)line.c_str(), line.length());
+}
+
+static uint8_t wsCount() {
+  uint8_t n = 0;
+  for (auto& k : ws) n += k.open && k.c.connected();
+  return n;
+}
+
 // ---------------------------------------------------------------- API HTTP
 static WebServer http(80);
 
@@ -310,7 +546,7 @@ static void apiRoot() {
   http.send(200, "text/plain; charset=utf-8",
             String(CHIRP_NAME_LONG " " CHIRP_FW_VERSION " (") + CHIRP_BOARD_NAME + ")\n" + myCall() +
                 "\n\nGET  /api/status\nPOST /api/msg  {\"to\":\"EA1ABC-7\",\"text\":\"...\"}\nPOST /api/raw  {\"tnc2\":\"...\"}\n"
-                "KISS TCP: " + String(KISS_PORT) + "\n");
+                "KISS TCP: " + String(KISS_PORT) + "\nJSON (WebSocket, app): ws://" + WiFi.localIP().toString() + ":" + String(WS_PORT) + "/\n");
 }
 
 static void startServices() {
@@ -330,9 +566,12 @@ static void startServices() {
   http.begin();
   kissSrv.begin();
   kissSrv.setNoDelay(true);
+  wsSrv.begin();
+  wsSrv.setNoDelay(true);
   if (MDNS.begin(host)) {
     MDNS.addService("http", "tcp", 80);
     MDNS.addService("kiss-tnc", "tcp", KISS_PORT);
+    MDNS.addService("chirptenna", "tcp", WS_PORT);
   }
 }
 
@@ -399,6 +638,7 @@ void poll() {
   startServices();
   http.handleClient();
   kissPoll();
+  wsPoll();
   isPoll();
 }
 
@@ -463,6 +703,7 @@ void statusJson(JsonObject o) {
   uint8_t k = 0;
   for (auto& c : kissCli) k += c && c.connected();
   o["kissClients"] = k;
+  o["appClients"] = wsCount();
 }
 
 }  // namespace Net
