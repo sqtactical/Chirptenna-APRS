@@ -1,0 +1,6 @@
+node_modules/
+# Se genera con «npm run build» a partir de docs/app
+www/
+*.apk
+*.jks
+*.keystore

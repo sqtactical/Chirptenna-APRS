@@ -1,0 +1,22 @@
+{
+  "appId": "io.github.sqtactical.chirptenna",
+  "appName": "Chirptenna APRS",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0e1022"
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Buscando equipos…",
+        "cancel": "Cancelar",
+        "availableDevices": "Equipos Chirptenna",
+        "noDeviceFound": "No aparece ningún equipo"
+      }
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_chirp",
+      "iconColor": "#E0B84F"
+    }
+  }
+}

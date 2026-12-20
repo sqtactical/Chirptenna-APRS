@@ -55,7 +55,7 @@ configuration, the button and every element on the display.
 
 | System | App | Connection | Notes |
 |---|---|---|---|
-| Android (Chrome) | [Chirptenna app](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | Ours, an installable web app (PWA): chat with acks, General channel (bulletins), map with trails, heard stations, raw packets, SOS alert with siren and quick settings. Uses the device JSON protocol, not KISS. Open it in Chrome and "Add to Home screen". In development (Spanish UI) |
+| Android (Chrome) | [Chirptenna app](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | Ours, an installable web app (PWA): chat with acks, General channel (bulletins), map with trails, heard stations, raw packets, SOS alert with siren and quick settings. Uses the device JSON protocol, not KISS. Open it in Chrome and "Add to Home screen", or install the APK (see below), which keeps listening with the screen off. In development (Spanish UI) |
 | iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | The most tested with BLE-KISS TNCs |
 | iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | Paid |
 | Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth or USB (OTG) | Android 11 or later, with Google Play |
@@ -63,6 +63,21 @@ configuration, the button and every element on the display.
 | Android | [Official APRSdroid](https://play.google.com/store/apps/details?id=org.aprsdroid.app) | USB (OTG) only | Over Bluetooth it only talks classic Bluetooth, which these boards don't have. KISS protocol, USB connection |
 
 Bluetooth is the standard BLE-KISS service, the same one CA2RXU's nRF52840 trackers use, so any app that works with them should work with Chirptenna. On the device, leave «KISS TNC over Bluetooth» ticked (it is by default); for USB, tick «KISS TNC over USB».
+
+### Android app (APK)
+
+The [`docs/app`](docs/app) app is also built as an APK in [`app-android/`](app-android) (Capacitor). Same app, with
+Android's native Bluetooth LE and a **foreground service**: while connected it keeps listening with the screen off
+(persistent "Chirptenna APRS" notification), so SOS alerts and messages arrive with the phone in your pocket. SOS
+uses a max-priority notification channel. On launch it reconnects to the last device.
+
+- **Build:** CI (`.github/workflows/android.yml`) builds it on every change to `docs/app` or `app-android`; the APK is
+  a run artifact. An `app-vX.Y.Z` tag publishes an "App X.Y.Z" release with the APK.
+- **Signing:** with the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+  `ANDROID_KEY_PASSWORD` secrets it is signed with that key; without them, with a different debug key on every
+  build (testing only: uninstall the previous one first).
+- **Locally:** Node 24, JDK 21 and the Android SDK; `cd app-android`, `npm ci`, `npm run sync` and
+  `cd android && ./gradlew assembleDebug`.
 
 ## DIY nodes
 

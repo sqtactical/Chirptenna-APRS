@@ -55,7 +55,7 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 
 | Sistema | App | Conexión | Notas |
 |---|---|---|---|
-| Android (Chrome) | [App de Chirptenna](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | La nuestra, una web instalable (PWA): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Usa el protocolo JSON del equipo, no KISS. Ábrela en Chrome y «Añadir a pantalla de inicio». En desarrollo |
+| Android (Chrome) | [App de Chirptenna](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | La nuestra, una web instalable (PWA): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Usa el protocolo JSON del equipo, no KISS. Ábrela en Chrome y «Añadir a pantalla de inicio», o instala el APK (ver más abajo), que sigue escuchando con la pantalla apagada. En desarrollo |
 | iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | La más probada con TNC BLE-KISS |
 | iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | De pago |
 | Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth o USB (OTG) | Android 11 o posterior, con Google Play |
@@ -63,6 +63,22 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | Android | [APRSdroid oficial](https://play.google.com/store/apps/details?id=org.aprsdroid.app) | Solo USB (OTG) | Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. Protocolo KISS, conexión USB |
 
 El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers nRF52840 de CA2RXU, así que cualquier app que funcione con ellos debería funcionar con Chirptenna. En el equipo, deja marcada «TNC KISS por Bluetooth» (viene así de fábrica); para USB, marca «TNC KISS por USB».
+
+### App para Android (APK)
+
+La app de [`docs/app`](docs/app) también sale como APK, en [`app-android/`](app-android) (Capacitor). Es la misma
+app, con el Bluetooth LE nativo de Android y un **servicio en primer plano**: mientras está conectada sigue
+escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»), así que los SOS y los mensajes llegan con el
+móvil en el bolsillo. El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
+al último equipo.
+
+- **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
+  queda como artefacto de la ejecución. Con una etiqueta `app-vX.Y.Z` sale una release «App X.Y.Z» con el APK.
+- **Firma:** con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y
+  `ANDROID_KEY_PASSWORD` sale firmado con esa clave; sin ellos, con una clave de depuración distinta en cada
+  compilación (para probar: hay que desinstalar la anterior).
+- **En local:** Node 24, JDK 21 y el SDK de Android; `cd app-android`, `npm ci`, `npm run sync` y
+  `cd android && ./gradlew assembleDebug`.
 
 ## Nodos DIY
 

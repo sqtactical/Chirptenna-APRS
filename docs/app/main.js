@@ -93,45 +93,104 @@ function avatar(call, cls = '') {
   return `<div class="avatar ${cls}" style="background:${bg}">${ic ? svg(ic) : esc(call.replace(/^(EA|EB|EC|ED|EE|EF|EG|EH|AM|AN|AO)\d?/, '').slice(0, 2) || call.slice(0, 2))}</div>`;
 }
 
-// ------------------------------------------------------------------ transporte Bluetooth
+// ------------------------------------------------------------------ transporte
+// La misma app corre en Chrome (Web Bluetooth) y dentro del APK de Capacitor (BLE nativo,
+// con servicio en primer plano para seguir escuchando con la pantalla apagada). Cada
+// transporte da lo mismo: elegir equipo, abrir, escribir bytes, cerrar.
+const NATIVE = !!window.Capacitor?.isNativePlatform?.() && !!window.ChirpNative;
+
+const webBle = {
+  dev: null, rxChar: null,
+  available: () => 'bluetooth' in navigator,
+  async pick() {
+    return navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Chirptenna' }, { services: [NUS.service] }], optionalServices: [NUS.service],
+    });
+  },
+  async open(d, onData, onDrop) {
+    if (this.dev !== d) { this.dev = d; d.addEventListener('gattserverdisconnected', () => onDrop()); }
+    const gatt = await d.gatt.connect();
+    const svc = await gatt.getPrimaryService(NUS.service);
+    this.rxChar = await svc.getCharacteristic(NUS.rx);
+    const tx = await svc.getCharacteristic(NUS.tx);
+    tx.addEventListener('characteristicvaluechanged', (e) => onData(e.target.value));
+    await tx.startNotifications();
+    return 20;  // Web Bluetooth no dice la MTU: trozos de 20 bytes, la mínima
+  },
+  write(chunk) { return this.rxChar.writeValueWithoutResponse(chunk); },
+  connected() { return !!this.dev?.gatt?.connected && !!this.rxChar; },
+  close() { this.dev?.gatt?.disconnect(); },
+};
+
+const nativeBle = {
+  id: null, up: false, inited: false,
+  available: () => true,
+  async init() {
+    if (this.inited) return;
+    await ChirpNative.BleClient.initialize({ androidNeverForLocation: true });
+    this.inited = true;
+  },
+  async pick() {
+    await this.init();
+    if (!(await ChirpNative.BleClient.isEnabled())) await ChirpNative.BleClient.requestEnable().catch(() => {});
+    const d = await ChirpNative.BleClient.requestDevice({ namePrefix: 'Chirptenna', optionalServices: [NUS.service] });
+    return { id: d.deviceId, name: d.name };
+  },
+  async open(d, onData, onDrop) {
+    await this.init();
+    const B = ChirpNative.BleClient;
+    this.id = d.id;
+    await B.connect(d.id, () => { this.up = false; onDrop(); }, { timeout: 15000 });
+    this.up = true;
+    await B.startNotifications(d.id, NUS.service, NUS.tx, (v) => onData(v));
+    const mtu = await B.getMtu(d.id).catch(() => 23);
+    return Math.max(20, Math.min(180, mtu - 3));
+  },
+  write(chunk) { return ChirpNative.BleClient.writeWithoutResponse(this.id, NUS.service, NUS.rx, new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength)); },
+  connected() { return this.up; },
+  close() { this.up = false; if (this.id) ChirpNative.BleClient.disconnect(this.id).catch(() => {}); },
+};
+
 const link = {
-  dev: null, rxChar: null, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
+  t: NATIVE ? nativeBle : webBle, dev: null, chunk: 20, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
 
   async connect() {
-    if (!('bluetooth' in navigator)) {
-      return toast('Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador).', true);
+    if (!this.t.available()) {
+      return toast('Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.', true);
     }
     sos.unlockAudio();  // el sonido del SOS necesita un toque previo del usuario
     try {
-      this.dev = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: 'Chirptenna' }, { services: [NUS.service] }], optionalServices: [NUS.service],
-      });
+      this.dev = await this.t.pick();
     } catch (e) {
-      if (e.name !== 'NotFoundError') toast('No se pudo conectar: ' + e.message, true);
+      if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast('No se pudo conectar: ' + e.message, true);
       return;
     }
-    this.dev.addEventListener('gattserverdisconnected', () => this.onDrop());
+    if (NATIVE) { store.prefs.lastDev = this.dev; store.save(); }
     this.wanted = true;
     await this.open();
   },
 
+  // En el APK se vuelve a conectar sola al último equipo al abrirla
+  resume() {
+    if (!NATIVE || !store.prefs.auto || !store.prefs.lastDev?.id) return;
+    this.dev = store.prefs.lastDev;
+    this.wanted = true;
+    this.open();
+  },
+
   async open() {
     ui.conn('busy', 'Conectando…');
+    const dec = new TextDecoder();
+    let buf = '';
     try {
-      const gatt = await this.dev.gatt.connect();
-      const svc = await gatt.getPrimaryService(NUS.service);
-      this.rxChar = await svc.getCharacteristic(NUS.rx);
-      const tx = await svc.getCharacteristic(NUS.tx);
-      const dec = new TextDecoder();
-      let buf = '';
-      tx.addEventListener('characteristicvaluechanged', (e) => {
-        buf += dec.decode(e.target.value, { stream: true });
+      this.chunk = await this.t.open(this.dev, (v) => {
+        buf += dec.decode(v, { stream: true });
         let i;
         while ((i = buf.indexOf('\n')) >= 0) { dev.onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
         if (buf.length > 8192) buf = '';
-      });
-      await tx.startNotifications();
+      }, () => this.onDrop());
       ui.conn('on');
+      native.keepAlive(true);
       await dev.onConnected();
     } catch (e) {
       ui.conn('off');
@@ -150,29 +209,88 @@ const link = {
   onDrop() {
     dev.onDisconnected();
     if (this.wanted && store.prefs.auto) this.retry();
-    else ui.conn('off');
+    else { ui.conn('off'); native.keepAlive(false); }
   },
 
-  connected() { return !!this.dev?.gatt?.connected && !!this.rxChar; },
+  connected() { return this.t.connected(); },
 
   disconnect() {
     this.wanted = false;
     clearTimeout(this.retryT);
-    this.dev?.gatt?.disconnect();
+    this.t.close();
     ui.conn('off');
+    native.keepAlive(false);
   },
 
-  // Una línea JSON en trozos de 20 bytes (MTU mínima de BLE); en cola para no mezclar líneas
+  // Una línea JSON en trozos que quepan en la MTU; en cola para no mezclar líneas
   send(obj) {
     if (!this.connected()) return Promise.resolve(false);
     const data = this.enc.encode(JSON.stringify(obj) + '\n');
     this.writing = this.writing.then(async () => {
       try {
-        for (let i = 0; i < data.length; i += 20) await this.rxChar.writeValueWithoutResponse(data.slice(i, i + 20));
+        for (let i = 0; i < data.length; i += this.chunk) await this.t.write(data.slice(i, i + this.chunk));
         return true;
       } catch (e) { console.warn('BLE', e); return false; }
     });
     return this.writing;
+  },
+};
+
+// ------------------------------------------------------------------ solo en el APK
+// Servicio en primer plano (la conexión sigue viva con la pantalla apagada), avisos del
+// sistema por canales (el de SOS suena aunque el móvil esté en silencio de notificaciones
+// normales si el usuario lo permite) y botón atrás de Android.
+const native = {
+  fgOn: false, notifId: 100,
+  async init() {
+    if (!NATIVE) return;
+    const { LocalNotifications: N, App } = ChirpNative;
+    // En el APK los avisos vienen activados (el permiso se pide al conectar el equipo)
+    if (!store.prefs.nativeInit) { store.prefs.nativeInit = true; store.prefs.notify = true; store.save(); $('#optNotify').checked = true; }
+    await N.createChannel({ id: 'sos', name: 'SOS recibidos', description: 'Emergencias de otras estaciones', importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#FF0000' }).catch(() => {});
+    await N.createChannel({ id: 'msgs', name: 'Mensajes', description: 'Mensajes APRS para ti', importance: 4, visibility: 0, vibration: true }).catch(() => {});
+    N.addListener('localNotificationActionPerformed', (a) => {
+      const x = a.notification?.extra || {};
+      if (x.sos) sos.show(x.sos);
+      else if (x.peer) { ui.show('chat'); chat.openConv(x.peer); }
+    });
+    App.addListener('backButton', () => {
+      if (!$('#sos').hidden) return sos.ack();
+      if (!$('#sheet').hidden) return map.closeSheet();
+      if (ui.tab === 'chat' && chat.open) { chat.open = null; return chat.render(); }
+      if (ui.tab !== 'chat') return ui.show('chat');
+      App.minimizeApp();  // no se cierra: sigue escuchando en segundo plano
+    });
+    App.addListener('appStateChange', ({ isActive }) => { if (isActive && chat.open && ui.tab === 'chat') chat.render(); });
+  },
+  async permission() {
+    if (!NATIVE) return false;
+    const r = await ChirpNative.LocalNotifications.requestPermissions().catch(() => ({}));
+    return r.display === 'granted';
+  },
+  async keepAlive(on) {
+    if (!NATIVE || on === this.fgOn) return;
+    this.fgOn = on;
+    const F = ChirpNative.ForegroundService;
+    try {
+      if (on) {
+        await F.requestPermissions().catch(() => {});
+        await F.createNotificationChannel({ id: 'link', name: 'Conexión con el equipo', description: 'Aviso fijo mientras la app escucha en segundo plano', importance: 2 }).catch(() => {});
+        await F.startForegroundService({
+          id: 1, title: 'Chirptenna APRS', body: 'Conectada al equipo: escuchando mensajes y SOS',
+          smallIcon: 'ic_stat_chirp', notificationChannelId: 'link', silent: true, serviceType: 16,  // connectedDevice
+          buttons: [{ id: 1, title: 'Desconectar' }],
+        });
+        F.removeAllListeners?.();
+        F.addListener('buttonClicked', () => link.disconnect());
+      } else await F.stopForegroundService();
+    } catch (e) { console.warn('servicio', e); }
+  },
+  notify(title, body, tag, urgent, extra) {
+    ChirpNative.LocalNotifications.schedule({ notifications: [{
+      id: ++this.notifId % 100000, title, body, channelId: urgent ? 'sos' : 'msgs', smallIcon: 'ic_stat_chirp',
+      autoCancel: !urgent, ongoing: false, extra: extra || {}, group: tag,
+    }] }).catch((e) => console.warn('aviso', e));
   },
 };
 
@@ -349,7 +467,7 @@ const chat = {
     store.msgs.push(msg);
     const label = msg.peer === GENERAL ? `General · ${msg.from}` : msg.peer;
     if (this.open === msg.peer && document.visibilityState === 'visible' && ui.tab === 'chat') store.read[msg.peer] = now();
-    else notify(`Mensaje de ${label}`, msg.text, 'msg-' + msg.peer);
+    else notify(`Mensaje de ${label}`, msg.text, 'msg-' + msg.peer, false, { peer: msg.peer });
     store.save();
     this.render();
   },
@@ -520,7 +638,7 @@ const sos = {
     store.save();
     this.bar();
     if (alert || this.current === call) this.show(call);
-    if (alert) notify(`🆘 SOS de ${call}`, x.lat != null ? `${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}` : 'sin posición', 'sos-' + call, true);
+    if (alert) notify(`🆘 SOS de ${call}`, x.lat != null ? `${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}` : 'sin posición', 'sos-' + call, true, { sos: call });
   },
 
   show(call) {
@@ -1031,9 +1149,11 @@ function toast(msg, bad) {
   toastT = setTimeout(() => (t.hidden = true), 3500);
 }
 
-function notify(title, body, tag, urgent) {
-  if (!store.prefs.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+function notify(title, body, tag, urgent, extra) {
+  if (!store.prefs.notify && !(urgent && NATIVE)) return;  // en el APK el SOS avisa siempre
   if (document.visibilityState === 'visible' && !urgent) return;
+  if (NATIVE) return native.notify(title, body, tag, urgent, extra);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { body, icon: '../img/icono-192.png', tag, requireInteraction: !!urgent, vibrate: urgent ? [600, 200, 600, 200, 600] : undefined };
   navigator.serviceWorker?.getRegistration().then((r) => {
     if (r) r.showNotification(title, opts);
@@ -1057,11 +1177,12 @@ function init() {
     else link.connect();
   });
   const n = $('#optNotify'), a = $('#optAuto'), si = $('#optSiren');
-  n.checked = store.prefs.notify && 'Notification' in window && Notification.permission === 'granted';
+  n.checked = store.prefs.notify && (NATIVE || ('Notification' in window && Notification.permission === 'granted'));
   a.checked = store.prefs.auto;
   si.checked = store.prefs.siren;
   n.addEventListener('change', async () => {
-    if (n.checked && 'Notification' in window) n.checked = (await Notification.requestPermission()) === 'granted';
+    if (n.checked && NATIVE) n.checked = await native.permission();
+    else if (n.checked && 'Notification' in window) n.checked = (await Notification.requestPermission()) === 'granted';
     store.prefs.notify = n.checked; store.save();
   });
   a.addEventListener('change', () => { store.prefs.auto = a.checked; store.save(); });
@@ -1078,7 +1199,9 @@ function init() {
     for (const k of ['msgs', 'stations', 'raw', 'read', 'sos']) localStorage.removeItem('ca.' + k);
     location.reload();
   });
-  $('#appVer').textContent = `App ${APP_VERSION} · funciona en Chrome para Android (Web Bluetooth). Menú ⋮ → «Instalar aplicación» para tenerla como una app más.`;
+  $('#appVer').textContent = NATIVE
+    ? `App ${APP_VERSION} para Android. Mientras está conectada sigue escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»).`
+    : `App ${APP_VERSION} · funciona en Chrome para Android (Web Bluetooth). Menú ⋮ → «Instalar aplicación» para tenerla como una app más.`;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && ui.tab === 'chat' && chat.open) { store.read[chat.open] = now(); store.save(); chat.render(); }
   });
@@ -1087,7 +1210,11 @@ function init() {
   ui.conn('off');
   const start = location.hash.slice(1);
   ui.show(['chat', 'map', 'heard', 'raw', 'cfg'].includes(start) ? start : 'chat');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (NATIVE) {
+    // En el APK la web va dentro: sin service worker; «Más ajustes» abre la web de configuración
+    $('#btnMore').href = 'https://sqtactical.github.io/Chirptenna-APRS/';
+    native.init().then(() => link.resume());
+  } else if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 init();

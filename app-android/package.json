@@ -1,0 +1,24 @@
+{
+  "name": "chirptenna-aprs-android",
+  "private": true,
+  "version": "0.1.0",
+  "description": "App Android de Chirptenna APRS (Capacitor) a partir de la web de docs/app",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node build-www.mjs",
+    "sync": "node build-www.mjs && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capawesome-team/capacitor-android-foreground-service": "9.0.0",
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "esbuild": "0.28.2"
+  }
+}

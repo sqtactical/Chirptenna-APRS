@@ -1,0 +1,106 @@
+name: App Android
+
+# APK de la app (app-android/, Capacitor) a partir de la web de docs/app.
+# - En cada cambio de la app: APK como artefacto de la ejecución.
+# - Con una etiqueta app-vX.Y.Z: release «App X.Y.Z» con el APK (con guion, pre-release).
+# Firma: si están los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD sale firmado con esa clave (se puede actualizar
+# encima). Sin ellos, con la clave de depuración de la ejecución: para probar, pero cada APK
+# lleva una clave distinta y hay que desinstalar el anterior.
+on:
+  push:
+    branches: [main]
+    tags: ["app-v*"]
+    paths: ["docs/app/**", "docs/img/icono-*.png", "app-android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["docs/app/**", "app-android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app-android/package-lock.json
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Versión
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/app-v* ]]; then
+            V="${GITHUB_REF_NAME#app-v}"
+            IFS=.- read -r MA MI PA _ <<< "$V"
+            CODE=$(( MA * 10000 + MI * 100 + PA ))
+          else
+            V="0.0.0-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
+            CODE=$GITHUB_RUN_NUMBER
+          fi
+          echo "APP_VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "APK=chirptenna-aprs-app-${V%%+*}.apk" >> "$GITHUB_ENV"
+
+      - name: Web dentro del APK
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Clave de firma (si hay secretos)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/chirptenna.jks"
+            {
+              echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/chirptenna.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS"
+              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=$KEY_PASS"
+              echo "SIGNED=1"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin clave de firma: el APK sale con la clave de depuración"
+          fi
+
+      - name: Compilar
+        working-directory: app-android/android
+        run: |
+          chmod +x gradlew
+          if [ -n "$SIGNED" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../$APK"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../$APK"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK }}
+          path: app-android/${{ env.APK }}
+
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: App ${{ env.APP_VERSION_NAME }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: app-android/${{ env.APK }}
+          body: |
+            App de Chirptenna APRS para Android (${{ env.APP_VERSION_NAME }}).
+            Descarga el .apk en el móvil, ábrelo y permite instalar desde esa fuente.
+            Necesita Android 8 o posterior y Bluetooth LE.
