@@ -711,14 +711,15 @@ const tnc = {
   },
 
   // Nuestra posición (NMEA o la baliza del propio equipo): distancias y nuestro punto del mapa
-  ownPos(lat, lon, speed, table, sym) {
-    this.gps = { lat, lon, t: now(), speed: speed || 0 };
+  // keep: no la apunta como GPS del equipo (la baliza de la app con la posición del móvil)
+  ownPos(lat, lon, speed, table, sym, keep) {
+    if (!keep) this.gps = { lat, lon, t: now(), speed: speed || 0 };
     const me = this.call();
     if (!me) return;
     const st = station(me);
     st.me = true;
     trackPoint(st, lat, lon, now());
-    Object.assign(st, { lat, lon, last: now(), speed: this.gps.speed });
+    Object.assign(st, { lat, lon, last: now(), speed: speed || 0 });
     if (sym) { st.table = table; st.sym = sym; }
     map.update(st);
     store.save();
@@ -736,6 +737,24 @@ const tnc = {
     }
     if (ok) onTx(pkt, 'app');
     else raw.add('log', 'No se pudo enviar: ' + pkt);
+    return ok;
+  },
+
+  // Baliza con otros firmwares: la monta la app (posición sin comprimir, con mensajería «=»)
+  // con la posición del GPS del equipo si la manda por NMEA o, si no, la del móvil
+  async beacon() {
+    if (!this.call()) { toast('Pon tu indicativo en Config → Conexión para mandar la baliza', true); return false; }
+    const pos = dev.myPos();
+    if (!pos) { toast('Sin posición: ni el equipo manda su GPS ni el móvil tiene ubicación (permiso de ubicación).', true); return false; }
+    const sym = store.prefs.tncSym || '/[';
+    // Grados y minutos con dos decimales (DDMM.mmN / DDDMM.mmE), redondeando en centésimas de minuto
+    const dm = (v, w, h) => {
+      const c = Math.round(Math.abs(v) * 6000);
+      return String(Math.floor(c / 6000)).padStart(w, '0') + ((c % 6000) / 100).toFixed(2).padStart(5, '0') + h[v < 0 ? 1 : 0];
+    };
+    const info = '=' + dm(pos.lat, 2, 'NS') + sym[0] + dm(pos.lon, 3, 'EW') + sym[1] + (store.prefs.tncCmt || '').slice(0, 43);
+    const ok = await this.send(`${this.head()}:${info}`);
+    if (ok) this.ownPos(pos.lat, pos.lon, pos.speed, sym[0], sym[1], true);
     return ok;
   },
 
@@ -1398,9 +1417,9 @@ const cfg = {
     this.el.classList.add('disabled');
     // Con otros firmwares los botones siguen pulsables para explicar por qué no hacen nada.
     // El de la cabecera (siempre a mano) y el grande de Config hacen lo mismo.
-    const beacon = () => {
-      if (!link.chirp()) return toast(NO_COMPAT + ': la baliza la manda el propio equipo.', true);
-      link.send({ cmd: 'beacon' });
+    const beacon = async () => {
+      if (link.chirp()) link.send({ cmd: 'beacon' });
+      else if (!(await tnc.beacon())) return;  // otro firmware: la monta la app
       const h = $('#btnHBeacon');
       h.classList.add('sent');
       $('span', h).textContent = 'Enviada';
@@ -1496,15 +1515,13 @@ const ui = {
   // Conectado a otro firmware: lo que solo sabe hacer Chirptenna se marca «no compatible»
   compat(other) {
     const lbl = other ? link.label() : '';
-    $('#btnBeacon').classList.toggle('nc', other);
-    $('#btnHBeacon').classList.toggle('nc', other);
-    $('#btnHBeacon').title = other ? 'Baliza ahora: no compatible con este firmware' : 'Baliza ahora';
+    $('#btnHBeacon').title = other ? 'Baliza ahora (la monta la app)' : 'Baliza ahora';
     $('#btnReboot').classList.toggle('nc', other);
-    $('#beaconSub').textContent = other ? 'No compatible con este firmware' : 'Envía tu posición ahora mismo';
+    $('#beaconSub').textContent = other ? 'La monta la app: tu indicativo, la posición del equipo o del móvil y el símbolo de Config → Conexión' : 'Envía tu posición ahora mismo';
     const nc = $('#statusNc');
     nc.hidden = !other;
     if (other) {
-      nc.innerHTML = `<b>${NO_COMPAT}</b>Conectada a <b>${esc(lbl)}</b>: la app recibe y envía paquetes (chat, mapa, oídos, raw, SOS), pero el estado, la baliza, el reinicio y la configuración solo funcionan con Chirptenna. Cámbialos desde la web o el menú del propio equipo.`;
+      nc.innerHTML = `<b>${NO_COMPAT}</b>Conectada a <b>${esc(lbl)}</b>: la app recibe y envía paquetes (chat, mapa, oídos, raw, SOS), y la baliza la monta la app, pero el estado, el reinicio y la configuración solo funcionan con Chirptenna. Cámbialos desde la web o el menú del propio equipo.`;
       $('#tiles').innerHTML = '';
       $('#cfgNeed').hidden = false;
       $('#cfgNeed').textContent = NO_COMPAT + ': configúralo desde su propia web o su menú.';
@@ -1637,6 +1654,11 @@ const conn = {
       chat.render();
     });
     tp.addEventListener('change', () => { store.prefs.tncPath = tp.value; store.save(); });
+    const ts = $('#tncSym'), tm = $('#tncCmt');
+    ts.value = store.prefs.tncSym || '/[';
+    tm.value = store.prefs.tncCmt || '';
+    ts.addEventListener('change', () => { store.prefs.tncSym = ts.value; store.save(); });
+    tm.addEventListener('change', () => { tm.value = store.prefs.tncCmt = tm.value.replace(/[|~]/g, '').trim(); store.save(); });
     const port = $('#tcpPort'), fmt = $('#tcpProto');
     port.value = store.prefs.tcpPort || 8001;
     fmt.value = store.prefs.tcpProto || 'kiss';

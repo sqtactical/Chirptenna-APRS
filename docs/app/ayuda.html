@@ -116,7 +116,7 @@
 <ul>
   <li><b>Dorado:</b> listo para enviar.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
-  <li><b>Gris con borde punteado:</b> el firmware no lo admite (otros firmwares mandan la baliza ellos mismos). Al pulsarlo lo explica.</li>
+  <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil, y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>).</li>
 </ul>
 
 <!-- ======================================================== -->
@@ -160,12 +160,12 @@
 <h3>Qué hace la app con ellos</h3>
 <p>Con un TNC la app solo pasa paquetes, así que hace ella lo que con Chirptenna hace el equipo:</p>
 <ul>
-  <li>En <span class="ui">Config → Conexión</span> pon <b>tu indicativo</b> (con SSID) y el path de los mensajes. Sin indicativo solo escuchas. Usa el mismo que el equipo para que tus balizas pongan tu posición.</li>
+  <li>En <span class="ui">Config → Conexión</span> pon <b>tu indicativo</b> (con SSID), el path y el símbolo y comentario de la baliza. Sin indicativo solo escuchas. Usa el mismo que el equipo para que tus balizas pongan tu posición.</li>
   <li>Manda los acuses de los mensajes que te llegan y reintenta los tuyos hasta que llega el acuse. Déjala conectada mientras tanto.</li>
   <li>Chat, General, Mapa, Oídos, Raw y el aviso de SOS funcionan igual. En Raw no sale la señal: el TNC no la da. Las balizas que manda el propio equipo salen como <span class="chip tx">TX</span> <em>el equipo</em>.</li>
   <li>Tu posición, para las distancias: la de tus balizas o la del NMEA del equipo (el tracker de CA2RXU puede mandarla por Bluetooth).</li>
 </ul>
-<p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Baliza ahora</span>, <span class="ui">Reiniciar</span> y la configuración rápida. Eso se cambia en la web o en el menú del propio equipo.</p>
+<p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Reiniciar</span> y la configuración rápida. <span class="ui">Baliza ahora</span> sí funciona: la monta la app (ver <a href="#baliza">Baliza ahora</a>). Eso se cambia en la web o en el menú del propio equipo.</p>
 <div class="box tip"><b>Con un iGate, usa otro SSID</b>El iGate no transmite lo que lleva su propio indicativo (salvo que lo permita en su configuración). Pon en la app tu indicativo con un SSID distinto, por ejemplo <code>-7</code> si el iGate es <code>-10</code>.</div>
 <p>Los mensajes para otro SSID de tu indicativo (los del propio iGate, por ejemplo <code>EA1ABC-10</code> si tú eres <code>EA1ABC-7</code>) también salen en el chat, con «para EA1ABC-10». Esos los acusa el propio iGate, no la app.</p>
 <p class="muted">Si el equipo también acusa los mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.</p>
@@ -202,7 +202,7 @@
 <details><summary>Mis mensajes salen, pero se quedan en «sin acuse»</summary>
   <p>Mira en Raw si tu mensaje sale (<span class="chip tx">TX</span>) y si llega algún <code>ack</code> (<span class="chip rx">RX</span>). Si el otro no contesta, puede que no le llegue, que su acuse no te llegue a ti (más lejos, sin digi en medio) o que su equipo no tenga mensajería. Con un iGate, revisa el SSID (ver <a href="#otros">Otros firmwares</a>).</p></details>
 <details><summary>Sale «característica no compatible»</summary>
-  <p>Estás conectado a otro firmware. La app hace de pantalla y de chat, pero el estado, la baliza y la configuración del equipo se manejan desde su propia web o su menú.</p></details>
+  <p>Estás conectado a otro firmware. La app hace de pantalla, de chat y manda la baliza, pero el estado y la configuración del equipo se manejan desde su propia web o su menú.</p></details>
 <details><summary>Se desconecta con la pantalla apagada</summary>
   <p>Quita la optimización de batería de la app (ver <a href="#permisos">Permisos y batería</a>) y deja activado <em>Reconectar si se corta</em>.</p></details>
 

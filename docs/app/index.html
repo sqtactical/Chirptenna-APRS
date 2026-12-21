@@ -194,14 +194,27 @@
         <p class="muted small" id="wifiHint"></p>
       </div>
       <div id="tncBox">
-        <p class="muted small">Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes. En su web, Bluetooth en modo <b>BLE</b> (en las ESP32 originales viene en clásico) y mejor con KISS; usa el mismo indicativo que el equipo para ver tu posición (<a href="ayuda.html#otros">más en la guía</a>):</p>
+        <p class="muted small">Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes y en la baliza. En su web, Bluetooth en modo <b>BLE</b> (en las ESP32 originales viene en clásico) y mejor con KISS; usa el mismo indicativo que el equipo para ver tu posición (<a href="ayuda.html#otros">más en la guía</a>):</p>
         <div class="grid2">
           <label>Tu indicativo (otros firmwares)<input id="tncCall" placeholder="EA1ABC-7" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-          <label>Path de los mensajes<select id="tncPath">
+          <label>Path (mensajes y baliza)<select id="tncPath">
             <option value="WIDE1-1">WIDE1-1</option>
             <option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1</option>
             <option value="">(ninguno)</option>
           </select></label>
+          <label>Símbolo de la baliza<select id="tncSym">
+            <option value="/[">Persona</option>
+            <option value="/>">Coche</option>
+            <option value="/&lt;">Moto</option>
+            <option value="/b">Bici</option>
+            <option value="/s">Barco</option>
+            <option value="/-">Casa</option>
+            <option value="/k">Camión</option>
+            <option value="/R">Autocaravana</option>
+            <option value="/j">Jeep</option>
+            <option value="/'">Avioneta</option>
+          </select></label>
+          <label>Comentario de la baliza<input id="tncCmt" maxlength="43" placeholder="(sin comentario)" autocomplete="off"></label>
         </div>
       </div>
     </div>

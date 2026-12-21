@@ -75,8 +75,8 @@ uses a max-priority notification channel. On launch it reconnects to the last de
 
 It also works with **other firmwares** that have a Bluetooth LE TNC, such as CA2RXU's or APRS LoRa+
 (EA7JRS): it detects by itself whether it's KISS (the aprs.fi service) or TNC2 (Nordic UART). With them the app
-adds your callsign (Config → Conexión), sends acks and retries messages; status, beacon and settings show as
-"característica no compatible" (not supported). Over WiFi, with **TNC por TCP** (port 8001, KISS or TNC2; native
+adds your callsign (Config → Conexión), sends acks, retries messages and builds the beacon (with the device's GPS
+or the phone's); status and settings show as "característica no compatible" (not supported). Over WiFi, with **TNC por TCP** (port 8001, KISS or TNC2; native
 `TcpSocketPlugin`), it connects to CA2RXU's and APRS LoRa+'s iGates, the APRS LoRa+ tracker and Chirptenna's KISS
 over TCP on ESP32.
 
