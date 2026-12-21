@@ -343,6 +343,10 @@ const link = {
       }, () => this.onDrop());
       Object.assign(this, { chunk: r.chunk, proto: r.proto, fw: r.fw || '', name: r.name || '' });
       kiss.reset();
+      if (r.proto !== 'chirp' && !tnc.call()) {
+        raw.add('log', 'Falta tu indicativo (Config → Conexión → «Tu indicativo»): sin él la app no sabe qué mensajes son para ti y no los enseña en el chat.');
+        toast('Pon tu indicativo en Config → Conexión para ver tus mensajes', true);
+      }
       if (this.proto !== 'chirp') { dev.hello = dev.config = dev.status = null; }
       ui.conn('on');
       this.everUp = true;
