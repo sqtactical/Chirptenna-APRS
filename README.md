@@ -73,6 +73,8 @@ móvil en el bolsillo. Se conecta por Bluetooth o, con placas ESP32, por **WiFi*
 y la clave de la API si tiene; la placa en la misma red y con la API HTTP activada). El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
 al último equipo.
 
+- **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …» (por
+  ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
   queda como artefacto de la ejecución. Con una etiqueta `app-vX.Y.Z` sale una release «App X.Y.Z» con el APK.
 - **Firma:** con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y

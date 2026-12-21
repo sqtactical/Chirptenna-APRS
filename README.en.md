@@ -73,6 +73,8 @@ It connects over Bluetooth or, with ESP32 boards, over **WiFi** (Config → Cone
 the board on the same network with the HTTP API enabled). SOS
 uses a max-priority notification channel. On launch it reconnects to the last device.
 
+- **Download:** from [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), the ones named "App …" (beta
+  for now). Download the `.apk` on the phone, open it and allow installing from that source.
 - **Build:** CI (`.github/workflows/android.yml`) builds it on every change to `docs/app` or `app-android`; the APK is
   a run artifact. An `app-vX.Y.Z` tag publishes an "App X.Y.Z" release with the APK.
 - **Signing:** with the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and

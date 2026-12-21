@@ -101,6 +101,10 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: app-android/${{ env.APK }}
           body: |
-            App de Chirptenna APRS para Android (${{ env.APP_VERSION_NAME }}).
-            Descarga el .apk en el móvil, ábrelo y permite instalar desde esa fuente.
-            Necesita Android 8 o posterior y Bluetooth LE.
+            ${{ contains(github.ref_name, '-') && '**Versión de prueba (beta).** Puede tener fallos: cuéntalos en Issues, con el modelo de móvil, la versión de Android y la placa.' || '' }}
+
+            App de Chirptenna APRS para Android (${{ env.APP_VERSION_NAME }}): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Sigue escuchando con la pantalla apagada mientras está conectada.
+
+            **Instalar:** descarga `${{ env.APK }}` en el móvil, ábrelo y permite instalar desde esa fuente. Necesita Android 8 o posterior y Bluetooth LE. Las siguientes versiones se instalan encima sin perder los datos.
+
+            **Conexión:** por Bluetooth con cualquier placa Chirptenna; por WiFi (Config → Conexión) con placas ESP32 en la misma red, con la API HTTP activada y un firmware que la incluya (posterior a v0.2.4).
