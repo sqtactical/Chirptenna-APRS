@@ -82,6 +82,8 @@ KISS por TCP de Chirptenna en ESP32.
 
 - **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …» (por
   ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
+- **Guía:** la app lleva su propio manual, en *Config → App → Guía de la app* y en
+  [la web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html); los manuales del firmware solo la resumen.
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
   queda como artefacto de la ejecución. Con una etiqueta `app-vX.Y.Z` sale una release «App X.Y.Z» con el APK.
 - **Firma:** con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y

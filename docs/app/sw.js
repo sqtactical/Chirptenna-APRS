@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Service worker de la app: funciona sin internet (la app y los trozos de mapa ya vistos).
-const APP = 'chirptenna-app-v5';
+const APP = 'chirptenna-app-v6';
 const TILES = 'chirptenna-tiles-v1';
 const MAX_TILES = 3000;
 const SHELL = [
-  './', 'index.html', 'app.css', 'aprs.js', 'main.js', 'manifest.webmanifest',
+  './', 'index.html', 'ayuda.html', 'app.css', 'aprs.js', 'main.js', 'manifest.webmanifest',
   '../img/icono-192.png', '../img/icono-512.png', '../img/favicon-32.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
 ];

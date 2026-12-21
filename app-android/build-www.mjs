@@ -14,7 +14,7 @@ const out = join(here, 'www');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'img'), { recursive: true });
-for (const f of ['index.html', 'app.css', 'aprs.js', 'main.js']) cpSync(join(src, f), join(out, f));
+for (const f of ['index.html', 'ayuda.html', 'app.css', 'aprs.js', 'main.js']) cpSync(join(src, f), join(out, f));
 for (const f of ['icono-192.png', 'icono-512.png', 'favicon-32.png']) cpSync(join(img, f), join(out, 'img', f));
 cpSync(join(here, 'node_modules', 'leaflet', 'dist'), join(out, 'vendor', 'leaflet'), { recursive: true });
 
@@ -31,6 +31,7 @@ edit('index.html', (s) => {
   return s.replaceAll('../img/', 'img/');
 });
 edit('main.js', (s) => s.replaceAll('../img/', 'img/'));
+edit('ayuda.html', (s) => s.replaceAll('../img/', 'img/'));
 
 await build({
   entryPoints: [join(here, 'native.js')], outfile: join(out, 'native.js'),

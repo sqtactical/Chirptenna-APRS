@@ -1272,128 +1272,57 @@ pantalla grande.
 La app de Chirptenna para Android convierte el móvil en la pantalla grande del equipo: chat con otros
 indicativos, mapa con el recorrido de cada estación, lista de oídos y un \textbf{aviso de SOS} que suena
 aunque tengas el móvil en el bolsillo. Habla con el equipo por Bluetooth con el mismo protocolo que
-la web; no usa el TNC KISS.
+la web; con Chirptenna no usa el TNC KISS.
 
 \begin{nota}
 La app está \textbf{en pruebas (beta)}: puede cambiar y tener fallos. Si encuentras uno, abre un
 \emph{issue} en GitHub con el modelo de móvil, la versión de Android y la placa.
 \end{nota}
 
-\subsection{Instalarla}
-\begin{itemize}
-  \item Descárgala de \href{https://github.com/sqtactical/Chirptenna-APRS/releases}{\texttt{github.com/sqtactical/Chirptenna-APRS/releases}}: las \emph{releases} que se llaman «App…». El archivo
-        es un \texttt{.apk}.
-  \item Hace falta Android 8 o posterior con Bluetooth LE. Al abrir el \texttt{.apk}, Android avisa de
-        que viene de un \textbf{origen desconocido} (no es de Google Play): permite instalar desde esa
-        fuente. Play Protect puede preguntar también.
-  \item La primera vez pide permiso para \textbf{dispositivos cercanos} (el Bluetooth) y para
-        \textbf{notificaciones}. Sin notificaciones no hay aviso de SOS con el móvil bloqueado.
-  \item Las versiones nuevas se instalan encima y conservan los mensajes y las estaciones.
-\end{itemize}
-
-\begin{consejo}
-Algunos móviles (Xiaomi, Samsung, Huawei…) cierran las apps en segundo plano para ahorrar batería.
-En \emph{Ajustes → Aplicaciones → Chirptenna APRS → Batería}, elige \emph{Sin restricciones}.
-\end{consejo}
-
-\subsection{Conectar}
-Pulsa \boton{Conectar} (arriba a la derecha) y elige tu \emph{Chirptenna APRS-XXXX}. Desde entonces
-se conecta sola al abrir la app y vuelve a conectar si se corta. No hace falta tener marcada
-\web{TNC KISS por Bluetooth}.
-
-Mientras está conectada, Android enseña un \textbf{aviso fijo} «Chirptenna APRS» con el botón
-\emph{Desconectar}: es lo que la mantiene escuchando con la pantalla apagada. El botón Atrás del móvil
-no la cierra, solo la manda al fondo. Para dejar de escuchar, desconecta.
-
+\subsection{Instalarla y conectar}
+\begin{enumerate}
+  \item Descarga el \texttt{.apk} de la última \emph{release} «App…» y ábrelo:\\
+        \href{https://github.com/sqtactical/Chirptenna-APRS/releases}{\texttt{github.com/sqtactical/Chirptenna-APRS/releases}}\\
+         Android avisa de que viene de un \textbf{origen desconocido} (no es de Google Play):
+        permite instalar desde esa fuente. Hace falta Android 8 o posterior con Bluetooth LE.
+  \item Al abrirla, da permiso para \textbf{dispositivos cercanos} y \textbf{notificaciones}. Sin
+        notificaciones no hay aviso de SOS con el móvil bloqueado.
+  \item Pulsa \boton{Conectar} (arriba a la derecha) y elige tu \emph{Chirptenna APRS-XXXX}. Desde
+        entonces se conecta sola. No hace falta tener marcada \web{TNC KISS por Bluetooth}.
+\end{enumerate}
 Con estas placas también se conecta \textbf{por WiFi}: apartado «La app de Android por WiFi» del capítulo~\ref{sec:red}.
 
-\subsection{Con otros firmwares}
-La app también se entiende con equipos que no llevan Chirptenna, como los trackers de \textbf{CA2RXU}
-o el \textbf{APRS LoRa+} de EA7JRS, si tienen el \textbf{TNC por Bluetooth LE}: en su configuración,
-Bluetooth en modo BLE, con KISS (mejor) o TNC2. Al conectar, la app reconoce sola qué es y lo pone
-bajo el indicativo de la cabecera: \emph{TNC KISS}, \emph{TNC2} o \emph{APRS LoRa+ · TNC KISS}.
+Mientras escucha, Android enseña un aviso fijo «Chirptenna APRS» con el botón \emph{Desconectar}.
+Si tu móvil cierra las apps en segundo plano (Xiaomi, Samsung, Huawei…), quítale la optimización de
+batería: \emph{Ajustes → Aplicaciones → Chirptenna APRS → Batería → Sin restricciones}.
 
-Con ellos la app solo pasa paquetes, así que hace ella lo que con Chirptenna hace el equipo:
+\subsection{Qué tiene}
 \begin{itemize}
-  \item En \emph{Config → Conexión} pon \textbf{tu indicativo} (con SSID) y el path: van en tus
-        mensajes. Sin indicativo solo escuchas.
-  \item Manda los acuses de los mensajes que te llegan y reintenta los tuyos (a los 30, 60 y 120~s)
-        hasta que llega el acuse. Déjala conectada mientras tanto.
-  \item Chat, General, Mapa, Oídos, Raw y el aviso de SOS funcionan igual. En Raw no sale la señal
-        (dBm y SNR): el TNC no la da.
-  \item Tu posición, para las distancias: la del equipo si manda NMEA por Bluetooth (CA2RXU puede);
-        si no, la del GPS del móvil.
+  \item \textbf{Chat} con cada indicativo, con \emph{enviado} y \emph{recibido} (cuando llega el
+        acuse del otro), y el canal \emph{General} de boletines, sin acuse.
+  \item \textbf{Mapa} con el recorrido de cada estación, \textbf{Oídos} y \textbf{Raw}, los paquetes
+        tal cual (RX en azul, TX en dorado).
+  \item \textbf{Config}: estado del equipo, configuración rápida y la conexión. El botón
+        \boton{Baliza} de la cabecera manda la baliza desde cualquier pestaña.
+  \item \textbf{Aviso de SOS} con sirena, distancia y rumbo, también con el móvil bloqueado.
+  \item También funciona con \textbf{otros firmwares} de LoRa APRS (CA2RXU, APRS LoRa+ de EA7JRS)
+        a través de su TNC, por Bluetooth LE o por WiFi.
 \end{itemize}
-\textbf{Por WiFi}, con el \emph{TNC por TCP} (solo en la app para Android): sirve para los
-\textbf{iGates} de CA2RXU y de APRS LoRa+, que no tienen Bluetooth, para el tracker APRS LoRa+ y para
-el KISS por TCP de Chirptenna en ESP32. Activa su servidor TNC (puerto 8001) y, en la app,
-\emph{Config → Conexión → WiFi → TNC por TCP}, pon la IP del equipo, el puerto y el mismo formato
-(KISS o TNC2). Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.
-El tracker de CA2RXU no tiene TNC por WiFi: con él, solo Bluetooth.
-
-Lo que solo sabe hacer Chirptenna sale marcado como \textbf{característica no compatible}: el estado
-y la batería, \emph{Baliza ahora}, \emph{Reiniciar} y la configuración rápida. Eso se cambia en la web
-o en el menú del propio equipo.
-
-\begin{nota}
-El Bluetooth clásico (SPP) no sirve: la app solo usa Bluetooth LE. Si el equipo también acusa los
-mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.
-\end{nota}
-
-\subsection{Las pestañas}
-\begin{center}\small
-\begin{tabularx}{\linewidth}{>{\bfseries}l X}
-\toprule
-Pestaña & Qué hay \\ \midrule
-Chat & Las conversaciones con cada indicativo y el canal \emph{General}. Tus mensajes ponen
-  \emph{enviado} y, cuando el otro confirma, \emph{recibido}; el equipo los reintenta solo. Debajo,
-  respuestas rápidas (las del equipo, si las tiene). \\
-Mapa & Las estaciones con su icono, el recorrido de las que se mueven (\emph{Colas}) y el filtro
-  \emph{Solo móviles}. Al tocar una, su ficha: distancia, rumbo, señal y botón para escribirle. \\
-Oídos & Todas las estaciones oídas, por último oído, distancia, señal o indicativo. \\
-Raw & Los paquetes tal cual, cada tipo con su color (RX azul, TX ámbar), con filtros y pausa. \\
-Config & Estado del equipo, \emph{Baliza ahora}, la configuración rápida (indicativo, modo, comentario,
-  símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app (avisos, sirena,
-  reconexión). \emph{Más ajustes} abre la web de configuración. \\ \bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{El canal General}
-En APRS los mensajes van de un indicativo a otro, con acuse. \emph{General} usa en cambio los
-\textbf{boletines} (\texttt{BLN0}): los ven todos los que estén al alcance, pero \textbf{nadie
-confirma que han llegado}, así que solo pone \emph{enviado}. Sirve para avisos y para saludar; no para
-algo que tenga que llegar sí o sí.
-
-\begin{aviso}
-No uses \emph{General} para pedir ayuda: para eso está el SOS del equipo (capítulo~\ref{sec:sos}).
-\end{aviso}
-
-\subsection{Cuando llega un SOS}
-La app avisa de los mismos SOS que el equipo (capítulo~\ref{sec:sos}). Sale una \textbf{ventana roja}
-con:
-\begin{itemize}
-  \item el \textbf{indicativo}, cuándo se oyó, cuántos avisos van y por qué digi llegó;
-  \item la \textbf{distancia y el rumbo} desde tu posición (la del GPS del equipo), el locator, la
-        \textbf{latitud y longitud} y la señal.
-\end{itemize}
-Suena una \textbf{sirena} y el móvil \textbf{vibra} hasta que pulsas \emph{Visto}. Los otros botones:
-\emph{Ver en el mapa}, \emph{Mensaje} (no sale si el SOS viene sin indicativo) y \emph{Copiar posición},
-para pegarla donde haga falta. Con el móvil bloqueado llega una \textbf{notificación de máxima
-prioridad} (canal \emph{SOS recibidos}); al tocarla se abre la ventana.
-
-Después, una \textbf{franja roja} bajo la cabecera lo recuerda durante 30 minutos (al tocarla se
-vuelve a abrir), la estación parpadea en rojo en el mapa y lleva la etiqueta SOS en Oídos. Como en
-el equipo, el mismo SOS vuelve a avisar si se sigue oyendo 10 minutos después de darlo por visto.
-
-\begin{consejo}
-En los ajustes de notificaciones de Android, deja que el canal \emph{SOS recibidos} suene también en
-\emph{No molestar}. La sirena se puede quitar en \emph{Config → App}; el aviso del SOS, no.
-\end{consejo}
 
 \begin{peligro}
-La app solo avisa mientras está conectada al equipo. Si se corta el Bluetooth o Android la cierra, no
-suena. Es una ayuda: el aviso que cuenta es el del propio equipo. Emergencia de verdad: \textbf{112}.
+La app solo avisa de un SOS mientras está conectada al equipo. Si se corta el Bluetooth o Android la
+cierra, no suena. Es una ayuda: el aviso que cuenta es el del propio equipo (capítulo~\ref{sec:sos}).
+Emergencia de verdad: \textbf{112}.
 \end{peligro}
+
+\subsection{La guía de la app}
+La app cambia más deprisa que el firmware, así que su manual va con ella: en la app,
+\emph{Config → App → Guía de la app}, o en la web:
+\begin{center}
+\href{https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html}{\texttt{sqtactical.github.io/Chirptenna-APRS/app/ayuda.html}}
+\end{center}
+Explica cada pestaña, los mensajes y los acuses, el canal General, el aviso de SOS, el uso con otros
+firmwares, los permisos y los problemas frecuentes.
 
 % ==================================================================
 \capitulo{2,4 GHz (experimental)}{2,4 GHz}

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+     Guía de la app: va con la app (en el APK y en la web), así sigue su ritmo y no el de los manuales -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guía de la app · Chirptenna APRS</title>
+<meta name="description" content="Guía de la app de Chirptenna APRS para Android: conectar, chat, mapa, SOS y uso con otros firmwares (CA2RXU, APRS LoRa+).">
+<meta name="theme-color" content="#14163a">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
+<style>
+  :root { --bg: #0e1022; --card: #171a33; --line: #2c3157; --ink: #e9ebfa; --muted: #a2a8cc; --accent: #e0b84f; --rx: #8ab4ff; --red: #ef6f6f; }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top));
+           padding: env(safe-area-inset-top) 12px 0; background: #14163a; }
+  header a.back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; color: var(--ink); text-decoration: none; font-size: 22px; }
+  header b { font-size: 17px; flex: 1; }
+  header span { font-size: 12px; color: var(--muted); }
+  main { max-width: 720px; margin: 0 auto; padding: 14px 16px 60px; }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--accent); }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  p, li { color: var(--ink); }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); }
+  code, kbd { font: 13px ui-monospace, "JetBrains Mono", Consolas, monospace; background: #12152b; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+  .ui { font-weight: 600; }
+  nav.toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 14px 0; }
+  nav.toc a { display: block; padding: 9px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 14px; }
+  .box { margin: 12px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+  .box.tip { border-color: #2f6b3a; background: #16261b; }
+  .box.warn { border-color: #6b5520; background: #2a2414; }
+  .box.danger { border-color: #7a2a26; background: #2a1414; }
+  .box > b:first-child { display: block; margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 600; width: 34%; }
+  .chip { display: inline-block; padding: 0 7px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #0e1022; }
+  .chip.rx { background: var(--rx); } .chip.tx { background: var(--accent); }
+  ol li, ul li { margin: 3px 0; }
+  details { margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  details summary { cursor: pointer; font-weight: 600; }
+  footer { margin-top: 36px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html#cfg" data-back aria-label="Volver a la app">‹</a>
+  <b>Guía de la app</b>
+  <span>Chirptenna APRS · 0.4</span>
+</header>
+<main>
+<h1>Guía de la app de Chirptenna APRS</h1>
+<p class="muted">La app convierte el móvil en la pantalla grande del equipo: chat, mapa con recorridos, estaciones oídas, paquetes en bruto y un aviso de SOS que suena con el móvil en el bolsillo. Funciona con Chirptenna y, como TNC, con otros firmwares de LoRa APRS.</p>
+
+<nav class="toc" aria-label="Índice">
+  <a href="#instalar">Instalarla</a>
+  <a href="#conectar">Conectar</a>
+  <a href="#pestanas">Las pestañas</a>
+  <a href="#baliza">Baliza ahora</a>
+  <a href="#mensajes">Mensajes y acuses</a>
+  <a href="#general">El canal General</a>
+  <a href="#sos">Cuando llega un SOS</a>
+  <a href="#otros">Otros firmwares</a>
+  <a href="#permisos">Permisos y batería</a>
+  <a href="#problemas">Problemas frecuentes</a>
+</nav>
+
+<div class="box warn"><b>Versión de prueba (beta)</b>Puede cambiar y tener fallos. Si encuentras uno, abre un <a href="https://github.com/sqtactical/Chirptenna-APRS/issues">issue en GitHub</a> con el modelo de móvil, la versión de Android y el equipo (placa y firmware).</div>
+
+<!-- ======================================================== -->
+<h2 id="instalar">Instalarla</h2>
+<ol>
+  <li>Descarga el <code>.apk</code> de la última versión «App…» en <a href="https://github.com/sqtactical/Chirptenna-APRS/releases">github.com/sqtactical/Chirptenna-APRS/releases</a>.</li>
+  <li>Ábrelo. Android avisa de que viene de un <b>origen desconocido</b> (no es de Google Play): permite instalar desde esa fuente. Play Protect puede preguntar también.</li>
+  <li>Hace falta Android 8 o posterior con Bluetooth LE.</li>
+</ol>
+<p>Las versiones nuevas se instalan encima y conservan los mensajes, las estaciones y los ajustes.</p>
+<p>También hay una versión web, para Chrome o Edge en el ordenador o en Android: <a href="https://sqtactical.github.io/Chirptenna-APRS/app/">sqtactical.github.io/Chirptenna-APRS/app</a>. Hace lo mismo por Bluetooth, pero no sigue escuchando con la pantalla apagada ni conecta por TNC por TCP.</p>
+
+<!-- ======================================================== -->
+<h2 id="conectar">Conectar</h2>
+<h3>Por Bluetooth</h3>
+<p>Pulsa <span class="ui">Conectar</span> (arriba a la derecha) y elige el equipo: <em>Chirptenna APRS-XXXX</em> o el nombre que tenga tu tracker. Desde entonces se conecta sola al abrir la app y vuelve a conectar si se corta (<span class="ui">Config → App → Reconectar si se corta</span>). Con Chirptenna no hace falta tener marcado el TNC KISS por Bluetooth.</p>
+<p>Mientras está conectada, Android enseña un <b>aviso fijo</b> «Chirptenna APRS» con el botón <em>Desconectar</em>: es lo que la mantiene escuchando con la pantalla apagada. El botón Atrás del móvil no la cierra, solo la manda al fondo. Para dejar de escuchar, desconecta.</p>
+
+<h3>Por WiFi</h3>
+<p>En <span class="ui">Config → Conexión → WiFi</span> hay dos maneras:</p>
+<table>
+  <tr><th>Opción</th><th>Para qué</th></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>Placas ESP32 con Chirptenna. El equipo y el móvil en la misma red y, en la web del equipo, <em>API HTTP</em> marcada. Pon la IP del equipo (si antes conectas por Bluetooth, la app la recoge sola) y la clave de la API, si tiene. Es lo mismo que por Bluetooth.</td></tr>
+  <tr><td>TNC por TCP</td><td>Cualquier equipo con TNC KISS o TNC2 por la red: los iGates de CA2RXU y de APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32. Pon la IP, el puerto (8001 en los iGates) y el formato (KISS o TNC2, el mismo que en el equipo). Mira <a href="#otros">Otros firmwares</a>.</td></tr>
+</table>
+<div class="box tip"><b>Pon la IP, no el nombre</b>Android no suele resolver los nombres <code>.local</code> (como <code>igate-EA1ABC.local</code>). La IP sale en la pantalla o en la web del equipo, o en la lista de dispositivos del router. Si el equipo está en modo punto de acceso (sin red de casa), suele ser <code>192.168.4.1</code> y el móvil tiene que estar conectado a su WiFi.</div>
+
+<!-- ======================================================== -->
+<h2 id="pestanas">Las pestañas</h2>
+<p>La cabecera, siempre visible, enseña tu indicativo, el equipo conectado, el botón <span class="ui">Baliza</span> y el estado de la conexión.</p>
+<table>
+  <tr><th>Pestaña</th><th>Qué hay</th></tr>
+  <tr><td>Chat</td><td>Las conversaciones con cada indicativo y el canal <em>General</em>. Escribe un indicativo arriba para empezar una nueva. Debajo de cada conversación, respuestas rápidas (las del equipo, si las tiene).</td></tr>
+  <tr><td>Mapa</td><td>Las estaciones con su icono, el recorrido de las que se mueven (<em>Colas</em>) y el filtro <em>Solo móviles</em>. Al tocar una, su ficha: distancia, rumbo, señal, por dónde llegó y botón para escribirle. Los mapas necesitan internet; lo demás funciona sin él.</td></tr>
+  <tr><td>Oídos</td><td>Todas las estaciones oídas, ordenadas por último oído, distancia, señal o indicativo.</td></tr>
+  <tr><td>Raw</td><td>Los paquetes tal cual, con filtros y pausa. <span class="chip rx">RX</span> lo recibido, en azul, con la señal (dBm y SNR); <span class="chip tx">TX</span> lo transmitido, en dorado, con quién lo mandó: el equipo, un mensaje tuyo, la app… <em>Registro</em> enseña los avisos de la app y del equipo.</td></tr>
+  <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app: avisos, sirena, reconexión, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
+</table>
+
+<!-- ======================================================== -->
+<h2 id="baliza">Baliza ahora</h2>
+<p>El botón <span class="ui">Baliza</span> de la cabecera manda tu posición en ese momento, desde cualquier pestaña. Al pulsarlo se rellena y pone <em>Enviada</em>. Hace lo mismo que el botón grande de <span class="ui">Config</span>.</p>
+<ul>
+  <li><b>Dorado:</b> listo para enviar.</li>
+  <li><b>Gris y apagado:</b> sin conectar.</li>
+  <li><b>Gris con borde punteado:</b> el firmware no lo admite (otros firmwares mandan la baliza ellos mismos). Al pulsarlo lo explica.</li>
+</ul>
+
+<!-- ======================================================== -->
+<h2 id="mensajes">Mensajes y acuses</h2>
+<p>En APRS los mensajes van de un indicativo a otro y llevan un número al final (<code>:EA1ABC-7 :Hola{12</code>). Quien lo recibe contesta con un <b>acuse</b> con el mismo número (<code>:EA5JSQ-7 :ack12</code>). Es parte del estándar APRS, no de Chirptenna: contestan también APRSdroid, los trackers de CA2RXU y APRS LoRa+, los Yaesu y Kenwood…</p>
+<table>
+  <tr><th>Estado</th><th>Qué quiere decir</th></tr>
+  <tr><td>enviado</td><td>Ha salido al aire. El equipo lo repite a los 30, 60 y 120 segundos hasta que llega el acuse.</td></tr>
+  <tr><td>✓✓ recibido</td><td>Tu equipo ha oído el acuse del destinatario: su equipo lo ha recibido.</td></tr>
+  <tr><td>✖ sin acuse</td><td>Tras los reintentos y unos minutos de espera (9 en total) no ha llegado acuse. Puede que no le haya llegado, que su acuse no te llegue a ti o que su equipo no tenga mensajería (algunos trackers solo balizan).</td></tr>
+  <tr><td>rechazado</td><td>Lo ha recibido, pero su equipo no lo acepta (<code>rej</code>).</td></tr>
+  <tr><td>✖ no enviado</td><td>No ha llegado a salir: el equipo se desconectó o no pudo transmitirlo.</td></tr>
+</table>
+<p class="muted">Un iGate o un digipetidor solo pasan los mensajes y los acuses; no los contestan. En Raw verás las copias de tu mensaje que repiten los digis (con <code>*</code> tras el digi en el path): no son reintentos.</p>
+
+<!-- ======================================================== -->
+<h2 id="general">El canal General</h2>
+<p><em>General</em> usa los <b>boletines</b> (<code>BLN0</code>): los ven todos los que estén al alcance, pero <b>nadie confirma que han llegado</b>, así que solo pone <em>enviado</em>. Sirve para avisos y para saludar; no para algo que tenga que llegar sí o sí.</p>
+<div class="box warn"><b>No pidas ayuda por General</b>Para eso está el SOS del equipo: ver su manual.</div>
+
+<!-- ======================================================== -->
+<h2 id="sos">Cuando llega un SOS</h2>
+<p>La app avisa de los SOS que oye el equipo (y, con otros firmwares, de los paquetes de emergencia APRS). Sale una <b>ventana roja</b> con el indicativo, cuándo se oyó, cuántos avisos van, por qué digi llegó, la <b>distancia y el rumbo</b> desde tu posición, el locator, la <b>latitud y longitud</b> y la señal.</p>
+<p>Suena una <b>sirena</b> y el móvil <b>vibra</b> hasta que pulsas <span class="ui">Visto</span>. Los otros botones: <span class="ui">Ver en el mapa</span>, <span class="ui">Mensaje</span> y <span class="ui">Copiar posición</span>. Con el móvil bloqueado llega una <b>notificación de máxima prioridad</b> (canal <em>SOS recibidos</em>); al tocarla se abre la ventana.</p>
+<p>Después, una <b>franja roja</b> bajo la cabecera lo recuerda durante 30 minutos, la estación parpadea en rojo en el mapa y lleva la etiqueta SOS en Oídos. Si se sigue oyendo 10 minutos después de darlo por visto, vuelve a avisar.</p>
+<div class="box tip"><b>Que suene siempre</b>En los ajustes de notificaciones de Android, deja que el canal <em>SOS recibidos</em> suene también en <em>No molestar</em>. La sirena se puede quitar en <span class="ui">Config → App</span>; el aviso, no.</div>
+<div class="box danger"><b>Es una ayuda, no un sistema de emergencias</b>La app solo avisa mientras está conectada al equipo. Si se corta la conexión o Android la cierra, no suena. El aviso que cuenta es el del propio equipo. Emergencia de verdad: <b>112</b>.</div>
+
+<!-- ======================================================== -->
+<h2 id="otros">Otros firmwares (CA2RXU, APRS LoRa+…)</h2>
+<p>La app también funciona con equipos que no llevan Chirptenna, a través de su <b>TNC</b>: por Bluetooth LE o por TCP en la red WiFi. Al conectar reconoce sola qué es y lo pone bajo tu indicativo: <em>TNC KISS</em>, <em>TNC2</em> o <em>APRS LoRa+ · TNC KISS</em>.</p>
+
+<h3>Qué preparar en el equipo</h3>
+<table>
+  <tr><th>Equipo</th><th>En su web de configuración</th></tr>
+  <tr><td>Tracker CA2RXU</td><td>Bluetooth activado, en modo <b>BLE</b> (en las ESP32 originales viene en Bluetooth clásico, que la app no usa) y mejor con <b>KISS</b>. No tiene TNC por WiFi: solo Bluetooth.</td></tr>
+  <tr><td>Tracker APRS LoRa+</td><td>Bluetooth LE con KISS, o su KISS por TCP en la WiFi.</td></tr>
+  <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (viene apagado; no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada.</td></tr>
+</table>
+
+<h3>Qué hace la app con ellos</h3>
+<p>Con un TNC la app solo pasa paquetes, así que hace ella lo que con Chirptenna hace el equipo:</p>
+<ul>
+  <li>En <span class="ui">Config → Conexión</span> pon <b>tu indicativo</b> (con SSID) y el path de los mensajes. Sin indicativo solo escuchas. Usa el mismo que el equipo para que tus balizas pongan tu posición.</li>
+  <li>Manda los acuses de los mensajes que te llegan y reintenta los tuyos hasta que llega el acuse. Déjala conectada mientras tanto.</li>
+  <li>Chat, General, Mapa, Oídos, Raw y el aviso de SOS funcionan igual. En Raw no sale la señal: el TNC no la da. Las balizas que manda el propio equipo salen como <span class="chip tx">TX</span> <em>el equipo</em>.</li>
+  <li>Tu posición, para las distancias: la de tus balizas o la del NMEA del equipo (el tracker de CA2RXU puede mandarla por Bluetooth).</li>
+</ul>
+<p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Baliza ahora</span>, <span class="ui">Reiniciar</span> y la configuración rápida. Eso se cambia en la web o en el menú del propio equipo.</p>
+<div class="box tip"><b>Con un iGate, usa otro SSID</b>El iGate no transmite lo que lleva su propio indicativo (salvo que lo permita en su configuración). Pon en la app tu indicativo con un SSID distinto, por ejemplo <code>-7</code> si el iGate es <code>-10</code>.</div>
+<p class="muted">Si el equipo también acusa los mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.</p>
+
+<!-- ======================================================== -->
+<h2 id="permisos">Permisos y batería</h2>
+<table>
+  <tr><th>Permiso</th><th>Para qué</th></tr>
+  <tr><td>Dispositivos cercanos</td><td>Buscar y conectar el equipo por Bluetooth. Desde <b>Android 17</b>, también para hablar con equipos de la red local por WiFi: sin él la conexión no responde.</td></tr>
+  <tr><td>Notificaciones</td><td>El aviso fijo mientras escucha y los avisos de mensajes y SOS. Sin ellas no hay aviso de SOS con el móvil bloqueado.</td></tr>
+</table>
+<p>Si los denegaste, actívalos en <span class="ui">Ajustes → Aplicaciones → Chirptenna APRS → Permisos</span>.</p>
+<div class="box tip"><b>Que Android no la cierre</b>Algunos móviles (Xiaomi, Samsung, Huawei…) cierran las apps en segundo plano para ahorrar batería. En <span class="ui">Ajustes → Aplicaciones → Chirptenna APRS → Batería</span>, elige <em>Sin restricciones</em>.</div>
+
+<!-- ======================================================== -->
+<h2 id="problemas">Problemas frecuentes</h2>
+<details><summary>No aparece el equipo al buscar por Bluetooth</summary>
+  <p>Comprueba que el Bluetooth del equipo está activado y en modo <b>BLE</b> (no clásico), que no está conectado a otro móvil o a la web, y que la app tiene el permiso de dispositivos cercanos. Acércate y vuelve a buscar.</p></details>
+<details><summary>Por WiFi pone «sin respuesta» o «No se pudo conectar»</summary>
+  <ul>
+    <li>El móvil y el equipo en la <b>misma red</b> WiFi.</li>
+    <li>La <b>IP</b>, no el nombre <code>.local</code>.</li>
+    <li>En Android 17, el permiso de <b>dispositivos cercanos</b> concedido.</li>
+    <li>Con TNC por TCP: el <b>servidor TNC</b> del equipo activado y el puerto correcto (8001 en los iGates). Con Chirptenna: la <em>API HTTP</em> marcada.</li>
+  </ul></details>
+<details><summary>Pone «Conectado», pero no llega nada</summary>
+  <p>Con un TNC es normal al principio: el equipo solo manda lo que oye, y un iGate no manda nada hasta que oye un paquete. Si al rato sigue vacío, comprueba que el formato (KISS o TNC2) es el mismo en la app y en el equipo.</p></details>
+<details><summary>Mis mensajes salen, pero se quedan en «sin acuse»</summary>
+  <p>Mira en Raw si tu mensaje sale (<span class="chip tx">TX</span>) y si llega algún <code>ack</code> (<span class="chip rx">RX</span>). Si el otro no contesta, puede que no le llegue, que su acuse no te llegue a ti (más lejos, sin digi en medio) o que su equipo no tenga mensajería. Con un iGate, revisa el SSID (ver <a href="#otros">Otros firmwares</a>).</p></details>
+<details><summary>Sale «característica no compatible»</summary>
+  <p>Estás conectado a otro firmware. La app hace de pantalla y de chat, pero el estado, la baliza y la configuración del equipo se manejan desde su propia web o su menú.</p></details>
+<details><summary>Se desconecta con la pantalla apagada</summary>
+  <p>Quita la optimización de batería de la app (ver <a href="#permisos">Permisos y batería</a>) y deja activado <em>Reconectar si se corta</em>.</p></details>
+
+<footer>
+  Chirptenna APRS es software libre (AGPL-3.0). Manuales del firmware, código y versiones en <a href="https://github.com/sqtactical/Chirptenna-APRS">github.com/sqtactical/Chirptenna-APRS</a>.
+  <p><a href="index.html#cfg" data-back>‹ Volver a la app</a></p>
+</footer>
+</main>
+<script>
+  // Si se llegó desde la app, «volver» regresa a ella sin recargarla
+  for (const a of document.querySelectorAll('[data-back]')) a.addEventListener('click', (e) => {
+    if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+</script>
+</body>
+</html>

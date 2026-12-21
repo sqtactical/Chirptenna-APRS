@@ -82,6 +82,8 @@ over TCP on ESP32.
 
 - **Download:** from [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), the ones named "App …" (beta
   for now). Download the `.apk` on the phone, open it and allow installing from that source.
+- **Guide:** the app has its own manual (in Spanish, like the app), in *Config → App → Guía de la app* and
+  [on the web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html); the firmware manuals only summarise it.
 - **Build:** CI (`.github/workflows/android.yml`) builds it on every change to `docs/app` or `app-android`; the APK is
   a run artifact. An `app-vX.Y.Z` tag publishes an "App X.Y.Z" release with the APK.
 - **Signing:** with the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
