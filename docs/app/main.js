@@ -270,7 +270,7 @@ const tcpSock = {
     ];
     await T.connect({ host: d.host, port: d.port, timeout: 8000 });
     this.up = true;
-    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa «Enable APRS Bridge» en el iGate.`);
+    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa en el iGate «Enable APRS Bridge» (CA2RXU) o «Puente TNC ↔ APRS-IS» (APRS LoRa+).`);
     return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
   },
   write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },

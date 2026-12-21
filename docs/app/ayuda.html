@@ -153,8 +153,8 @@
 <table>
   <tr><th>Equipo</th><th>En su web de configuración</th></tr>
   <tr><td>Tracker CA2RXU</td><td>Bluetooth activado, en modo <b>BLE</b> (en las ESP32 originales viene en Bluetooth clásico, que la app no usa) y mejor con <b>KISS</b>. No tiene TNC por WiFi: solo Bluetooth.</td></tr>
-  <tr><td>Tracker APRS LoRa+</td><td>Bluetooth LE con KISS, o su KISS por TCP en la WiFi.</td></tr>
-  <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (viene apagado; no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada. Para recibir también lo que llega <b>por internet</b> (mensajes desde aprs.fi, APRSdroid…), activa <b>Enable APRS Bridge</b>: sin él, el iGate solo pasa a la app lo que oye por radio. Si en la app pones el <b>mismo indicativo que el iGate</b>, activa también <b>Accept own frames</b>, o el iGate no transmitirá lo que mandes.</td></tr>
+  <tr><td>Tracker APRS LoRa+</td><td>Bluetooth LE con KISS (o TNC2: el mismo formato en la app). Por WiFi, en su web <b>KISS por WiFi → Servidor KISS</b> activado (viene apagado), puerto 8001 y en la app formato <b>KISS</b>: por TCP no tiene TNC2. Si rellenas <em>Direcciones permitidas</em>, incluye la IP del móvil. Solo funciona en los modos APRS. Los mensajes a su indicativo los acusa el propio tracker.</td></tr>
+  <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (en APRS LoRa+, <em>Servidor TCP</em>; viene apagado y no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada. Para recibir también lo que llega <b>por internet</b> (mensajes desde aprs.fi, APRSdroid…), activa <b>Enable APRS Bridge</b> (en APRS LoRa+, <em>Puente TNC ↔ APRS-IS</em>): sin él, el iGate solo pasa a la app lo que oye por radio. Si en la app pones el <b>mismo indicativo que el iGate</b>, activa también <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>), o el iGate no transmitirá lo que mandes. Los mensajes a su indicativo los acusa el propio iGate.</td></tr>
 </table>
 
 <h3>Qué hace la app con ellos</h3>
@@ -195,7 +195,7 @@
   <p>Con un TNC es normal al principio: el equipo solo manda lo que oye, y un iGate no manda nada hasta que oye un paquete. Si al rato sigue vacío, comprueba que el formato (KISS o TNC2) es el mismo en la app y en el equipo.</p></details>
 <details><summary>Me mandan un mensaje al iGate y no sale en la app</summary>
   <ul>
-    <li>Si llega <b>por internet</b> (desde aprs.fi, APRSdroid por internet…), el iGate solo lo pasa a la app con <b>Enable APRS Bridge</b> activado en su configuración del TNC.</li>
+    <li>Si llega <b>por internet</b> (desde aprs.fi, APRSdroid por internet…), el iGate solo lo pasa a la app con <b>Enable APRS Bridge</b> (<em>Puente TNC ↔ APRS-IS</em> en APRS LoRa+) activado en su configuración del TNC. Lo que oye por radio lo pasa siempre.</li>
     <li>La app enseña los mensajes para <b>tu indicativo</b> y para otros SSID del mismo (el del iGate). Si va a otro indicativo, solo sale en Raw.</li>
     <li>Mira en <b>Raw</b> si el paquete llega: si está ahí y no en el chat, revisa tu indicativo en <span class="ui">Config → Conexión</span>.</li>
   </ul></details>
