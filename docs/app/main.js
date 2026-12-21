@@ -204,6 +204,14 @@ const nativeBle = {
 
 // WiFi (solo ESP32): el mismo protocolo JSON por WebSocket, ws://<ip>:81/. Un navegador no
 // deja abrirlo desde una web https (contenido mixto), así que en la práctica es para el APK.
+// Android 17 bloquea la red local sin el permiso ACCESS_LOCAL_NETWORK (las conexiones no
+// responden): se pide antes de abrir la WiFi, también para el WebSocket de Chirptenna.
+async function localNet() {
+  if (!NATIVE || !window.ChirpNative?.TcpSocket) return;
+  const r = await ChirpNative.TcpSocket.localNetwork().catch(() => ({ granted: true }));
+  if (!r.granted) throw new Error('Android no deja a la app usar la red local: permite «Dispositivos cercanos» en Ajustes → Apps → Chirptenna APRS → Permisos');
+}
+
 const wifiWs = {
   ws: null,
   available: () => NATIVE || location.protocol === 'http:',
@@ -212,7 +220,8 @@ const wifiWs = {
     if (!host) throw new Error('pon la IP del equipo en Config → Conexión');
     return { host, key: store.prefs.wifiKey || '' };
   },
-  open(d, onData, onDrop) {
+  async open(d, onData, onDrop) {
+    await localNet();
     return new Promise((resolve, reject) => {
       const h = d.host.replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
       const url = `ws://${/:\d+$/.test(h) ? h : h + ':81'}/${d.key ? '?key=' + encodeURIComponent(d.key) : ''}`;
@@ -253,6 +262,7 @@ const tcpSock = {
   },
   async open(d, onData, onDrop) {
     const T = ChirpNative.TcpSocket;
+    await localNet();
     for (const l of this.lst) l.remove?.();
     this.lst = [
       await T.addListener('data', (e) => onData(b64.dec(e.data))),
@@ -260,6 +270,7 @@ const tcpSock = {
     ];
     await T.connect({ host: d.host, port: d.port, timeout: 8000 });
     this.up = true;
+    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo; un iGate no manda nada hasta que oye un paquete.`);
     return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
   },
   write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },

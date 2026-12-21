@@ -58,7 +58,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
-    <!-- WiFi: WebSocket sin cifrar al equipo en la red local (ws://<ip>:81) -->
+    <!-- WiFi: WebSocket sin cifrar al equipo en la red local (ws://<ip>:81) o TNC por TCP (8001).
+         Desde Android 17 hablar con la red local pide ACCESS_LOCAL_NETWORK (grupo «Dispositivos
+         cercanos»); sin él las conexiones a la LAN no responden. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 

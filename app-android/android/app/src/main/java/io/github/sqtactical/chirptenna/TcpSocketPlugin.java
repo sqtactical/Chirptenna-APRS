@@ -3,15 +3,20 @@
 // Una conexión TCP para la app (el WebView no abre sockets TCP): TNC KISS o TNC2 por WiFi,
 // como los de los iGates de CA2RXU y APRS LoRa+ o el puerto 8001 de Chirptenna en ESP32.
 // connect({host, port, timeout}), write({data: base64}), close(); eventos «data» {data: base64}
-// y «close» cuando el otro lado corta.
+// y «close» cuando el otro lado corta. localNetwork() pide el permiso de red local (Android 17
+// en adelante): sin él, ni este socket ni el WebSocket del WebView llegan a la LAN.
 package io.github.sqtactical.chirptenna;
 
+import android.os.Build;
 import android.util.Base64;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -19,13 +24,39 @@ import java.net.Socket;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@CapacitorPlugin(name = "TcpSocket")
+@CapacitorPlugin(
+    name = "TcpSocket",
+    permissions = { @Permission(alias = "localNetwork", strings = { "android.permission.ACCESS_LOCAL_NETWORK" }) }
+)
 public class TcpSocketPlugin extends Plugin {
+
+    private static final int ANDROID_17 = 37;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private Socket socket;
     private OutputStream out;
     private volatile int gen = 0;  // sube al cerrar: el hilo de lectura viejo ya no avisa
+
+    // ¿Puede la app hablar con la red local? Antes de Android 17 siempre (va con INTERNET)
+    @PluginMethod
+    public void localNetwork(PluginCall call) {
+        if (Build.VERSION.SDK_INT < ANDROID_17 || getPermissionState("localNetwork") == PermissionState.GRANTED) {
+            granted(call, true);
+            return;
+        }
+        requestPermissionForAlias("localNetwork", call, "localNetworkResult");
+    }
+
+    @PermissionCallback
+    private void localNetworkResult(PluginCall call) {
+        granted(call, getPermissionState("localNetwork") == PermissionState.GRANTED);
+    }
+
+    private void granted(PluginCall call, boolean ok) {
+        JSObject r = new JSObject();
+        r.put("granted", ok);
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void connect(PluginCall call) {
