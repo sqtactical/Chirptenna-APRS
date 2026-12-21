@@ -73,6 +73,11 @@ It connects over Bluetooth or, with ESP32 boards, over **WiFi** (Config → Cone
 the board on the same network with the HTTP API enabled). SOS
 uses a max-priority notification channel. On launch it reconnects to the last device.
 
+It also works with **other firmwares** that have a Bluetooth LE TNC, such as CA2RXU's or APRS LoRa+
+(EA7JRS): it detects by itself whether it's KISS (the aprs.fi service) or TNC2 (Nordic UART). With them the app
+adds your callsign (Config → Conexión), sends acks and retries messages; status, beacon and settings show as
+"característica no compatible" (not supported).
+
 - **Download:** from [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), the ones named "App …" (beta
   for now). Download the `.apk` on the phone, open it and allow installing from that source.
 - **Build:** CI (`.github/workflows/android.yml`) builds it on every change to `docs/app` or `app-android`; the APK is

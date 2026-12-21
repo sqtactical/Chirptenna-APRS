@@ -2,10 +2,11 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // App de Chirptenna APRS (PWA para Android): chat, mapa con colas, oídos, raw y config.
 // Habla con el equipo por Bluetooth (Nordic UART) con el mismo protocolo JSON que la web:
-// ver src/comms.h.
+// ver src/comms.h. Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…) hace de app de TNC:
+// KISS por Bluetooth LE (el servicio de aprs.fi) o TNC2 en texto por el Nordic UART.
 'use strict';
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -16,6 +17,15 @@ const NUS = {
   rx: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',  // app -> equipo
   tx: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',  // equipo -> app (notificaciones)
 };
+// TNC KISS por Bluetooth LE (el de aprs.fi): CA2RXU, APRS LoRa+, Chirptenna con KISS…
+const KISS = {
+  service: '00000001-ba2a-46c9-ae49-01b0961f68bb',
+  rx: '00000002-ba2a-46c9-ae49-01b0961f68bb',
+  tx: '00000003-ba2a-46c9-ae49-01b0961f68bb',
+};
+// Servicio de control de APRS LoRa+ (EA7JRS): solo para reconocerlo, la app no lo usa
+const LORAPLUS = '4c6f5261-2b00-4ea7-a000-000000000001';
+const NO_COMPAT = 'Característica no compatible con este firmware';
 const TOCALL = 'APZCHT';
 const MAX_RAW = 500, MAX_TRACK = 400, TRACK_KEEP_MS = 48 * 3600e3;
 // El firmware reenvía a los 30, 60 y 120 s y espera 4 min más: sin acuse en 9 min, no llegó
@@ -99,26 +109,56 @@ function avatar(call, cls = '') {
 // transporte da lo mismo: elegir equipo, abrir, escribir bytes, cerrar.
 const NATIVE = !!window.Capacitor?.isNativePlatform?.() && !!window.ChirpNative;
 
+// Qué habla el equipo, por sus servicios: Chirptenna (JSON por el Nordic UART), TNC KISS
+// (servicio de aprs.fi) o TNC2 en texto por el Nordic UART con las características al revés
+// (CA2RXU y APRS LoRa+ sin KISS). Se mira qué característica notifica y en cuál se escribe.
+function pickProto(list) {
+  const f = (u) => list.find((s) => s.uuid === u);
+  const ends = (s) => {
+    const n = s?.chars.find((c) => c.notify), w = s?.chars.find((c) => (c.write || c.wnr) && !c.notify);
+    return n && w ? { svc: s.uuid, n, w } : null;
+  };
+  const nus = ends(f(NUS.service)), kiss = ends(f(KISS.service));
+  let r = null;
+  if (nus && nus.n.uuid === NUS.tx) r = { proto: 'chirp', ...nus };
+  else if (kiss) r = { proto: 'kiss', ...kiss };
+  else if (nus) r = { proto: 'tnc2', ...nus };
+  if (r) r.fw = r.proto === 'chirp' ? 'Chirptenna' : f(LORAPLUS) ? 'APRS LoRa+' : '';
+  return r;
+}
+const NO_SVC = 'el equipo no ofrece Chirptenna, TNC KISS ni TNC2 por Bluetooth LE (¿Bluetooth clásico?)';
+
 const webBle = {
-  dev: null, rxChar: null,
+  dev: null, w: null, n: null, h: null,
   available: () => 'bluetooth' in navigator,
   async pick() {
     return navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'Chirptenna' }, { services: [NUS.service] }], optionalServices: [NUS.service],
+      filters: [{ namePrefix: 'Chirptenna' }, { services: [NUS.service] }, { services: [KISS.service] }],
+      optionalServices: [NUS.service, KISS.service, LORAPLUS],
     });
   },
   async open(d, onData, onDrop) {
     if (this.dev !== d) { this.dev = d; d.addEventListener('gattserverdisconnected', () => onDrop()); }
     const gatt = await d.gatt.connect();
-    const svc = await gatt.getPrimaryService(NUS.service);
-    this.rxChar = await svc.getCharacteristic(NUS.rx);
-    const tx = await svc.getCharacteristic(NUS.tx);
-    tx.addEventListener('characteristicvaluechanged', (e) => onData(e.target.value));
-    await tx.startNotifications();
-    return 20;  // Web Bluetooth no dice la MTU: trozos de 20 bytes, la mínima
+    const list = [];
+    for (const s of await gatt.getPrimaryServices()) {
+      const cs = await s.getCharacteristics().catch(() => []);
+      list.push({ uuid: s.uuid, chars: cs.map((c) => ({ uuid: c.uuid, c, notify: c.properties.notify, write: c.properties.write, wnr: c.properties.writeWithoutResponse })) });
+    }
+    const r = pickProto(list);
+    if (!r) { gatt.disconnect(); throw new Error(NO_SVC); }
+    this.w = r.w;
+    if (this.n && this.h) this.n.removeEventListener('characteristicvaluechanged', this.h);
+    this.n = r.n.c;
+    this.h = (e) => onData(e.target.value);
+    this.n.addEventListener('characteristicvaluechanged', this.h);
+    await this.n.startNotifications();
+    // Web Bluetooth no dice la MTU: trozos de 20 bytes, la mínima
+    return { chunk: 20, proto: r.proto, fw: r.fw, name: d.name || '' };
   },
-  write(chunk) { return this.rxChar.writeValueWithoutResponse(chunk); },
-  connected() { return !!this.dev?.gatt?.connected && !!this.rxChar; },
+  // whole: un paquete TNC2 entero en una escritura (larga si hace falta)
+  write(chunk, whole) { return whole || !this.w.wnr ? this.w.c.writeValueWithResponse(chunk) : this.w.c.writeValueWithoutResponse(chunk); },
+  connected() { return !!this.dev?.gatt?.connected && !!this.w; },
   close() { this.dev?.gatt?.disconnect(); },
 };
 
@@ -133,7 +173,8 @@ const nativeBle = {
   async pick() {
     await this.init();
     if (!(await ChirpNative.BleClient.isEnabled())) await ChirpNative.BleClient.requestEnable().catch(() => {});
-    const d = await ChirpNative.BleClient.requestDevice({ namePrefix: 'Chirptenna', optionalServices: [NUS.service] });
+    // Cualquier equipo que anuncie el Nordic UART o el TNC KISS (Chirptenna anuncia uno de los dos)
+    const d = await ChirpNative.BleClient.requestDevice({ services: [NUS.service, KISS.service], optionalServices: [LORAPLUS] });
     return { id: d.deviceId, name: d.name };
   },
   async open(d, onData, onDrop) {
@@ -142,11 +183,21 @@ const nativeBle = {
     this.id = d.id;
     await B.connect(d.id, () => { this.up = false; onDrop(); }, { timeout: 15000 });
     this.up = true;
-    await B.startNotifications(d.id, NUS.service, NUS.tx, (v) => onData(v));
+    const list = (await B.getServices(d.id)).map((s) => ({
+      uuid: s.uuid.toLowerCase(),
+      chars: s.characteristics.map((c) => ({ uuid: c.uuid.toLowerCase(), notify: !!(c.properties.notify || c.properties.indicate), write: !!c.properties.write, wnr: !!c.properties.writeWithoutResponse })),
+    }));
+    const r = pickProto(list);
+    if (!r) { this.close(); throw new Error(NO_SVC); }
+    this.svc = r.svc; this.w = r.w;
+    await B.startNotifications(d.id, r.svc, r.n.uuid, (v) => onData(v));
     const mtu = await B.getMtu(d.id).catch(() => 23);
-    return Math.max(20, Math.min(180, mtu - 3));
+    return { chunk: Math.max(20, Math.min(180, mtu - 3)), proto: r.proto, fw: r.fw, name: d.name || '' };
   },
-  write(chunk) { return ChirpNative.BleClient.writeWithoutResponse(this.id, NUS.service, NUS.rx, new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength)); },
+  write(chunk, whole) {
+    const v = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength), B = ChirpNative.BleClient;
+    return whole || !this.w.wnr ? B.write(this.id, this.svc, this.w.uuid, v) : B.writeWithoutResponse(this.id, this.svc, this.w.uuid, v);
+  },
   connected() { return this.up; },
   close() { this.up = false; if (this.id) ChirpNative.BleClient.disconnect(this.id).catch(() => {}); },
 };
@@ -169,7 +220,7 @@ const wifiWs = {
       try { ws = new WebSocket(url); } catch (e) { return reject(e); }
       ws.binaryType = 'arraybuffer';
       const tm = setTimeout(() => { if (!opened) ws.close(); }, 8000);
-      ws.onopen = () => { opened = true; clearTimeout(tm); this.ws = ws; resolve(4096); };
+      ws.onopen = () => { opened = true; clearTimeout(tm); this.ws = ws; resolve({ chunk: 4096, proto: 'chirp', fw: 'Chirptenna', name: h }); };
       ws.onmessage = (e) => onData(typeof e.data === 'string' ? new TextEncoder().encode(e.data) : new Uint8Array(e.data));
       ws.onclose = () => {
         clearTimeout(tm);
@@ -187,6 +238,7 @@ const wifiWs = {
 
 const link = {
   t: NATIVE ? nativeBle : webBle, dev: null, chunk: 20, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
+  proto: null, fw: '', name: '',  // proto: chirp (JSON), kiss o tnc2 (otros firmwares)
 
   // Bluetooth o WiFi, según Config → Conexión
   useVia() { this.t = store.prefs.via === 'wifi' ? wifiWs : NATIVE ? nativeBle : webBle; },
@@ -230,12 +282,21 @@ const link = {
     const dec = new TextDecoder();
     let buf = '';
     try {
-      this.chunk = await this.t.open(this.dev, (v) => {
-        buf += dec.decode(v, { stream: true });
+      const r = await this.t.open(this.dev, (v) => {
+        const u8 = v instanceof Uint8Array ? v : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+        if (this.proto === 'kiss') return kiss.feed(u8);
+        buf += dec.decode(u8, { stream: true });
         let i;
-        while ((i = buf.indexOf('\n')) >= 0) { dev.onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i);
+          buf = buf.slice(i + 1);
+          if (this.proto === 'chirp') dev.onLine(line); else tnc.onLine(line);
+        }
         if (buf.length > 8192) buf = '';
       }, () => this.onDrop());
+      Object.assign(this, { chunk: r.chunk, proto: r.proto, fw: r.fw || '', name: r.name || '' });
+      kiss.reset();
+      if (this.proto !== 'chirp') { dev.hello = dev.config = dev.status = null; }
       ui.conn('on');
       this.everUp = true;
       native.keepAlive(true);
@@ -270,17 +331,30 @@ const link = {
     native.keepAlive(false);
   },
 
-  // Una línea JSON en trozos que quepan en la MTU; en cola para no mezclar líneas
-  send(obj) {
+  // Bytes en trozos que quepan en la MTU (o enteros: whole); en cola para no mezclarlos
+  write(data, whole) {
     if (!this.connected()) return Promise.resolve(false);
-    const data = this.enc.encode(JSON.stringify(obj) + '\n');
     this.writing = this.writing.then(async () => {
       try {
-        for (let i = 0; i < data.length; i += this.chunk) await this.t.write(data.slice(i, i + this.chunk));
+        if (whole) await this.t.write(data, true);
+        else for (let i = 0; i < data.length; i += this.chunk) await this.t.write(data.slice(i, i + this.chunk));
         return true;
       } catch (e) { console.warn('BLE', e); return false; }
     });
     return this.writing;
+  },
+
+  // Una orden JSON (solo Chirptenna)
+  send(obj) {
+    if (this.proto !== 'chirp') return Promise.resolve(false);
+    return this.write(this.enc.encode(JSON.stringify(obj) + '\n'));
+  },
+
+  chirp() { return this.proto === 'chirp'; },
+  // Nombre para la interfaz: «APRS LoRa+ · TNC KISS», «TNC2 (LoRa Tracker)»…
+  label() {
+    const p = this.proto === 'kiss' ? 'TNC KISS' : 'TNC2';
+    return this.fw ? `${this.fw} · ${p}` : `${p}${this.name ? ` (${this.name})` : ''}`;
   },
 };
 
@@ -347,6 +421,7 @@ const dev = {
   hello: null, config: null, status: null, pollT: null,
 
   myCall() {
+    if (link.proto && !link.chirp()) return tnc.call();
     if (this.status?.call) return this.status.call.toUpperCase();
     const c = this.config;
     if (!c?.callsign) return '';
@@ -354,6 +429,7 @@ const dev = {
   },
 
   myPos() {
+    if (link.proto && !link.chirp() && tnc.gps && now() - tnc.gps.t < 120e3) return tnc.gps;
     const g = this.status?.gps;
     if (g?.fix) return { lat: g.lat, lon: g.lon };
     const c = this.config;
@@ -362,6 +438,12 @@ const dev = {
   },
 
   async onConnected() {
+    clearInterval(this.pollT);
+    if (!link.chirp()) {
+      ui.devLine();
+      if (!tnc.call()) toast('Conectado como TNC. Pon tu indicativo en Config → Conexión para enviar mensajes.');
+      return;
+    }
     await link.send({ cmd: 'hello' });
     await link.send({ cmd: 'get' });
     await link.send({ cmd: 'status' });
@@ -430,7 +512,7 @@ function trackPoint(s, lat, lon, t) {
 
 function onRx(pkt, rssi, snr) {
   const p = Aprs.parse(pkt);
-  raw.add('rx', pkt, `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
+  raw.add('rx', pkt, rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
   if (!p) return;
   const me = dev.myCall();
   if (p.msg) chat.onPacket(p);
@@ -463,10 +545,159 @@ function onRx(pkt, rssi, snr) {
 }
 
 function onTx(pkt, kind) {
-  raw.add('tx', pkt, kind, kind === 'sos');
+  raw.add('tx', pkt, kind === 'app' ? 'desde la app' : kind, kind === 'sos');
   if (kind === 'sos') toast('🆘 Tu equipo está transmitiendo SOS', true);
-  if (kind === 'msg' || kind === 'raw') chat.onTx(Aprs.parse(pkt));
+  if (kind === 'msg' || kind === 'raw' || kind === 'app') chat.onTx(Aprs.parse(pkt));
 }
+
+// ------------------------------------------------------------------ otros firmwares (TNC)
+// Con un TNC (KISS o TNC2) el equipo solo pasa paquetes: lo que con Chirptenna hace el
+// firmware (indicativo, acuses, reintentos de los mensajes) lo hace aquí la app.
+const ax25 = {
+  // «EA5JSQ-7» -> 7 bytes; h: repetido (el * de TNC2); last: último de la cabecera
+  addr(s, out, h, last) {
+    const m = /^([A-Z0-9]{1,6})(?:-(\d{1,2}))?$/.exec(s.toUpperCase());
+    if (!m || +(m[2] || 0) > 15) return false;
+    const c = m[1].padEnd(6);
+    for (let i = 0; i < 6; i++) out.push(c.charCodeAt(i) << 1);
+    out.push(0x60 | (h ? 0x80 : 0) | (+(m[2] || 0) << 1) | (last ? 1 : 0));
+    return true;
+  },
+  encode(tnc2) {
+    const gt = tnc2.indexOf('>'), colon = tnc2.indexOf(':');
+    if (gt <= 0 || colon < gt) return null;
+    const hdr = tnc2.slice(gt + 1, colon).split(',').filter(Boolean);
+    const out = [];
+    if (!this.addr(hdr[0], out, false, false) || !this.addr(tnc2.slice(0, gt), out, false, hdr.length === 1)) return null;
+    for (let i = 1; i < hdr.length; i++) if (!this.addr(hdr[i].replace(/\*$/, ''), out, hdr[i].endsWith('*'), i === hdr.length - 1)) return null;
+    out.push(0x03, 0xf0);
+    for (const b of new TextEncoder().encode(tnc2.slice(colon + 1))) out.push(b);
+    return out;
+  },
+  decode(b) {
+    const calls = [];
+    let i = 0;
+    for (; i + 7 <= b.length; i += 7) {
+      let c = '';
+      for (let j = 0; j < 6; j++) c += String.fromCharCode(b[i + j] >> 1);
+      c = c.trim();
+      const ssid = (b[i + 6] >> 1) & 15;
+      calls.push({ c: ssid ? `${c}-${ssid}` : c, h: !!(b[i + 6] & 0x80) });
+      if (b[i + 6] & 1) { i += 7; break; }
+    }
+    if (calls.length < 2 || b[i] !== 0x03) return null;
+    const info = new TextDecoder().decode(b.slice(i + 2));
+    const path = calls.slice(2).map((x) => x.c + (x.h ? '*' : ''));
+    return `${calls[1].c}>${[calls[0].c, ...path].join(',')}:${info.replace(/[\r\n]+$/, '')}`;
+  },
+};
+
+const kiss = {
+  f: null, esc: false, txt: '',
+  reset() { this.f = null; this.esc = false; this.txt = ''; },
+  // Tramas KISS (FEND … FEND); lo que llega fuera de ellas puede ser NMEA (CA2RXU lo manda así)
+  feed(u8) {
+    for (const x of u8) {
+      if (x === 0xc0) {
+        // FEND abre la trama; el siguiente la cierra (dos seguidos: sigue abierta)
+        if (this.f?.length) {
+          const f = this.f;
+          this.f = null;
+          if (f.length > 1 && (f[0] & 0x0f) === 0) {
+            try { const pkt = ax25.decode(new Uint8Array(f.slice(1))); if (pkt) onRx(pkt, null, null); } catch (e) { console.warn('KISS', e); }
+          }
+        } else this.f = [];
+        this.esc = false;
+      } else if (this.f) {
+        if (this.esc) { this.f.push(x === 0xdc ? 0xc0 : x === 0xdd ? 0xdb : x); this.esc = false; }
+        else if (x === 0xdb) this.esc = true;
+        else if (this.f.length < 1024) this.f.push(x);
+      } else if (x === 0x0a) { tnc.onLine(this.txt); this.txt = ''; }
+      else if (this.txt.length < 200) this.txt += String.fromCharCode(x);
+    }
+  },
+  frame(tnc2) {
+    const a = ax25.encode(tnc2);
+    if (!a) return null;
+    const out = [0xc0, 0x00];
+    for (const x of a) {
+      if (x === 0xc0) out.push(0xdb, 0xdc);
+      else if (x === 0xdb) out.push(0xdb, 0xdd);
+      else out.push(x);
+    }
+    out.push(0xc0);
+    return new Uint8Array(out);
+  },
+};
+
+const tnc = {
+  pend: [], gps: null, retryT: null,
+  // Reintentos como el firmware: a los 30, 60 y 120 s del primero, si no llega el acuse
+  GAPS: [30e3, 30e3, 60e3],
+  call() { return (store.prefs.tncCall || '').trim().toUpperCase(); },
+  head() { const p = store.prefs.tncPath ?? 'WIDE1-1'; return `${this.call()}>${TOCALL}${p ? ',' + p : ''}`; },
+
+  onLine(line) {
+    line = line.replace(/\r/g, '').trim();
+    if (!line) return;
+    if (line[0] === '$') return this.nmea(line);
+    if (/^[A-Za-z0-9-]{1,9}>[^:]+:/.test(line)) onRx(line, null, null);
+  },
+
+  // La posición del equipo, si manda NMEA ($GxRMC) por Bluetooth
+  nmea(s) {
+    const f = s.split(',');
+    if (!/^\$G.RMC$/.test(f[0]) || f[2] !== 'A') return;
+    const dm = (v, h, n) => { const d = +v.slice(0, n) + +v.slice(n) / 60; return h === 'S' || h === 'W' ? -d : d; };
+    const lat = dm(f[3], f[4], 2), lon = dm(f[5], f[6], 3);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    this.gps = { lat, lon, t: now(), speed: +f[7] * 1.852 || 0 };
+    const me = this.call();
+    if (!me) return;
+    const st = station(me);
+    st.me = true;
+    trackPoint(st, lat, lon, now());
+    Object.assign(st, { lat, lon, last: now(), speed: this.gps.speed });
+    map.update(st);
+    store.save();
+  },
+
+  async send(pkt) {
+    let ok = false;
+    if (link.proto === 'kiss') {
+      const f = kiss.frame(pkt);
+      if (!f) { toast('Indicativo o path no válidos para AX.25', true); return false; }
+      ok = await link.write(f);
+    } else ok = await link.write(new TextEncoder().encode(pkt), true);  // TNC2: un paquete por escritura
+    if (ok) onTx(pkt, 'app');
+    else raw.add('log', 'No se pudo enviar: ' + pkt);
+    return ok;
+  },
+
+  bulletin(text) { return this.send(`${this.head()}::${BLN.padEnd(9)}:${text}`); },
+  ack(to, id) { return this.send(`${this.head()}::${to.padEnd(9)}:ack${id}`); },
+
+  msg(o) {
+    store.prefs.tncSeq = ((store.prefs.tncSeq || 0) % 9999) + 1;
+    store.save();
+    this.pend.push({ o, id: String(store.prefs.tncSeq), n: 0, next: 0 });
+    this.tick();
+  },
+
+  tick() {
+    clearTimeout(this.retryT);
+    const t = now();
+    this.pend = this.pend.filter((p) => p.o.state !== 'acked' && p.o.state !== 'rej' && p.n <= this.GAPS.length);
+    for (const p of this.pend) {
+      if (t < p.next || !link.connected()) continue;
+      const first = !p.n;
+      this.send(`${this.head()}::${p.o.peer.padEnd(9)}:${p.o.text}{${p.id}`).then((ok) => { if (!ok && first) chat.failLast(); });
+      p.next = t + (this.GAPS[p.n] || 0);
+      p.n++;
+    }
+    if (this.pend.length) this.retryT = setTimeout(() => this.tick(), 5000);
+  },
+};
 
 // Texto que admite APRS: ASCII imprimible sin | ~ { (las tildes se quitan)
 const aprsText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]|[|~{]/g, '');
@@ -504,6 +735,8 @@ const chat = {
       if (o && o.state !== 'acked') { o.state = m.ack ? 'acked' : 'rej'; o.ackT = now(); store.save(); this.render(); }
       return;
     }
+    // Con un TNC el acuse lo manda la app (también a las repeticiones: el nuestro se perdió)
+    if (m.id && link.proto && !link.chirp() && link.connected()) tnc.ack(src, m.id);
     // Repetición (no nos llegó nuestro acuse, o la copia de un digi): no se duplica
     if (store.msgs.some((x) => x.dir === 'in' && x.peer === src && x.text === m.text && x.id === m.id && now() - x.t < 3600e3)) return;
     this.add({ peer: src, dir: 'in', text: m.text, id: m.id, via: Aprs.via(p) });
@@ -544,11 +777,17 @@ const chat = {
     if (!text) return;
     if (!link.connected()) return toast('Conecta el equipo para enviar', true);
     const me = dev.myCall();
-    if (!me || dev.config?.tx === false) return toast('El equipo está en «solo escucha» o sin indicativo', true);
-    store.msgs.push({ k: now() + Math.random(), peer, dir: 'out', text, t: now(), state: 'pending' });
+    if (!link.chirp()) {
+      if (!me) return toast('Pon tu indicativo en Config → Conexión para enviar con este firmware', true);
+    } else if (!me || dev.config?.tx === false) return toast('El equipo está en «solo escucha» o sin indicativo', true);
+    const o = { k: now() + Math.random(), peer, dir: 'out', text, t: now(), state: 'pending' };
+    store.msgs.push(o);
     store.save();
     this.render();
-    if (peer === GENERAL) {
+    if (!link.chirp()) {
+      if (peer === GENERAL) { if (!(await tnc.bulletin(text))) this.failLast(); }
+      else tnc.msg(o);
+    } else if (peer === GENERAL) {
       const path = dev.config?.path ? ',' + dev.config.path : '';
       await link.send({ cmd: 'raw', tnc2: `${me}>${TOCALL}${path}::${BLN.padEnd(9)}:${text}` });
     } else {
@@ -705,7 +944,7 @@ const sos = {
       }
       tiles.push(['Locator', Aprs.locator(x.lat, x.lon)], ['Latitud', x.lat.toFixed(5)], ['Longitud', x.lon.toFixed(5)]);
     } else tiles.push(['Posición', 'sin posición']);
-    tiles.push(['Señal', `${Math.round(x.rssi)} dBm · SNR ${x.snr?.toFixed(1)}`]);
+    if (x.rssi != null) tiles.push(['Señal', `${Math.round(x.rssi)} dBm · SNR ${x.snr?.toFixed(1)}`]);
     $('#sosTiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     $('#sosComment').textContent = x.comment;
     $('#sosMap').hidden = x.lat == null;
@@ -1085,8 +1324,15 @@ const cfg = {
     this.input('callsign').addEventListener('input', () => this.setMode(this.mode));
     this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
     this.el.classList.add('disabled');
-    $('#btnBeacon').addEventListener('click', () => link.send({ cmd: 'beacon' }));
-    $('#btnReboot').addEventListener('click', () => { if (confirm('¿Reiniciar el equipo?')) link.send({ cmd: 'reboot' }); });
+    // Con otros firmwares los botones siguen pulsables para explicar por qué no hacen nada
+    $('#btnBeacon').addEventListener('click', () => {
+      if (!link.chirp()) return toast(NO_COMPAT + ': la baliza la manda el propio equipo.', true);
+      link.send({ cmd: 'beacon' });
+    });
+    $('#btnReboot').addEventListener('click', () => {
+      if (!link.chirp()) return toast(NO_COMPAT, true);
+      if (confirm('¿Reiniciar el equipo?')) link.send({ cmd: 'reboot' });
+    });
   },
 
   limits() {
@@ -1163,11 +1409,36 @@ const ui = {
     $('#connTxt').textContent = txt || (state === 'on' ? 'Conectado' : 'Conectar');
     for (const id of ['#btnBeacon', '#btnReboot']) $(id).disabled = state !== 'on';
     if (state !== 'on') { $('#btnSave').disabled = true; cfg.el.classList.add('disabled'); }
+    this.compat(state === 'on' && !link.chirp());
     this.devLine();
+  },
+
+  // Conectado a otro firmware: lo que solo sabe hacer Chirptenna se marca «no compatible»
+  compat(other) {
+    const lbl = other ? link.label() : '';
+    $('#btnBeacon').classList.toggle('nc', other);
+    $('#btnReboot').classList.toggle('nc', other);
+    $('#beaconSub').textContent = other ? 'No compatible con este firmware' : 'Envía tu posición ahora mismo';
+    const nc = $('#statusNc');
+    nc.hidden = !other;
+    if (other) {
+      nc.innerHTML = `<b>${NO_COMPAT}</b>Conectada a <b>${esc(lbl)}</b>: la app recibe y envía paquetes (chat, mapa, oídos, raw, SOS), pero el estado, la baliza, el reinicio y la configuración solo funcionan con Chirptenna. Cámbialos desde la web o el menú del propio equipo.`;
+      $('#tiles').innerHTML = '';
+      $('#cfgNeed').hidden = false;
+      $('#cfgNeed').textContent = NO_COMPAT + ': configúralo desde su propia web o su menú.';
+    } else if (!dev.status) {
+      $('#tiles').innerHTML = '<p class="muted">Conecta el equipo para ver su estado.</p>';
+      $('#cfgNeed').textContent = 'Conecta el equipo para cambiar su configuración.';
+    }
   },
 
   devLine() {
     const h = dev.hello, on = link.connected(), b = dev.status?.battery;
+    if (on && !link.chirp()) {
+      $('#devCall').textContent = tnc.call() || link.name || 'Equipo';
+      $('#devLine').textContent = link.label();
+      return;
+    }
     $('#devCall').textContent = on && dev.myCall() ? dev.myCall() : 'Chirptenna';
     const parts = on && h ? [h.board, h.version] : [on ? 'Conectado' : 'Sin conectar'];
     if (on && b && b.pct >= 0) parts.push(`batería ${b.pct} %`);
@@ -1272,7 +1543,18 @@ function init() {
 // ------------------------------------------------------------------ Config → Conexión
 const conn = {
   init() {
-    const host = $('#wifiHost'), key = $('#wifiKey');
+    const host = $('#wifiHost'), key = $('#wifiKey'), tc = $('#tncCall'), tp = $('#tncPath');
+    tc.value = store.prefs.tncCall || '';
+    tp.value = store.prefs.tncPath ?? 'WIDE1-1';
+    tc.addEventListener('change', () => {
+      const v = tc.value.trim().toUpperCase();
+      if (v && !/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(v)) { toast('Indicativo no válido (EA1ABC o EA1ABC-7)', true); tc.value = store.prefs.tncCall || ''; return; }
+      tc.value = store.prefs.tncCall = v;
+      store.save();
+      ui.devLine();
+      chat.render();
+    });
+    tp.addEventListener('change', () => { store.prefs.tncPath = tp.value; store.save(); });
     host.value = store.prefs.wifiHost || '';
     key.value = store.prefs.wifiKey || '';
     host.addEventListener('change', () => { store.prefs.wifiHost = host.value.trim(); store.save(); });
@@ -1291,6 +1573,7 @@ const conn = {
     const via = store.prefs.via || 'ble';
     for (const b of $$('#viaSeg button')) b.setAttribute('aria-pressed', b.dataset.via === via);
     $('#wifiBox').hidden = via !== 'wifi';
+    $('#tncBox').hidden = via === 'wifi';
     const ip = store.prefs.wifiSeen;
     $('#wifiHint').textContent = !wifiWs.available()
       ? 'Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.'

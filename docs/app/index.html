@@ -115,10 +115,14 @@
   <section id="tab-cfg" class="tab" hidden>
     <div class="card">
       <h2>Estado</h2>
+      <button class="btn big" id="btnBeacon" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+        <span><b>Baliza ahora</b><small id="beaconSub">Envía tu posición ahora mismo</small></span>
+      </button>
+      <p class="nocompat" id="statusNc" hidden></p>
       <div class="tiles three" id="tiles"><p class="muted">Conecta el equipo para ver su estado.</p></div>
       <div class="row-btns">
-        <button class="btn grow" id="btnBeacon" disabled>Baliza ahora</button>
-        <button class="btn ghost grow" id="btnReboot" disabled>Reiniciar</button>
+        <button class="btn ghost grow" id="btnReboot" disabled>Reiniciar el equipo</button>
       </div>
     </div>
     <form class="card" id="cfgForm">
@@ -169,6 +173,17 @@
       <div class="seg two" id="viaSeg" role="radiogroup" aria-label="Conectar por">
         <button type="button" data-via="ble" aria-pressed="true">Bluetooth</button>
         <button type="button" data-via="wifi" aria-pressed="false">WiFi</button>
+      </div>
+      <div id="tncBox">
+        <p class="muted small">Funciona con Chirptenna y con otros firmwares que tengan TNC por Bluetooth LE (KISS o TNC2), como los de CA2RXU o APRS LoRa+ de EA7JRS: actívalo en su configuración. Con ellos la app solo pasa paquetes y pone tu indicativo en los mensajes:</p>
+        <div class="grid2">
+          <label>Tu indicativo (otros firmwares)<input id="tncCall" placeholder="EA1ABC-7" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+          <label>Path de los mensajes<select id="tncPath">
+            <option value="WIDE1-1">WIDE1-1</option>
+            <option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1</option>
+            <option value="">(ninguno)</option>
+          </select></label>
+        </div>
       </div>
       <div id="wifiBox" hidden>
         <div class="grid2">

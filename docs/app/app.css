@@ -83,6 +83,13 @@ main { position: fixed; top: calc(var(--top-h) + env(safe-area-inset-top)); bott
 .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .btn.danger { color: var(--bad); }
 .grow { flex: 1; }
+.btn.big { width: 100%; min-height: 68px; border-radius: 16px; gap: 14px; font-size: 19px; justify-content: flex-start; padding: 0 20px; }
+.btn.big svg { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.btn.big span { display: flex; flex-direction: column; text-align: left; }
+.btn.big small { font-size: 12px; font-weight: 400; opacity: .85; }
+.btn.nc { background: var(--sunk); color: var(--muted); border: 1px dashed var(--line); }
+.nocompat { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); font-size: 13px; line-height: 1.45; }
+.nocompat > b:first-child { display: block; margin-bottom: 2px; }
 .iconbtn { width: 44px; height: 44px; flex: none; border: 0; background: none; display: grid; place-items: center; border-radius: 12px; color: var(--ink); }
 .iconbtn svg { width: 22px; height: 22px; }
 .iconbtn.accent { color: var(--accent); }
@@ -234,13 +241,17 @@ form.disabled { opacity: .5; pointer-events: none; }
 
 /* ---------- raw */
 .raw { font-family: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; margin: 0 -12px; }
-.raw .r { padding: 7px 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.4; }
+/* Cada tipo con su fondo y su raya a la izquierda: RX azul, TX ámbar, registro sin fondo */
+.raw .r { padding: 7px 12px 7px 9px; border-bottom: 1px solid var(--line); border-left: 4px solid transparent; overflow-wrap: anywhere; line-height: 1.4; }
 .raw .r .h { display: flex; gap: 8px; color: var(--muted); font-size: 11px; }
-.raw .r .k { font-weight: 700; }
-.raw .r.rx .k { color: var(--rx); }
-.raw .r.tx .k { color: var(--accent); }
-.raw .r.log { color: var(--muted); }
-.raw .r.sos { background: #b3261e22; }
+.raw .r .k { font-weight: 700; padding: 0 6px; border-radius: 6px; }
+.raw .r.rx { background: color-mix(in srgb, var(--rx) 14%, transparent); border-left-color: var(--rx); }
+.raw .r.rx .k { background: var(--rx); color: var(--card); }
+.raw .r.tx { background: color-mix(in srgb, var(--accent) 16%, transparent); border-left-color: var(--accent); }
+.raw .r.tx .k { background: var(--accent); color: var(--accent-ink); }
+.raw .r.log { color: var(--muted); border-left-color: var(--line); }
+.raw .r.sos { background: #b3261e33; border-left-color: var(--sos); }
+.raw .r.sos .k { background: var(--sos); color: #fff; }
 
 /* ---------- SOS */
 .sosdlg { position: fixed; inset: 0; z-index: 3000; background: #000a; display: grid; place-items: center; padding: 16px; }

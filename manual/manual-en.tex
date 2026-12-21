@@ -1131,6 +1131,33 @@ button doesn't close it, it only sends it to the background. To stop listening, 
 
 Over WiFi it only connects to ESP32 boards (see their manual); these boards use Bluetooth.
 
+\subsection{With other firmwares}
+The app also works with devices that don't run Chirptenna, such as \textbf{CA2RXU}'s trackers or
+EA7JRS's \textbf{APRS LoRa+}, if they have the \textbf{Bluetooth LE TNC}: in their settings, Bluetooth
+in BLE mode, with KISS (better) or TNC2. On connecting, the app recognises what it is by itself and
+shows it under the callsign in the header: \emph{TNC KISS}, \emph{TNC2} or \emph{APRS LoRa+ · TNC KISS}.
+
+With them the app only passes packets, so it does itself what the device does with Chirptenna:
+\begin{itemize}
+  \item In \emph{Config → Conexión}, enter \textbf{your callsign} (with SSID) and the path: they go in
+        your messages. Without a callsign you only listen.
+  \item It sends the acks for messages you receive and retries yours (at 30, 60 and 120~s) until the
+        ack arrives. Keep it connected meanwhile.
+  \item Chat, General, Map, Heard, Raw and the SOS alert work the same. Raw shows no signal (dBm and
+        SNR): the TNC doesn't provide it.
+  \item Your position, for distances: the device's if it sends NMEA over Bluetooth (CA2RXU can);
+        otherwise, the phone's GPS.
+\end{itemize}
+What only Chirptenna can do is marked \textbf{característica no compatible} (feature not supported):
+status and battery, \emph{Baliza ahora}, \emph{Reiniciar} (reboot) and the quick settings. Change those
+on the device's own web page or menu.
+
+\begin{nota}
+Classic Bluetooth (SPP) doesn't work: the app only uses Bluetooth LE. If the device also acks
+messages to your callsign (it happens if both use the same one), the other side gets two acks;
+that's harmless.
+\end{nota}
+
 \subsection{The tabs}
 The app is in Spanish for now; the tab names are:
 \begin{center}\small
@@ -1144,7 +1171,7 @@ Mapa & Map: stations with their icon, the track of moving ones (\emph{Colas}) an
   móviles} (moving only) filter. Tap one for its card: distance, bearing, signal and a button to
   message it. \\
 Oídos & Heard: every station heard, by last heard, distance, signal or callsign. \\
-Raw & Packets as they are, with filters (RX, TX, LOG) and pause. \\
+Raw & Packets as they are, each type in its colour (RX blue, TX amber), with filters and pause. \\
 Config & Device status, \emph{Baliza ahora} (beacon now), quick settings (callsign, mode, comment,
   symbol, frequency, path, power…), the connection and the app settings (alerts, siren,
   reconnect). \emph{Más ajustes} opens the configuration web page. \\ \bottomrule

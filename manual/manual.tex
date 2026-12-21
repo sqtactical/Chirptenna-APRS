@@ -1124,6 +1124,32 @@ no la cierra, solo la manda al fondo. Para dejar de escuchar, desconecta.
 
 Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.
 
+\subsection{Con otros firmwares}
+La app también se entiende con equipos que no llevan Chirptenna, como los trackers de \textbf{CA2RXU}
+o el \textbf{APRS LoRa+} de EA7JRS, si tienen el \textbf{TNC por Bluetooth LE}: en su configuración,
+Bluetooth en modo BLE, con KISS (mejor) o TNC2. Al conectar, la app reconoce sola qué es y lo pone
+bajo el indicativo de la cabecera: \emph{TNC KISS}, \emph{TNC2} o \emph{APRS LoRa+ · TNC KISS}.
+
+Con ellos la app solo pasa paquetes, así que hace ella lo que con Chirptenna hace el equipo:
+\begin{itemize}
+  \item En \emph{Config → Conexión} pon \textbf{tu indicativo} (con SSID) y el path: van en tus
+        mensajes. Sin indicativo solo escuchas.
+  \item Manda los acuses de los mensajes que te llegan y reintenta los tuyos (a los 30, 60 y 120~s)
+        hasta que llega el acuse. Déjala conectada mientras tanto.
+  \item Chat, General, Mapa, Oídos, Raw y el aviso de SOS funcionan igual. En Raw no sale la señal
+        (dBm y SNR): el TNC no la da.
+  \item Tu posición, para las distancias: la del equipo si manda NMEA por Bluetooth (CA2RXU puede);
+        si no, la del GPS del móvil.
+\end{itemize}
+Lo que solo sabe hacer Chirptenna sale marcado como \textbf{característica no compatible}: el estado
+y la batería, \emph{Baliza ahora}, \emph{Reiniciar} y la configuración rápida. Eso se cambia en la web
+o en el menú del propio equipo.
+
+\begin{nota}
+El Bluetooth clásico (SPP) no sirve: la app solo usa Bluetooth LE. Si el equipo también acusa los
+mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.
+\end{nota}
+
 \subsection{Las pestañas}
 \begin{center}\small
 \begin{tabularx}{\linewidth}{>{\bfseries}l X}
@@ -1135,7 +1161,7 @@ Chat & Las conversaciones con cada indicativo y el canal \emph{General}. Tus men
 Mapa & Las estaciones con su icono, el recorrido de las que se mueven (\emph{Colas}) y el filtro
   \emph{Solo móviles}. Al tocar una, su ficha: distancia, rumbo, señal y botón para escribirle. \\
 Oídos & Todas las estaciones oídas, por último oído, distancia, señal o indicativo. \\
-Raw & Los paquetes tal cual, con filtros (RX, TX, LOG) y pausa. \\
+Raw & Los paquetes tal cual, cada tipo con su color (RX azul, TX ámbar), con filtros y pausa. \\
 Config & Estado del equipo, \emph{Baliza ahora}, la configuración rápida (indicativo, modo, comentario,
   símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app (avisos, sirena,
   reconexión). \emph{Más ajustes} abre la web de configuración. \\ \bottomrule

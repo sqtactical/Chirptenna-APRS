@@ -73,6 +73,11 @@ móvil en el bolsillo. Se conecta por Bluetooth o, con placas ESP32, por **WiFi*
 y la clave de la API si tiene; la placa en la misma red y con la API HTTP activada). El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
 al último equipo.
 
+También funciona con **otros firmwares** que tengan TNC por Bluetooth LE, como los de CA2RXU o APRS LoRa+
+(EA7JRS): reconoce sola si es KISS (el servicio de aprs.fi) o TNC2 (Nordic UART). Con ellos la app pone tu
+indicativo (Config → Conexión), manda los acuses y reintenta los mensajes; el estado, la baliza y la
+configuración salen como «característica no compatible».
+
 - **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …» (por
   ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
