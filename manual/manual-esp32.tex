@@ -155,7 +155,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.4};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.5};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -636,6 +636,14 @@ Sin \web{Clave de la API}, \textbf{cualquiera de tu red local puede transmitir c
 Si la red no es solo tuya, pon una clave (modo avanzado) y mándala en cada petición en la cabecera
 \texttt{X-API-Key}. No abras el puerto 80 del equipo a internet.
 \end{peligro}
+
+\subsection{La app de Android por WiFi}
+La app de Chirptenna para Android (beta, en las \emph{releases} de GitHub) se conecta por Bluetooth o,
+con las placas ESP32, \textbf{por WiFi}: el equipo y el móvil en la misma red, con \web{API HTTP}
+marcado. En la app, \emph{Config → Conexión → WiFi}, pon la IP del equipo (la de la web o la página
+Sistema; si antes la conectas por Bluetooth, la apunta sola) y, si la hay, la \web{Clave de la API}.
+Va por el \textbf{puerto 81} (WebSocket, \texttt{ws://<ip>:81/}) con el mismo protocolo que la web, y
+admite dos apps a la vez.
 
 % ==================================================================
 \capitulo{El botón}{EL BOTÓN}
@@ -1436,7 +1444,9 @@ ESP32 0.2.3 & diciembre 2026 & Manteniendo el botón 5 s se apaga (deep sleep; l
   se encienden con PWR); el LED de las placas ESP32 (el azul de la T-Beam 1.1) ya no se queda
   siempre encendido y confirma las pulsaciones. \\
 ESP32 0.2.4 & diciembre 2026 & T-Beam: el LED azul (el de carga del AXP) ya no se queda siempre
-  encendido: solo luce mientras carga la batería. \\ \bottomrule
+  encendido: solo luce mientras carga la batería. \\
+ESP32 0.2.5 & diciembre 2026 & La app de Android se conecta también por WiFi (puerto 81, con la API
+  HTTP y su clave). \\ \bottomrule
 \end{tabularx}
 \end{center}
 

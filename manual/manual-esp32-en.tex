@@ -152,7 +152,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.4};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.5};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -632,6 +632,14 @@ Without an \web{API key}, \textbf{anyone on your local network can transmit with
 network isn't only yours, set a key (advanced mode) and send it with every request in the
 \texttt{X-API-Key} header. Don't open the device's port 80 to the internet.
 \end{peligro}
+
+\subsection{The Android app over WiFi}
+The Chirptenna Android app (beta, in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
+boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
+app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page; if
+you connect over Bluetooth first, the app picks it up) and, if set, the \web{API key}. It uses
+\textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
+two apps at once.
 
 % ==================================================================
 \capitulo{The button}{THE BUTTON}
@@ -1439,7 +1447,9 @@ ESP32 0.2.3 & December 2026 & Holding the button 5 s powers it off (deep sleep; 
   PWR turns them on); the LED on ESP32 boards (the blue one on the T-Beam 1.1) no longer stays on
   all the time and confirms button presses. \\
 ESP32 0.2.4 & December 2026 & T-Beam: the blue LED (the AXP charge LED) no longer stays on all the
-  time: it only lights while the battery is charging. \\ \bottomrule
+  time: it only lights while the battery is charging. \\
+ESP32 0.2.5 & December 2026 & The Android app can also connect over WiFi (port 81, with the HTTP API
+  and its key). \\ \bottomrule
 \end{tabularx}
 \end{center}
 
