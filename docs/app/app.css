@@ -47,6 +47,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .conn svg { width: 14px; height: 14px; stroke-width: 2.4; }
 .conn.on { background: #2e7d32; color: #fff; }
 .conn.busy { background: #555b8f; color: #fff; }
+/* Baliza ahora en la cabecera: dorada con el equipo conectado, apagada si no; gris si el firmware no la tiene */
+.hbeacon {
+  display: flex; align-items: center; gap: 5px; height: 36px; border-radius: 18px; padding: 0 12px 0 9px; flex: none;
+  background: transparent; color: #e0b84f; border: 1.5px solid #e0b84f; font-weight: 600; font-size: 13px;
+}
+.hbeacon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.hbeacon:disabled { color: var(--bar-muted); border-color: #ffffff2e; opacity: .55; }
+.hbeacon.nc { color: var(--bar-muted); border-style: dashed; border-color: #ffffff40; }
+.hbeacon.sent { background: #e0b84f; color: #2b2200; }
+.hbeacon.sent svg { animation: ping 1s ease-out 2; }
+@keyframes ping { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (max-width: 360px) { .hbeacon span { display: none; } .hbeacon { padding: 0 8px; } }
 .sosbar {
   position: fixed; top: calc(var(--top-h) + env(safe-area-inset-top)); left: 0; right: 0; z-index: 999; height: 40px;
   border: 0; background: var(--sos); color: #fff; font-weight: 700; font-size: 13px; animation: blink 1.2s infinite;

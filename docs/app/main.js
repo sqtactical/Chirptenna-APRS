@@ -559,11 +559,16 @@ function trackPoint(s, lat, lon, t) {
 
 function onRx(pkt, rssi, snr) {
   const p = Aprs.parse(pkt);
-  raw.add('rx', pkt, rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
-  if (!p) return;
   const me = dev.myCall();
-  if (p.msg) chat.onPacket(p);
-  if (me && p.src.toUpperCase() === me) return;  // nuestra propia baliza repetida por un digi
+  const mine = !!(p && me && p.src.toUpperCase() === me);
+  // Con un TNC (CA2RXU, APRS LoRa+) el equipo pasa al móvil también lo que transmite él: sin
+  // digi en el camino es suyo, se apunta como TX y su posición es la nuestra
+  const own = mine && link.proto && !link.chirp() && !Aprs.via(p);
+  raw.add(own ? 'tx' : 'rx', pkt, own ? 'el equipo' : rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
+  if (!p) return;
+  if (p.msg && !own) chat.onPacket(p);
+  if (own && p.lat != null) tnc.ownPos(p.lat, p.lon, p.speed, p.table, p.sym);
+  if (mine) return;  // nuestra propia baliza (o repetida por un digi)
   const call = p.object || p.src;
   const s = station(call);
   const t = now();
@@ -698,13 +703,19 @@ const tnc = {
     const dm = (v, h, n) => { const d = +v.slice(0, n) + +v.slice(n) / 60; return h === 'S' || h === 'W' ? -d : d; };
     const lat = dm(f[3], f[4], 2), lon = dm(f[5], f[6], 3);
     if (!isFinite(lat) || !isFinite(lon)) return;
-    this.gps = { lat, lon, t: now(), speed: +f[7] * 1.852 || 0 };
+    this.ownPos(lat, lon, +f[7] * 1.852 || 0);
+  },
+
+  // Nuestra posición (NMEA o la baliza del propio equipo): distancias y nuestro punto del mapa
+  ownPos(lat, lon, speed, table, sym) {
+    this.gps = { lat, lon, t: now(), speed: speed || 0 };
     const me = this.call();
     if (!me) return;
     const st = station(me);
     st.me = true;
     trackPoint(st, lat, lon, now());
     Object.assign(st, { lat, lon, last: now(), speed: this.gps.speed });
+    if (sym) { st.table = table; st.sym = sym; }
     map.update(st);
     store.save();
   },
@@ -1374,11 +1385,19 @@ const cfg = {
     this.input('callsign').addEventListener('input', () => this.setMode(this.mode));
     this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
     this.el.classList.add('disabled');
-    // Con otros firmwares los botones siguen pulsables para explicar por qué no hacen nada
-    $('#btnBeacon').addEventListener('click', () => {
+    // Con otros firmwares los botones siguen pulsables para explicar por qué no hacen nada.
+    // El de la cabecera (siempre a mano) y el grande de Config hacen lo mismo.
+    const beacon = () => {
       if (!link.chirp()) return toast(NO_COMPAT + ': la baliza la manda el propio equipo.', true);
       link.send({ cmd: 'beacon' });
-    });
+      const h = $('#btnHBeacon');
+      h.classList.add('sent');
+      $('span', h).textContent = 'Enviada';
+      clearTimeout(this._bt);
+      this._bt = setTimeout(() => { h.classList.remove('sent'); $('span', h).textContent = 'Baliza'; }, 2500);
+    };
+    $('#btnBeacon').addEventListener('click', beacon);
+    $('#btnHBeacon').addEventListener('click', beacon);
     $('#btnReboot').addEventListener('click', () => {
       if (!link.chirp()) return toast(NO_COMPAT, true);
       if (confirm('¿Reiniciar el equipo?')) link.send({ cmd: 'reboot' });
@@ -1457,7 +1476,7 @@ const ui = {
     const b = $('#btnConn');
     b.className = 'conn ' + state;
     $('#connTxt').textContent = txt || (state === 'on' ? 'Conectado' : 'Conectar');
-    for (const id of ['#btnBeacon', '#btnReboot']) $(id).disabled = state !== 'on';
+    for (const id of ['#btnBeacon', '#btnReboot', '#btnHBeacon']) $(id).disabled = state !== 'on';
     if (state !== 'on') { $('#btnSave').disabled = true; cfg.el.classList.add('disabled'); }
     this.compat(state === 'on' && !link.chirp());
     this.devLine();
@@ -1467,6 +1486,8 @@ const ui = {
   compat(other) {
     const lbl = other ? link.label() : '';
     $('#btnBeacon').classList.toggle('nc', other);
+    $('#btnHBeacon').classList.toggle('nc', other);
+    $('#btnHBeacon').title = other ? 'Baliza ahora: no compatible con este firmware' : 'Baliza ahora';
     $('#btnReboot').classList.toggle('nc', other);
     $('#beaconSub').textContent = other ? 'No compatible con este firmware' : 'Envía tu posición ahora mismo';
     const nc = $('#statusNc');
