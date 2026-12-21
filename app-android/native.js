@@ -6,5 +6,9 @@ import { BleClient } from '@capacitor-community/bluetooth-le';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
+import { registerPlugin } from '@capacitor/core';
 
-window.ChirpNative = { BleClient, ForegroundService, LocalNotifications, App };
+// Plugin propio (android/.../TcpSocketPlugin.java): TNC KISS o TNC2 por TCP
+const TcpSocket = registerPlugin('TcpSocket');
+
+window.ChirpNative = { BleClient, ForegroundService, LocalNotifications, App, TcpSocket };

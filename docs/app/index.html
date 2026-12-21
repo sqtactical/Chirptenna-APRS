@@ -174,8 +174,23 @@
         <button type="button" data-via="ble" aria-pressed="true">Bluetooth</button>
         <button type="button" data-via="wifi" aria-pressed="false">WiFi</button>
       </div>
+      <div id="wifiBox" hidden>
+        <div class="seg two" id="kindSeg" role="radiogroup" aria-label="Equipo por WiFi">
+          <button type="button" data-kind="chirp" aria-pressed="true">Chirptenna (ESP32)</button>
+          <button type="button" data-kind="tcp" aria-pressed="false">TNC por TCP</button>
+        </div>
+        <div class="grid2">
+          <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
+          <label id="keyLbl">Clave de la API<input id="wifiKey" type="password" placeholder="(si tiene)" autocomplete="off"></label>
+        </div>
+        <div class="grid2" id="tcpLbl" hidden>
+          <label>Puerto<input id="tcpPort" type="number" min="1" max="65535" inputmode="numeric"></label>
+          <label>Formato<select id="tcpProto"><option value="kiss">KISS</option><option value="tnc2">TNC2</option></select></label>
+        </div>
+        <p class="muted small" id="wifiHint"></p>
+      </div>
       <div id="tncBox">
-        <p class="muted small">Funciona con Chirptenna y con otros firmwares que tengan TNC por Bluetooth LE (KISS o TNC2), como los de CA2RXU o APRS LoRa+ de EA7JRS: actívalo en su configuración. Con ellos la app solo pasa paquetes y pone tu indicativo en los mensajes:</p>
+        <p class="muted small">Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes:</p>
         <div class="grid2">
           <label>Tu indicativo (otros firmwares)<input id="tncCall" placeholder="EA1ABC-7" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
           <label>Path de los mensajes<select id="tncPath">
@@ -184,13 +199,6 @@
             <option value="">(ninguno)</option>
           </select></label>
         </div>
-      </div>
-      <div id="wifiBox" hidden>
-        <div class="grid2">
-          <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
-          <label>Clave de la API<input id="wifiKey" type="password" placeholder="(si tiene)" autocomplete="off"></label>
-        </div>
-        <p class="muted small" id="wifiHint"></p>
       </div>
     </div>
     <div class="card">

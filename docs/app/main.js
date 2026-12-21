@@ -236,17 +236,52 @@ const wifiWs = {
   close() { const w = this.ws; this.ws = null; w?.close(); },
 };
 
+// TNC por TCP (solo en el APK, con el plugin nativo): iGates de CA2RXU y APRS LoRa+, el
+// tracker APRS LoRa+ o el puerto 8001 de Chirptenna en ESP32. KISS o TNC2, según se elija.
+const b64 = {
+  dec: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+  enc: (u8) => { let s = ''; for (const x of u8) s += String.fromCharCode(x); return btoa(s); },
+};
+const tcpSock = {
+  up: false, lst: [],
+  available: () => NATIVE && !!window.ChirpNative?.TcpSocket,
+  async pick() {
+    const host = (store.prefs.wifiHost || '').trim().replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
+    if (!host) throw new Error('pon la IP del equipo en Config → Conexión');
+    const m = /^(.*):(\d+)$/.exec(host);
+    return { host: m ? m[1] : host, port: m ? +m[2] : +store.prefs.tcpPort || 8001, proto: store.prefs.tcpProto === 'tnc2' ? 'tnc2' : 'kiss' };
+  },
+  async open(d, onData, onDrop) {
+    const T = ChirpNative.TcpSocket;
+    for (const l of this.lst) l.remove?.();
+    this.lst = [
+      await T.addListener('data', (e) => onData(b64.dec(e.data))),
+      await T.addListener('close', () => { if (this.up) { this.up = false; onDrop(); } }),
+    ];
+    await T.connect({ host: d.host, port: d.port, timeout: 8000 });
+    this.up = true;
+    return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
+  },
+  write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },
+  connected() { return this.up; },
+  close() { this.up = false; ChirpNative.TcpSocket.close().catch(() => {}); },
+};
+
 const link = {
   t: NATIVE ? nativeBle : webBle, dev: null, chunk: 20, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
   proto: null, fw: '', name: '',  // proto: chirp (JSON), kiss o tnc2 (otros firmwares)
 
   // Bluetooth o WiFi, según Config → Conexión
-  useVia() { this.t = store.prefs.via === 'wifi' ? wifiWs : NATIVE ? nativeBle : webBle; },
+  useVia() {
+    this.t = store.prefs.via !== 'wifi' ? (NATIVE ? nativeBle : webBle) : store.prefs.wifiKind === 'tcp' ? tcpSock : wifiWs;
+  },
 
   async connect() {
     this.useVia();
     if (!this.t.available()) {
-      return toast(this.t === wifiWs
+      return toast(this.t === tcpSock
+        ? 'El TNC por TCP solo funciona en la app para Android.'
+        : this.t === wifiWs
         ? 'Por WiFi solo funciona en la app para Android: el navegador no deja abrir ws:// desde una web https.'
         : 'Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.', true);
     }
@@ -267,9 +302,10 @@ const link = {
   resume() {
     if (!store.prefs.auto) return;
     this.useVia();
-    if (this.t === wifiWs) {
+    if (this.t === wifiWs || this.t === tcpSock) {
       if (!this.t.available() || !store.prefs.wifiHost) return;
-      this.dev = { host: store.prefs.wifiHost, key: store.prefs.wifiKey || '' };
+      this.t.pick().then((d) => { this.dev = d; this.wanted = true; this.everUp = true; this.open(); }).catch(() => {});
+      return;
     } else if (NATIVE && store.prefs.lastDev?.id) this.dev = store.prefs.lastDev;
     else return;
     this.wanted = true;
@@ -668,7 +704,10 @@ const tnc = {
       const f = kiss.frame(pkt);
       if (!f) { toast('Indicativo o path no válidos para AX.25', true); return false; }
       ok = await link.write(f);
-    } else ok = await link.write(new TextEncoder().encode(pkt), true);  // TNC2: un paquete por escritura
+    } else {
+      // TNC2: por Bluetooth, un paquete por escritura; por TCP, una línea por paquete
+      ok = await link.write(new TextEncoder().encode(link.t === tcpSock ? pkt + '\r\n' : pkt), true);
+    }
     if (ok) onTx(pkt, 'app');
     else raw.add('log', 'No se pudo enviar: ' + pkt);
     return ok;
@@ -1555,6 +1594,19 @@ const conn = {
       chat.render();
     });
     tp.addEventListener('change', () => { store.prefs.tncPath = tp.value; store.save(); });
+    const port = $('#tcpPort'), fmt = $('#tcpProto');
+    port.value = store.prefs.tcpPort || 8001;
+    fmt.value = store.prefs.tcpProto || 'kiss';
+    port.addEventListener('change', () => { store.prefs.tcpPort = +port.value || 8001; port.value = store.prefs.tcpPort; store.save(); });
+    fmt.addEventListener('change', () => { store.prefs.tcpProto = fmt.value; store.save(); });
+    $('#kindSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.kind === (store.prefs.wifiKind || 'chirp')) return;
+      if (link.connected() || link.wanted) link.disconnect();
+      store.prefs.wifiKind = b.dataset.kind;
+      store.save();
+      this.render();
+    });
     host.value = store.prefs.wifiHost || '';
     key.value = store.prefs.wifiKey || '';
     host.addEventListener('change', () => { store.prefs.wifiHost = host.value.trim(); store.save(); });
@@ -1572,10 +1624,17 @@ const conn = {
   render() {
     const via = store.prefs.via || 'ble';
     for (const b of $$('#viaSeg button')) b.setAttribute('aria-pressed', b.dataset.via === via);
+    const tcp = store.prefs.wifiKind === 'tcp';
     $('#wifiBox').hidden = via !== 'wifi';
-    $('#tncBox').hidden = via === 'wifi';
+    $('#tncBox').hidden = via === 'wifi' && !tcp;
+    for (const b of $$('#kindSeg button')) b.setAttribute('aria-pressed', b.dataset.kind === (tcp ? 'tcp' : 'chirp'));
+    $('#keyLbl').hidden = tcp;
+    $('#tcpLbl').hidden = !tcp;
     const ip = store.prefs.wifiSeen;
-    $('#wifiHint').textContent = !wifiWs.available()
+    $('#wifiHint').textContent = tcp
+      ? (!tcpSock.available() ? 'El TNC por TCP solo funciona en la app para Android.'
+        : 'Para iGates de CA2RXU o APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32: activa su servidor TNC (puerto 8001) y elige el mismo formato. Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.')
+      : !wifiWs.available()
       ? 'Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.'
       : `Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red; si tiene clave, ponla aquí). La IP sale en la pantalla del equipo y en la web.${ip ? ` Última IP vista del equipo: ${ip}.` : ''}`;
   },

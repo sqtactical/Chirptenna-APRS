@@ -76,7 +76,9 @@ al último equipo.
 También funciona con **otros firmwares** que tengan TNC por Bluetooth LE, como los de CA2RXU o APRS LoRa+
 (EA7JRS): reconoce sola si es KISS (el servicio de aprs.fi) o TNC2 (Nordic UART). Con ellos la app pone tu
 indicativo (Config → Conexión), manda los acuses y reintenta los mensajes; el estado, la baliza y la
-configuración salen como «característica no compatible».
+configuración salen como «característica no compatible». Por WiFi, con **TNC por TCP** (puerto 8001, KISS o TNC2;
+plugin nativo `TcpSocketPlugin`), se conecta a los iGates de CA2RXU y APRS LoRa+, al tracker APRS LoRa+ y al
+KISS por TCP de Chirptenna en ESP32.
 
 - **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …» (por
   ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.

@@ -1324,6 +1324,13 @@ Con ellos la app solo pasa paquetes, así que hace ella lo que con Chirptenna ha
   \item Tu posición, para las distancias: la del equipo si manda NMEA por Bluetooth (CA2RXU puede);
         si no, la del GPS del móvil.
 \end{itemize}
+\textbf{Por WiFi}, con el \emph{TNC por TCP} (solo en la app para Android): sirve para los
+\textbf{iGates} de CA2RXU y de APRS LoRa+, que no tienen Bluetooth, para el tracker APRS LoRa+ y para
+el KISS por TCP de Chirptenna en ESP32. Activa su servidor TNC (puerto 8001) y, en la app,
+\emph{Config → Conexión → WiFi → TNC por TCP}, pon la IP del equipo, el puerto y el mismo formato
+(KISS o TNC2). Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.
+El tracker de CA2RXU no tiene TNC por WiFi: con él, solo Bluetooth.
+
 Lo que solo sabe hacer Chirptenna sale marcado como \textbf{característica no compatible}: el estado
 y la batería, \emph{Baliza ahora}, \emph{Reiniciar} y la configuración rápida. Eso se cambia en la web
 o en el menú del propio equipo.

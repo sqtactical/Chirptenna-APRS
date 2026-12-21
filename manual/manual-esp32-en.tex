@@ -1326,6 +1326,13 @@ With them the app only passes packets, so it does itself what the device does wi
   \item Your position, for distances: the device's if it sends NMEA over Bluetooth (CA2RXU can);
         otherwise, the phone's GPS.
 \end{itemize}
+\textbf{Over WiFi}, with the \emph{TNC por TCP} option (Android app only): it works with the
+\textbf{iGates} by CA2RXU and APRS LoRa+, which have no Bluetooth, with the APRS LoRa+ tracker and with
+Chirptenna's KISS over TCP on ESP32. Enable their TNC server (port 8001) and, in the app,
+\emph{Config → Conexión → WiFi → TNC por TCP}, enter the device IP, the port and the same format
+(KISS or TNC2). Use an SSID different from its own: the iGate doesn't transmit what carries its own
+callsign. CA2RXU's tracker has no WiFi TNC: with it, Bluetooth only.
+
 What only Chirptenna can do is marked \textbf{característica no compatible} (feature not supported):
 status and battery, \emph{Baliza ahora}, \emph{Reiniciar} (reboot) and the quick settings. Change those
 on the device's own web page or menu.
