@@ -154,7 +154,7 @@
   <tr><th>Equipo</th><th>En su web de configuración</th></tr>
   <tr><td>Tracker CA2RXU</td><td>Bluetooth activado, en modo <b>BLE</b> (en las ESP32 originales viene en Bluetooth clásico, que la app no usa) y mejor con <b>KISS</b>. No tiene TNC por WiFi: solo Bluetooth.</td></tr>
   <tr><td>Tracker APRS LoRa+</td><td>Bluetooth LE con KISS, o su KISS por TCP en la WiFi.</td></tr>
-  <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (viene apagado; no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada.</td></tr>
+  <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (viene apagado; no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada. Para recibir también lo que llega <b>por internet</b> (mensajes desde aprs.fi, APRSdroid…), activa <b>Enable APRS Bridge</b>: sin él, el iGate solo pasa a la app lo que oye por radio. Si en la app pones el <b>mismo indicativo que el iGate</b>, activa también <b>Accept own frames</b>, o el iGate no transmitirá lo que mandes.</td></tr>
 </table>
 
 <h3>Qué hace la app con ellos</h3>
@@ -167,6 +167,7 @@
 </ul>
 <p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Baliza ahora</span>, <span class="ui">Reiniciar</span> y la configuración rápida. Eso se cambia en la web o en el menú del propio equipo.</p>
 <div class="box tip"><b>Con un iGate, usa otro SSID</b>El iGate no transmite lo que lleva su propio indicativo (salvo que lo permita en su configuración). Pon en la app tu indicativo con un SSID distinto, por ejemplo <code>-7</code> si el iGate es <code>-10</code>.</div>
+<p>Los mensajes para otro SSID de tu indicativo (los del propio iGate, por ejemplo <code>EA1ABC-10</code> si tú eres <code>EA1ABC-7</code>) también salen en el chat, con «para EA1ABC-10». Esos los acusa el propio iGate, no la app.</p>
 <p class="muted">Si el equipo también acusa los mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.</p>
 
 <!-- ======================================================== -->
@@ -192,6 +193,12 @@
   </ul></details>
 <details><summary>Pone «Conectado», pero no llega nada</summary>
   <p>Con un TNC es normal al principio: el equipo solo manda lo que oye, y un iGate no manda nada hasta que oye un paquete. Si al rato sigue vacío, comprueba que el formato (KISS o TNC2) es el mismo en la app y en el equipo.</p></details>
+<details><summary>Me mandan un mensaje al iGate y no sale en la app</summary>
+  <ul>
+    <li>Si llega <b>por internet</b> (desde aprs.fi, APRSdroid por internet…), el iGate solo lo pasa a la app con <b>Enable APRS Bridge</b> activado en su configuración del TNC.</li>
+    <li>La app enseña los mensajes para <b>tu indicativo</b> y para otros SSID del mismo (el del iGate). Si va a otro indicativo, solo sale en Raw.</li>
+    <li>Mira en <b>Raw</b> si el paquete llega: si está ahí y no en el chat, revisa tu indicativo en <span class="ui">Config → Conexión</span>.</li>
+  </ul></details>
 <details><summary>Mis mensajes salen, pero se quedan en «sin acuse»</summary>
   <p>Mira en Raw si tu mensaje sale (<span class="chip tx">TX</span>) y si llega algún <code>ack</code> (<span class="chip rx">RX</span>). Si el otro no contesta, puede que no le llegue, que su acuse no te llegue a ti (más lejos, sin digi en medio) o que su equipo no tenga mensajería. Con un iGate, revisa el SSID (ver <a href="#otros">Otros firmwares</a>).</p></details>
 <details><summary>Sale «característica no compatible»</summary>

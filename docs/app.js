@@ -156,19 +156,55 @@ class BleTransport {
   async close() { this.dev?.gatt?.disconnect(); }
 }
 
+// WiFi (solo ESP32): el mismo JSON por WebSocket, ws://<ip>:81/ (activo con la API HTTP).
+// Chrome deja abrir ws:// a una IP privada o a un nombre .local desde esta web https, tras
+// pedir el permiso de «red local»; a otros nombres lo bloquea como contenido mixto.
+class WifiTransport {
+  async open(onLine, host, key) {
+    const h = host.trim().replace(/^(wss?|https?):\/\//i, '').replace(/\/.*$/, '');
+    const url = `ws://${/:\d+$/.test(h) ? h : h + ':81'}/${key ? '?key=' + encodeURIComponent(key) : ''}`;
+    this.enc = new TextEncoder();
+    let buf = '';
+    await new Promise((resolve, reject) => {
+      let ws, opened = false;
+      try { ws = new WebSocket(url); } catch (e) { return reject(e); }
+      const tm = setTimeout(() => { if (!opened) ws.close(); }, 8000);
+      ws.onopen = () => { opened = true; clearTimeout(tm); this.ws = ws; resolve(); };
+      ws.onmessage = (e) => {
+        buf += typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data);
+        let i;
+        // la línea sale del búfer antes de tratarla: si falla, no se repite en la trama siguiente
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const l = buf.slice(0, i);
+          buf = buf.slice(i + 1);
+          try { onLine(l); } catch (err) { console.warn('WiFi', err); }
+        }
+      };
+      ws.onclose = () => {
+        clearTimeout(tm);
+        if (opened) { if (this.ws === ws) { this.ws = null; app.onDisconnected(); } }
+        else reject(new Error(T('sin respuesta de {0}. Comprueba que estás en la misma red, que la API HTTP está activada, la clave, y que has dado permiso de red local.', h)));
+      };
+      ws.onerror = () => {};
+    });
+  }
+  async send(line) { this.ws?.send(line + '\n'); }
+  async close() { const w = this.ws; this.ws = null; w?.close(); }
+}
+
 // ------------------------------------------------------------------ app
 const app = {
   t: null,
   config: null,
   hello: null,
 
-  async connect(kind) {
+  async connect(kind, host, key) {
     if (kind === 'serial' && !('serial' in navigator)) return alert(T('Tu navegador no soporta Web Serial. Usa Chrome o Edge en escritorio.'));
     if (kind === 'ble' && !('bluetooth' in navigator)) return alert(T('Tu navegador no soporta Web Bluetooth. Usa Chrome (también en Android).'));
     try {
-      this.t = kind === 'serial' ? new SerialTransport() : new BleTransport();
-      await this.t.open((l) => this.onLine(l));
-      this.setConn(true, kind === 'serial' ? 'USB' : 'Bluetooth');
+      this.t = kind === 'serial' ? new SerialTransport() : kind === 'wifi' ? new WifiTransport() : new BleTransport();
+      await this.t.open((l) => this.onLine(l), host, key);
+      this.setConn(true, kind === 'serial' ? 'USB' : kind === 'wifi' ? 'WiFi' : 'Bluetooth');
       await this.cmd({ cmd: 'hello' });
       await this.cmd({ cmd: 'get' });
       await this.cmd({ cmd: 'status' });
@@ -192,8 +228,8 @@ const app = {
     const s = $('#connState');
     s.textContent = on ? T('Conectado ({0})', how) : T('Desconectado');
     s.className = 'pill ' + (on ? 'on' : 'off');
-    $('#btnSerial').hidden = on; $('#btnBle').hidden = on; $('#btnDisconnect').hidden = !on;
-    $('#btnDfu').disabled = !on;
+    $('#btnSerial').hidden = on; $('#btnBle').hidden = on; $('#btnWifi').hidden = on; $('#btnDisconnect').hidden = !on;
+    $('#btnDfu').disabled = !on || this.t instanceof WifiTransport;  // el UF2 es de las nRF52 (por USB/BLE)
     $('#cfgForm').classList.toggle('disabled', !on);
     $('#needConn').hidden = on;
   },
@@ -791,6 +827,24 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
 }));
 $('#btnSerial').onclick = () => app.connect('serial');
 $('#btnBle').onclick = () => app.connect('ble');
+// WiFi: IP (o nombre .local) y clave de la API; se recuerdan en este navegador
+const WIFI_KEY = 'chirp.wifi';
+$('#btnWifi').onclick = () => {
+  let w = {};
+  try { w = JSON.parse(localStorage.getItem(WIFI_KEY)) || {}; } catch {}
+  $('#wifiHost').value = w.host || '';
+  $('#wifiKey').value = w.key || '';
+  $('#wifiDlg').showModal();
+};
+$('#wifiCancel').onclick = () => $('#wifiDlg').close();
+$('#wifiForm').onsubmit = (e) => {
+  e.preventDefault();
+  const host = $('#wifiHost').value.trim(), key = $('#wifiKey').value;
+  if (!host) return;
+  try { localStorage.setItem(WIFI_KEY, JSON.stringify({ host, key })); } catch {}
+  $('#wifiDlg').close();
+  app.connect('wifi', host, key);
+};
 $('#btnDisconnect').onclick = () => app.disconnect();
 $('#btnDfu').onclick = () => app.cmd({ cmd: 'dfu', mode: 'uf2' });
 $('#btnUpdate').onclick = () => updater.start();

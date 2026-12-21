@@ -50,6 +50,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
 .marca small { font-size: .75rem; color: var(--muted); }
 .icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
 .conn { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wifi-dlg { max-width: 420px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card, var(--bg)); color: inherit; padding: 18px; }
+.wifi-dlg::backdrop { background: rgba(0, 0, 0, .5); }
+.wifi-dlg h2 { margin-top: 0; }
+.wifi-dlg label { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.wifi-dlg .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .pill { font-size: .8rem; padding: 3px 10px; border-radius: 99px; }
 .pill.on { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .pill.off { background: var(--line); color: var(--muted); }

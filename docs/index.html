@@ -24,9 +24,26 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <span id="connState" class="pill off">Desconectado</span>
     <button id="btnSerial" class="primary">Conectar USB</button>
     <button id="btnBle">Conectar Bluetooth</button>
+    <button id="btnWifi">Conectar WiFi</button>
     <button id="btnDisconnect" hidden>Desconectar</button>
   </div>
 </header>
+
+<dialog id="wifiDlg" class="wifi-dlg">
+  <form method="dialog" id="wifiForm">
+    <h2>Conectar por WiFi (ESP32)</h2>
+    <p class="hint" data-t>El equipo tiene que estar en tu misma red, con la WiFi y la <b>API HTTP</b> activadas
+      (Configurar → WiFi e iGate). Su IP sale en la pantalla, en el Monitor o en tu router.</p>
+    <label>IP o nombre <input id="wifiHost" required placeholder="192.168.1.50" autocomplete="off" spellcheck="false"></label>
+    <label>Clave de la API <input id="wifiKey" type="password" placeholder="(sin clave)" autocomplete="off"></label>
+    <p class="hint" data-t>Chrome pedirá permiso para acceder a la <b>red local</b>: acéptalo. Por WiFi se configura,
+      se ve el monitor y se mandan mensajes; para instalar o actualizar el firmware hace falta el USB.</p>
+    <div class="dlg-btns">
+      <button type="button" id="wifiCancel">Cancelar</button>
+      <button type="submit" class="primary" value="ok">Conectar</button>
+    </div>
+  </form>
+</dialog>
 
 <nav class="tabs">
   <button data-tab="flash" class="active">1 · Instalar</button>
@@ -120,7 +137,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 
 <!-- ======================= CONFIGURAR ======================= -->
 <section id="tab-config" class="tab">
-  <div class="notice" id="needConn">Conecta la placa por USB o Bluetooth para leer su configuración.</div>
+  <div class="notice" id="needConn">Conecta la placa por USB, Bluetooth o WiFi para leer su configuración.</div>
   <form id="cfgForm" class="disabled">
     <div class="toolbar">
       <label class="switch"><input type="checkbox" id="advanced"> Modo avanzado</label>

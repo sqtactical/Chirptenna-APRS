@@ -270,7 +270,7 @@ const tcpSock = {
     ];
     await T.connect({ host: d.host, port: d.port, timeout: 8000 });
     this.up = true;
-    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo; un iGate no manda nada hasta que oye un paquete.`);
+    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa «Enable APRS Bridge» en el iGate.`);
     return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
   },
   write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },
@@ -790,17 +790,24 @@ const chat = {
       this.add({ peer: GENERAL, from: src, dir: 'in', text: m.text, id: '', via: Aprs.via(p) });
       return;
     }
-    if (!me || m.to.toUpperCase() !== me || m.telem) return;
+    const to = m.to.toUpperCase();
+    // Con un TNC (un iGate de CA2RXU, por ejemplo) se enseñan también los mensajes a otro SSID
+    // de tu indicativo: los del propio iGate (EA1ABC-10 si tú eres EA1ABC-7). Esos los acusa él.
+    const base = (c) => c.replace(/-\d+$/, '');
+    const mine = !!me && to === me;
+    const sibling = !!me && !mine && link.proto && !link.chirp() && base(to) === base(me);
+    if ((!mine && !sibling) || m.telem) return;
     if (m.ack || m.rej) {  // acuse de uno nuestro
+      if (!mine) return;
       const o = [...store.msgs].reverse().find((x) => x.dir === 'out' && x.peer === src && x.id === m.id);
       if (o && o.state !== 'acked') { o.state = m.ack ? 'acked' : 'rej'; o.ackT = now(); store.save(); this.render(); }
       return;
     }
     // Con un TNC el acuse lo manda la app (también a las repeticiones: el nuestro se perdió)
-    if (m.id && link.proto && !link.chirp() && link.connected()) tnc.ack(src, m.id);
+    if (mine && m.id && link.proto && !link.chirp() && link.connected()) tnc.ack(src, m.id);
     // Repetición (no nos llegó nuestro acuse, o la copia de un digi): no se duplica
     if (store.msgs.some((x) => x.dir === 'in' && x.peer === src && x.text === m.text && x.id === m.id && now() - x.t < 3600e3)) return;
-    this.add({ peer: src, dir: 'in', text: m.text, id: m.id, via: Aprs.via(p) });
+    this.add({ peer: src, dir: 'in', text: m.text, id: m.id, via: Aprs.via(p), ...(sibling ? { toCall: to } : {}) });
   },
 
   add(msg) {
@@ -867,7 +874,7 @@ const chat = {
   },
 
   stateTxt(m) {
-    if (m.dir !== 'out') return m.via ? 'vía ' + esc(m.via) : 'directo';
+    if (m.dir !== 'out') return (m.toCall ? 'para ' + esc(m.toCall) + ' · ' : '') + (m.via ? 'vía ' + esc(m.via) : 'directo');
     if (m.state === 'pending') return 'enviando…';
     if (m.state === 'failed') return '<span class="bad">✖ no enviado</span>';
     if (m.peer === GENERAL) return '✓ enviado';
