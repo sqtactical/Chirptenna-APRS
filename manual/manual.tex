@@ -446,6 +446,7 @@ hasta entonces no le llega lo que oye el equipo.
 \href{https://apps.apple.com/app/id922155038}{\textbf{aprs.fi}} & Bluetooth & La más probada con TNC BLE-KISS. \\
 \href{https://apps.apple.com/app/id336500866}{\textbf{PocketPacket}} & Bluetooth & De pago. \\ \midrule
 \multicolumn{3}{@{}l}{\emph{Android}} \\
+\textbf{App de Chirptenna} & Bluetooth & La nuestra (beta), con chat, mapa y aviso de SOS. No usa KISS: capítulo~\ref{sec:app}. \\
 \href{https://play.google.com/store/apps/details?id=fi.aprs.android}{\textbf{aprs.fi}} & Bluetooth o USB & Android 11 o posterior, con Google Play. \\
 \href{https://github.com/na7q/aprsdroid}{\textbf{APRSdroid de NA7Q}} & Bluetooth & APRSdroid modificado con Bluetooth LE. El APK está en su repositorio; desinstala antes el oficial. En desarrollo. \\
 \href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{APRSdroid oficial}} & Solo USB & Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. \\ \bottomrule
@@ -1082,6 +1083,103 @@ pantalla grande.
 \end{consejo}
 
 % ==================================================================
+\capitulo{App para Android (beta)}{APP}
+\label{sec:app}
+
+La app de Chirptenna para Android convierte el móvil en la pantalla grande del equipo: chat con otros
+indicativos, mapa con el recorrido de cada estación, lista de oídos y un \textbf{aviso de SOS} que suena
+aunque tengas el móvil en el bolsillo. Habla con el equipo por Bluetooth con el mismo protocolo que
+la web; no usa el TNC KISS.
+
+\begin{nota}
+La app está \textbf{en pruebas (beta)}: puede cambiar y tener fallos. Si encuentras uno, abre un
+\emph{issue} en GitHub con el modelo de móvil, la versión de Android y la placa.
+\end{nota}
+
+\subsection{Instalarla}
+\begin{itemize}
+  \item Descárgala de \href{https://github.com/sqtactical/Chirptenna-APRS/releases}{\texttt{github.com/sqtactical/Chirptenna-APRS/releases}}: las \emph{releases} que se llaman «App…». El archivo
+        es un \texttt{.apk}.
+  \item Hace falta Android 8 o posterior con Bluetooth LE. Al abrir el \texttt{.apk}, Android avisa de
+        que viene de un \textbf{origen desconocido} (no es de Google Play): permite instalar desde esa
+        fuente. Play Protect puede preguntar también.
+  \item La primera vez pide permiso para \textbf{dispositivos cercanos} (el Bluetooth) y para
+        \textbf{notificaciones}. Sin notificaciones no hay aviso de SOS con el móvil bloqueado.
+  \item Las versiones nuevas se instalan encima y conservan los mensajes y las estaciones.
+\end{itemize}
+
+\begin{consejo}
+Algunos móviles (Xiaomi, Samsung, Huawei…) cierran las apps en segundo plano para ahorrar batería.
+En \emph{Ajustes → Aplicaciones → Chirptenna APRS → Batería}, elige \emph{Sin restricciones}.
+\end{consejo}
+
+\subsection{Conectar}
+Pulsa \boton{Conectar} (arriba a la derecha) y elige tu \emph{Chirptenna APRS-XXXX}. Desde entonces
+se conecta sola al abrir la app y vuelve a conectar si se corta. No hace falta tener marcada
+\web{TNC KISS por Bluetooth}.
+
+Mientras está conectada, Android enseña un \textbf{aviso fijo} «Chirptenna APRS» con el botón
+\emph{Desconectar}: es lo que la mantiene escuchando con la pantalla apagada. El botón Atrás del móvil
+no la cierra, solo la manda al fondo. Para dejar de escuchar, desconecta.
+
+Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.
+
+\subsection{Las pestañas}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}l X}
+\toprule
+Pestaña & Qué hay \\ \midrule
+Chat & Las conversaciones con cada indicativo y el canal \emph{General}. Tus mensajes ponen
+  \emph{enviado} y, cuando el otro confirma, \emph{recibido}; el equipo los reintenta solo. Debajo,
+  respuestas rápidas (las del equipo, si las tiene). \\
+Mapa & Las estaciones con su icono, el recorrido de las que se mueven (\emph{Colas}) y el filtro
+  \emph{Solo móviles}. Al tocar una, su ficha: distancia, rumbo, señal y botón para escribirle. \\
+Oídos & Todas las estaciones oídas, por último oído, distancia, señal o indicativo. \\
+Raw & Los paquetes tal cual, con filtros (RX, TX, LOG) y pausa. \\
+Config & Estado del equipo, \emph{Baliza ahora}, la configuración rápida (indicativo, modo, comentario,
+  símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app (avisos, sirena,
+  reconexión). \emph{Más ajustes} abre la web de configuración. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{El canal General}
+En APRS los mensajes van de un indicativo a otro, con acuse. \emph{General} usa en cambio los
+\textbf{boletines} (\texttt{BLN0}): los ven todos los que estén al alcance, pero \textbf{nadie
+confirma que han llegado}, así que solo pone \emph{enviado}. Sirve para avisos y para saludar; no para
+algo que tenga que llegar sí o sí.
+
+\begin{aviso}
+No uses \emph{General} para pedir ayuda: para eso está el SOS del equipo (capítulo~\ref{sec:sos}).
+\end{aviso}
+
+\subsection{Cuando llega un SOS}
+La app avisa de los mismos SOS que el equipo (capítulo~\ref{sec:sos}). Sale una \textbf{ventana roja}
+con:
+\begin{itemize}
+  \item el \textbf{indicativo}, cuándo se oyó, cuántos avisos van y por qué digi llegó;
+  \item la \textbf{distancia y el rumbo} desde tu posición (la del GPS del equipo), el locator, la
+        \textbf{latitud y longitud} y la señal.
+\end{itemize}
+Suena una \textbf{sirena} y el móvil \textbf{vibra} hasta que pulsas \emph{Visto}. Los otros botones:
+\emph{Ver en el mapa}, \emph{Mensaje} (no sale si el SOS viene sin indicativo) y \emph{Copiar posición},
+para pegarla donde haga falta. Con el móvil bloqueado llega una \textbf{notificación de máxima
+prioridad} (canal \emph{SOS recibidos}); al tocarla se abre la ventana.
+
+Después, una \textbf{franja roja} bajo la cabecera lo recuerda durante 30 minutos (al tocarla se
+vuelve a abrir), la estación parpadea en rojo en el mapa y lleva la etiqueta SOS en Oídos. Como en
+el equipo, el mismo SOS vuelve a avisar si se sigue oyendo 10 minutos después de darlo por visto.
+
+\begin{consejo}
+En los ajustes de notificaciones de Android, deja que el canal \emph{SOS recibidos} suene también en
+\emph{No molestar}. La sirena se puede quitar en \emph{Config → App}; el aviso del SOS, no.
+\end{consejo}
+
+\begin{peligro}
+La app solo avisa mientras está conectada al equipo. Si se corta el Bluetooth o Android la cierra, no
+suena. Es una ayuda: el aviso que cuenta es el del propio equipo. Emergencia de verdad: \textbf{112}.
+\end{peligro}
+
+% ==================================================================
 \capitulo{2,4 GHz (experimental)}{2,4 GHz}
 
 \dice{frito}{Con un LR1121, LR2021 o SX1280 el equipo también funciona en 2,4 GHz. No hay un estándar
@@ -1265,7 +1363,7 @@ Versión & Fecha & Cambios \\ \midrule
   con RESET. \\
 0.2.4 & diciembre 2026 & Sin cambios en nRF52 (arreglo del LED de carga de las T-Beam ESP32). \\
 0.2.5 & diciembre 2026 & Sin cambios en nRF52. Nueva app para Android (beta, en las releases de
-  GitHub): chat, mapa, oídos, aviso de SOS; se conecta por Bluetooth. \\ \bottomrule
+  GitHub), con su capítulo: chat, mapa, oídos, aviso de SOS; se conecta por Bluetooth. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

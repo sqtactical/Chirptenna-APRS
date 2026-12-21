@@ -466,6 +466,7 @@ What the app sends follows the same rules as with BLE-KISS.
 \href{https://apps.apple.com/app/id922155038}{\textbf{aprs.fi}} & Bluetooth & The most tested with BLE-KISS TNCs. \\
 \href{https://apps.apple.com/app/id336500866}{\textbf{PocketPacket}} & Bluetooth & Paid. \\ \midrule
 \multicolumn{3}{@{}l}{\emph{Android}} \\
+\textbf{Chirptenna app} & Bluetooth & Ours (beta), with chat, map and SOS alert; also over WiFi. Doesn't use KISS: chapter~\ref{sec:app}. \\
 \href{https://play.google.com/store/apps/details?id=fi.aprs.android}{\textbf{aprs.fi}} & Bluetooth or USB & Android 11 or later, with Google Play. \\
 \href{https://github.com/na7q/aprsdroid}{\textbf{NA7Q's APRSdroid}} & Bluetooth & Modified APRSdroid with Bluetooth LE. The APK is in its repository; uninstall the official one first. Work in progress. \\
 \href{https://play.google.com/store/apps/details?id=org.aprsdroid.app}{\textbf{Official APRSdroid}} & Classic Bluetooth, WiFi or USB & Classic Bluetooth only on original ESP32 boards (not S3); over WiFi with KISS over TCP. \\ \bottomrule
@@ -1267,6 +1268,106 @@ display.
 \end{consejo}
 
 % ==================================================================
+\capitulo{Android app (beta)}{APP}
+\label{sec:app}
+
+The Chirptenna Android app turns your phone into the device's big screen: chat with other callsigns,
+a map with each station's track, the heard list and an \textbf{SOS alert} that goes off even with
+the phone in your pocket. It talks to the device over Bluetooth with the same protocol as the web
+page; it does not use the KISS TNC.
+
+\begin{nota}
+The app is \textbf{in testing (beta)}: it may change and have bugs. If you find one, open an
+\emph{issue} on GitHub with the phone model, the Android version and the board.
+\end{nota}
+
+\subsection{Installing it}
+\begin{itemize}
+  \item Download it from \href{https://github.com/sqtactical/Chirptenna-APRS/releases}{\texttt{github.com/sqtactical/Chirptenna-APRS/releases}}: the \emph{releases} named "App…". The file is an
+        \texttt{.apk}.
+  \item It needs Android 8 or later with Bluetooth LE. When you open the \texttt{.apk}, Android warns
+        that it comes from an \textbf{unknown source} (it isn't on Google Play): allow installing
+        from that source. Play Protect may ask too.
+  \item The first time it asks for \textbf{nearby devices} (Bluetooth) and \textbf{notifications}.
+        Without notifications there's no SOS alert with the phone locked.
+  \item New versions install over the old one and keep messages and stations.
+\end{itemize}
+
+\begin{consejo}
+Some phones (Xiaomi, Samsung, Huawei…) close background apps to save battery. In
+\emph{Settings → Apps → Chirptenna APRS → Battery}, choose \emph{Unrestricted}.
+\end{consejo}
+
+\subsection{Connecting}
+Tap \boton{Conectar} (top right) and pick your \emph{Chirptenna APRS-XXXX}. From then on it connects
+by itself when you open the app and reconnects if the link drops. \web{KISS TNC over Bluetooth} does
+not need to be ticked.
+
+While connected, Android shows a \textbf{persistent notification} "Chirptenna APRS" with a
+\emph{Desconectar} button: that's what keeps it listening with the screen off. The phone's Back
+button doesn't close it, it only sends it to the background. To stop listening, disconnect.
+
+With these boards it also connects \textbf{over WiFi}: section "The Android app over WiFi" in chapter~\ref{sec:red}.
+
+\subsection{The tabs}
+The app is in Spanish for now; the tab names are:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries}l X}
+\toprule
+Tab & What's there \\ \midrule
+Chat & Conversations with each callsign and the \emph{General} channel. Your messages show
+  \emph{enviado} (sent) and, when the other side confirms, \emph{recibido} (received); the device
+  retries by itself. Below, quick replies (the device's, if it has any). \\
+Mapa & Map: stations with their icon, the track of moving ones (\emph{Colas}) and the \emph{Solo
+  móviles} (moving only) filter. Tap one for its card: distance, bearing, signal and a button to
+  message it. \\
+Oídos & Heard: every station heard, by last heard, distance, signal or callsign. \\
+Raw & Packets as they are, with filters (RX, TX, LOG) and pause. \\
+Config & Device status, \emph{Baliza ahora} (beacon now), quick settings (callsign, mode, comment,
+  symbol, frequency, path, power…), the connection and the app settings (alerts, siren,
+  reconnect). \emph{Más ajustes} opens the configuration web page. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The General channel}
+In APRS, messages go from one callsign to another, with an ack. \emph{General} uses
+\textbf{bulletins} (\texttt{BLN0}) instead: everyone in range sees them, but \textbf{nobody confirms
+they arrived}, so they only show \emph{enviado}. Good for announcements and saying hello; not for
+something that must get through.
+
+\begin{aviso}
+Don't use \emph{General} to ask for help: that's what the device's SOS is for (chapter~\ref{sec:sos}).
+\end{aviso}
+
+\subsection{When an SOS comes in}
+The app alerts on the same SOS as the device (chapter~\ref{sec:sos}). A \textbf{red window} shows:
+\begin{itemize}
+  \item the \textbf{callsign}, when it was heard, how many alerts so far and which digi it came
+        through;
+  \item the \textbf{distance and bearing} from your position (the device's GPS), the locator, the
+        \textbf{latitude and longitude} and the signal.
+\end{itemize}
+A \textbf{siren} sounds and the phone \textbf{vibrates} until you tap \emph{Visto} (seen). The other
+buttons: \emph{Ver en el mapa} (show on map), \emph{Mensaje} (message; not shown if the SOS has no
+callsign) and \emph{Copiar posición} (copy position), to paste it wherever needed. With the phone
+locked, a \textbf{maximum-priority notification} arrives (\emph{SOS recibidos} channel); tapping it
+opens the window.
+
+Afterwards, a \textbf{red bar} under the header keeps it in view for 30 minutes (tap it to open it
+again), the station blinks red on the map and carries the SOS tag in Oídos. As on the device, the
+same SOS alerts again if it's still heard 10 minutes after you marked it as seen.
+
+\begin{consejo}
+In Android's notification settings, let the \emph{SOS recibidos} channel sound in \emph{Do not
+disturb} too. The siren can be turned off in \emph{Config → App}; the SOS alert can't.
+\end{consejo}
+
+\begin{peligro}
+The app only alerts while it's connected to the device. If Bluetooth drops or Android closes it, it
+won't sound. It's an aid: the alert that counts is the device's own. Real emergency: \textbf{112}.
+\end{peligro}
+
+% ==================================================================
 \capitulo{2.4 GHz (experimental)}{2.4 GHz}
 
 \dice{frito}{With an LR1121, LR2021 or SX1280 the device also works at 2.4 GHz. There's no APRS standard
@@ -1449,7 +1550,7 @@ ESP32 0.2.3 & December 2026 & Holding the button 5 s powers it off (deep sleep; 
 ESP32 0.2.4 & December 2026 & T-Beam: the blue LED (the AXP charge LED) no longer stays on all the
   time: it only lights while the battery is charging. \\
 ESP32 0.2.5 & December 2026 & The Android app can also connect over WiFi (port 81, with the HTTP API
-  and its key). \\ \bottomrule
+  and its key). New chapter about the app. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

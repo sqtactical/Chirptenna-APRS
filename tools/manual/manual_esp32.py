@@ -315,6 +315,8 @@ Este es el manual de las placas \\textbf{nRF52840}. Las placas \\textbf{ESP32} t
 \\end{nota}
 
 """, ""))
+ES_REP.append(("Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.", "Con estas placas también se conecta \\textbf{por WiFi}: apartado «La app de Android por WiFi» del capítulo~\\ref{sec:red}."))
+ES_REP.append(("La nuestra (beta), con chat, mapa y aviso de SOS. No usa KISS", "La nuestra (beta), con chat, mapa y aviso de SOS; también por WiFi. No usa KISS"))
 ES_REP.append(("\\subsubsection*{Apps recomendadas}", '\\subsubsection*{Bluetooth clásico (ESP32 original)}\nEn las placas de ESP32 original, con \\web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC\nKISS por \\textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre\n\\emph{Chirptenna…}. Así funcionan el \\textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:\n\\begin{enumerate}\n  \\item En el móvil, \\emph{Ajustes → Bluetooth}: empareja el \\emph{Chirptenna…} (no pide PIN).\n  \\item En APRSdroid, \\emph{Preferencias → Conexión}: protocolo \\emph{KISS}, conexión \\emph{Bluetooth\n        SPP}, y elige el \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la\napp respeta las mismas reglas que con BLE-KISS.\n\n' + "\\subsubsection*{Apps recomendadas}"))
 ES_REP.append(("\\textbf{El APRSdroid oficial no sirve por Bluetooth}", "\\textbf{El APRSdroid oficial y el Bluetooth}"))
 ES_REP.extend([('\\subsection{Pantalla e-ink (LilyGO T-Echo)}', '\\subsection{Pantalla e-ink (Heltec Wireless Paper)}'), ("La T-Echo lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 1,54''.", "La Heltec Wireless Paper lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 2,13''."), ('refresco tarda medio segundo y, cada 20, hace', 'refresco tarda medio segundo y, cada 10, hace'), ('\\includegraphics[width=0.42\\linewidth]{eink/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-sistema}'), ('con GPS, la velocidad, la altitud y el rumbo, con\nbrújula;', 'con GPS, la velocidad y el rumbo;'), ('En \\textbf{Estaciones oídas}, las últimas con su distancia y la hora.', 'En \\textbf{Estaciones oídas}, las últimas con su distancia, dirección y hora. En \\textbf{Mensajes}, el\núltimo entero (pulsación larga para el lector). En \\textbf{Sistema}, batería, radio, Bluetooth, WiFi,\niGate y tiempo encendido. La barra lleva los recuadros de WiFi e iGate, como en la OLED.')])
@@ -385,7 +387,7 @@ ESP32 0.2.3 & diciembre 2026 & Manteniendo el botón 5 s se apaga (deep sleep; l
 ESP32 0.2.4 & diciembre 2026 & T-Beam: el LED azul (el de carga del AXP) ya no se queda siempre
   encendido: solo luce mientras carga la batería. \\
 ESP32 0.2.5 & diciembre 2026 & La app de Android se conecta también por WiFi (puerto 81, con la API
-  HTTP y su clave). \\ \bottomrule"""
+  HTTP y su clave). Capítulo nuevo sobre la app. \\ \bottomrule"""
 
 # ================================================================== English
 EN = {}
@@ -645,6 +647,8 @@ This is the manual for \\textbf{nRF52840} boards. \\textbf{ESP32} boards have th
 \\end{nota}
 
 """, ""))
+EN_REP.append(("Over WiFi it only connects to ESP32 boards (see their manual); these boards use Bluetooth.", "With these boards it also connects \\textbf{over WiFi}: section \"The Android app over WiFi\" in chapter~\\ref{sec:red}."))
+EN_REP.append(("Ours (beta), with chat, map and SOS alert. Doesn't use KISS", "Ours (beta), with chat, map and SOS alert; also over WiFi. Doesn't use KISS"))
 EN_REP.append(("\\subsubsection*{Recommended apps}", "\\subsubsection*{Classic Bluetooth (original ESP32)}\nOn original ESP32 boards, with \\web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over\n\\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name\n\\emph{Chirptenna…}. That's how the \\textbf{official APRSdroid} and almost any Android APRS app work:\n\\begin{enumerate}\n  \\item On the phone, \\emph{Settings → Bluetooth}: pair the \\emph{Chirptenna…} (no PIN).\n  \\item In APRSdroid, \\emph{Preferences → Connection}: \\emph{KISS} protocol, \\emph{Bluetooth SPP}\n        connection, and pick the \\emph{Chirptenna…}.\n\\end{enumerate}\nBluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.\nWhat the app sends follows the same rules as with BLE-KISS.\n\n" + "\\subsubsection*{Recommended apps}"))
 EN_REP.append(("\\textbf{The official APRSdroid doesn't work over Bluetooth}", "\\textbf{The official APRSdroid and Bluetooth}"))
 EN_REP.extend([('\\subsection{E-ink display (LilyGO T-Echo)}', '\\subsection{E-ink display (Heltec Wireless Paper)}'), ("The T-Echo has a 1.54'' \\textbf{electronic ink} (e-ink) display.", "The Heltec Wireless Paper has a 2.13'' \\textbf{electronic ink} (e-ink) display."), ('Each refresh takes half a second and, every 20, it does', 'Each refresh takes half a second and, every 10, it does'), ('\\includegraphics[width=0.42\\linewidth]{eink-en/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink-en/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink-en/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-sistema}'), ('with GPS, speed, altitude and heading, with a\ncompass;', 'with GPS, speed and heading;'), ('On \\textbf{Stations heard}, the latest ones with their distance and the\ntime.', 'On \\textbf{Stations heard}, the latest ones with their distance, direction\nand time. On \\textbf{Messages}, the last one in full (long press for the reader). On \\textbf{System},\nbattery, radio, Bluetooth, WiFi, iGate and uptime. The bar has the WiFi and iGate boxes, as on the OLED.')])
@@ -714,7 +718,7 @@ ESP32 0.2.3 & December 2026 & Holding the button 5 s powers it off (deep sleep; 
 ESP32 0.2.4 & December 2026 & T-Beam: the blue LED (the AXP charge LED) no longer stays on all the
   time: it only lights while the battery is charging. \\
 ESP32 0.2.5 & December 2026 & The Android app can also connect over WiFi (port 81, with the HTTP API
-  and its key). \\ \bottomrule"""
+  and its key). New chapter about the app. \\ \bottomrule"""
 
 
 def generar(origen, destino, lang, txt, reps, hist):
