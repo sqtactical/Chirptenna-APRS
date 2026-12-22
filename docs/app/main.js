@@ -351,7 +351,7 @@ const link = {
       if (this.proto !== 'chirp') { dev.hello = dev.config = dev.status = null; }
       ui.conn('on');
       this.everUp = true;
-      native.keepAlive(true);
+      auto.sync(true);
       await dev.onConnected();
     } catch (e) {
       ui.conn('off');
@@ -370,7 +370,7 @@ const link = {
   onDrop() {
     dev.onDisconnected();
     if (this.wanted && store.prefs.auto) this.retry();
-    else { ui.conn('off'); native.keepAlive(false); }
+    else { ui.conn('off'); auto.sync(false); }
   },
 
   connected() { return this.t.connected(); },
@@ -380,7 +380,7 @@ const link = {
     clearTimeout(this.retryT);
     this.t.close();
     ui.conn('off');
-    native.keepAlive(false);
+    auto.sync(false);
   },
 
   // Bytes en trozos que quepan en la MTU (o enteros: whole); en cola para no mezclarlos
@@ -415,7 +415,7 @@ const link = {
 // sistema por canales (el de SOS suena aunque el móvil esté en silencio de notificaciones
 // normales si el usuario lo permite) y botón atrás de Android.
 const native = {
-  fgOn: false, notifId: 100,
+  fgOn: false, fgType: 0, notifId: 100,
   async init() {
     if (!NATIVE) return;
     const { LocalNotifications: N, App } = ChirpNative;
@@ -442,17 +442,23 @@ const native = {
     const r = await ChirpNative.LocalNotifications.requestPermissions().catch(() => ({}));
     return r.display === 'granted';
   },
-  async keepAlive(on) {
-    if (!NATIVE || on === this.fgOn) return;
+  // loc: la baliza automática necesita la ubicación con la pantalla apagada. El tipo del servicio
+  // solo se puede cambiar con la app a la vista (al volver se llama otra vez)
+  async keepAlive(on, loc) {
+    if (!NATIVE) return;
+    const hidden = document.visibilityState !== 'visible';
+    const type = !on ? 0 : loc && !hidden ? 24 : 16;  // connectedDevice (16) + location (8)
+    if (on === this.fgOn && (type === this.fgType || hidden)) return;
     this.fgOn = on;
+    this.fgType = type;
     const F = ChirpNative.ForegroundService;
     try {
       if (on) {
         await F.requestPermissions().catch(() => {});
         await F.createNotificationChannel({ id: 'link', name: 'Conexión con el equipo', description: 'Aviso fijo mientras la app escucha en segundo plano', importance: 2 }).catch(() => {});
         await F.startForegroundService({
-          id: 1, title: 'Chirptenna APRS', body: 'Conectada al equipo: escuchando mensajes y SOS',
-          smallIcon: 'ic_stat_chirp', notificationChannelId: 'link', silent: true, serviceType: 16,  // connectedDevice
+          id: 1, title: 'Chirptenna APRS', body: type & 8 ? 'Conectada al equipo: escuchando y mandando tu baliza' : 'Conectada al equipo: escuchando mensajes y SOS',
+          smallIcon: 'ic_stat_chirp', notificationChannelId: 'link', silent: true, serviceType: type,
           buttons: [{ id: 1, title: 'Desconectar' }],
         });
         F.removeAllListeners?.();
@@ -602,6 +608,7 @@ function onRx(pkt, rssi, snr) {
   if (p.msg && !own) chat.onPacket(p);
   // Con nuestro TOCALL es el eco de la baliza que montó la app: no es el GPS del equipo
   if (own && p.lat != null) tnc.ownPos(p.lat, p.lon, p.speed, p.table, p.sym, p.dest === TOCALL);
+  if (own && p.lat != null && p.dest !== TOCALL) auto.mark(p);
   if (mine) return;  // nuestra propia baliza (o repetida por un digi)
   const call = p.object || p.src;
   const s = station(call);
@@ -738,6 +745,8 @@ const tnc = {
     const lat = dm(f[3], f[4], 2), lon = dm(f[5], f[6], 3);
     if (!isFinite(lat) || !isFinite(lon)) return;
     this.ownPos(lat, lon, +f[7] * 1.852 || 0);
+    this.gps.course = f[8] ? +f[8] : -1;
+    auto.tick();
   },
 
   // Nuestra posición (NMEA o la baliza del propio equipo): distancias y nuestro punto del mapa
@@ -789,21 +798,32 @@ const tnc = {
       if (!pos) { toast('Baliza no enviada: ' + phone.why, true); return false; }
       if (!link.connected() || link.chirp()) { toast('Baliza no enviada: el equipo se ha desconectado', true); return false; }
     }
+    const ok = await this.sendPos(pos);
+    if (ok) {
+      const src = own ? 'la posición del equipo' : 'la posición del móvil';
+      // Un iGate descarta sin avisar lo que no va a transmitir: por TCP solo se sabe que lo tiene
+      toast(link.t === tcpSock ? `Baliza entregada al equipo con ${src}. Si es un iGate y no sale por radio, mira en su web la transmisión LoRa y «Accept own frames».`
+        : `Baliza enviada con ${src}`);
+    } else toast('Baliza no enviada', true);
+    return ok;
+  },
+
+  async sendPos(pos) {
     const sym = store.prefs.tncSym || '/[';
     // Grados y minutos con dos decimales (DDMM.mmN / DDDMM.mmE), redondeando en centésimas de minuto
     const dm = (v, w, h) => {
       const c = Math.round(Math.abs(v) * 6000);
       return String(Math.floor(c / 6000)).padStart(w, '0') + ((c % 6000) / 100).toFixed(2).padStart(5, '0') + h[v < 0 ? 1 : 0];
     };
-    const info = '=' + dm(pos.lat, 2, 'NS') + sym[0] + dm(pos.lon, 3, 'EW') + sym[1] + (store.prefs.tncCmt || '').slice(0, 43);
+    // En marcha, rumbo y velocidad en nudos (CCC/VVV) antes del comentario
+    const kn = Math.round((pos.speed || 0) / 1.852);
+    const cse = pos.speed >= 5 && pos.course >= 0 ? `${String(Math.round(pos.course) % 360 || 360).padStart(3, '0')}/${String(Math.min(kn, 999)).padStart(3, '0')}` : '';
+    const info = '=' + dm(pos.lat, 2, 'NS') + sym[0] + dm(pos.lon, 3, 'EW') + sym[1] + cse + (store.prefs.tncCmt || '').slice(0, 43 - cse.length);
     const ok = await this.send(`${this.head()}:${info}`);
     if (ok) {
       this.ownPos(pos.lat, pos.lon, pos.speed, sym[0], sym[1], true);
-      const src = own ? 'la posición del equipo' : 'la posición del móvil';
-      // Un iGate descarta sin avisar lo que no va a transmitir: por TCP solo se sabe que lo tiene
-      toast(link.t === tcpSock ? `Baliza entregada al equipo con ${src}. Si es un iGate y no sale por radio, mira en su web la transmisión LoRa y «Accept own frames».`
-        : `Baliza enviada con ${src}`);
-    } else toast('Baliza no enviada', true);
+      auto.mark(pos);
+    }
     return ok;
   },
 
@@ -829,6 +849,105 @@ const tnc = {
       p.n++;
     }
     if (this.pend.length) this.retryT = setTimeout(() => this.tick(), 5000);
+  },
+};
+
+// Baliza automática con otros firmwares: cada cierto tiempo o según el movimiento. En el APK la
+// posición del móvil viene del plugin PhoneGps, que sigue con la pantalla apagada (el WebView no);
+// en el navegador, solo con la página a la vista. Apagada si no se pide.
+const auto = {
+  up: false, every: 0, pos: null, last: null, retryAt: 0, busy: false, t: null, note: '', chain: Promise.resolve(),
+  MIN_GAP: 30, STOPPED: 1800, MAX_ACC: 200,
+
+  mode() { return store.prefs.tncAuto || ''; },
+  wants() { return this.up && !!this.mode() && !!link.proto && !link.chirp() && !!tnc.call(); },
+  usesPhone() { return this.wants() && store.prefs.tncPos !== 'dev'; },
+
+  // Se llama al conectar, al desconectar y al cambiar los ajustes; de una en una
+  sync(up = this.up) {
+    this.up = up;
+    this.chain = this.chain.then(() => this.apply()).catch((e) => console.warn('baliza automática', e));
+    return this.chain;
+  },
+
+  async apply() {
+    let every = this.usesPhone() ? (this.mode() === 'move' ? 5 : 30) : 0;
+    this.note = '';
+    const G = NATIVE ? ChirpNative.PhoneGps : null;
+    if (every && G && !(await G.check()).granted) {
+      every = 0;
+      this.note = 'La app no tiene permiso de ubicación: solo se usará la posición del equipo.';
+    }
+    await native.keepAlive(this.up, every > 0);
+    if (every !== this.every) {
+      if (G) {
+        if (every) {
+          this.lst ??= await G.addListener('pos', (p) => this.onPos(p));
+          await G.start({ every });
+        } else await G.stop();
+      } else if ('geolocation' in navigator) {
+        navigator.geolocation.clearWatch(this.watchId);
+        if (every) {
+          this.watchId = navigator.geolocation.watchPosition((p) => {
+            const c = p.coords;
+            this.onPos({ lat: c.latitude, lon: c.longitude, speed: (c.speed || 0) * 3.6, course: c.heading ?? -1, acc: c.accuracy });
+          }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+        }
+      }
+      this.every = every;
+      if (!every) this.pos = null;
+    }
+    clearInterval(this.t);
+    if (this.wants()) { this.t = setInterval(() => this.tick(), 15000); this.tick(); }
+    this.render();
+  },
+
+  onPos(p) {
+    if (!(p.acc <= this.MAX_ACC)) return;  // aproximada: pondría la estación a cientos de metros
+    this.pos = { lat: p.lat, lon: p.lon, speed: p.speed || 0, course: p.course ?? -1, t: now() };
+    phone.set({ coords: { latitude: p.lat, longitude: p.lon }, timestamp: now() });
+    this.tick();
+  },
+
+  // Ha salido una baliza (nuestra, a mano, o del propio equipo): desde ahí se cuenta
+  mark(p) { this.last = { lat: p.lat, lon: p.lon, course: p.speed >= 5 ? p.course ?? -1 : -1, t: now() }; },
+
+  due(p) {
+    const l = this.last;
+    if (!l) return true;
+    const dt = (now() - l.t) / 1000;
+    if (dt < this.MIN_GAP) return false;
+    if (this.mode() !== 'move') return dt >= +this.mode() * 60;
+    const v = p.speed || 0, km = Aprs.distanceKm(l.lat, l.lon, p.lat, p.lon);
+    if (v < 5 && km < 0.1) return dt >= this.STOPPED;
+    if (dt >= Math.max(120, Math.min(600, 120 * 90 / Math.max(v, 1)))) return true;  // 2 min a 90 km/h, 10 min a pie
+    if (v < 5 || km < 0.05 || !(p.course >= 0) || !(l.course >= 0)) return false;
+    const turn = Math.abs(((p.course - l.course + 540) % 360) - 180);
+    return turn >= 25 + 240 / v;  // en las curvas, antes: más giro cuanto más despacio
+  },
+
+  async tick() {
+    if (this.busy || !this.wants() || !link.connected() || now() < this.retryAt) return;
+    const fresh = (p) => p && now() - p.t < 120e3;
+    const own = fresh(tnc.gps);
+    const pos = own ? tnc.gps : store.prefs.tncPos !== 'dev' && fresh(this.pos) ? this.pos : null;
+    if (!pos) return;  // sin posición no se manda nada
+    if (!this.due(pos)) return;
+    this.busy = true;
+    try {
+      if (await tnc.sendPos(pos)) this.retryAt = 0;
+      else this.retryAt = now() + 60e3;
+    } finally { this.busy = false; }
+    this.render();
+  },
+
+  render() {
+    const h = $('#autoHint');
+    if (!h) return;
+    h.textContent = !this.mode() ? ''
+      : this.note || (this.last && this.wants() ? `Última baliza: ${new Date(this.last.t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}. ` : '')
+        + (this.mode() === 'move' ? 'En marcha, cada 2 a 10 min según la velocidad y en los giros; parado, cada 30 min.' : `Cada ${this.mode()} min.`)
+        + ' Solo con la app conectada. No la uses si el equipo ya manda sus propias balizas con este indicativo.';
   },
 };
 
@@ -1614,7 +1733,7 @@ function toast(msg, bad) {
   t.className = 'toast' + (bad ? ' bad' : '');
   t.hidden = false;
   clearTimeout(toastT);
-  toastT = setTimeout(() => (t.hidden = true), 3500);
+  toastT = setTimeout(() => (t.hidden = true), Math.max(3500, msg.length * 60));
 }
 
 function notify(title, body, tag, urgent, extra) {
@@ -1671,6 +1790,7 @@ function init() {
     ? `App ${APP_VERSION} para Android. Mientras está conectada sigue escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»).`
     : `App ${APP_VERSION} · funciona en Chrome para Android (Web Bluetooth). Menú ⋮ → «Instalar aplicación» para tenerla como una app más.`;
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && auto.up) auto.sync();  // el servicio, con su tipo
     if (document.visibilityState === 'visible' && ui.tab === 'chat' && chat.open) { store.read[chat.open] = now(); store.save(); chat.render(); }
   });
   document.addEventListener('pointerdown', () => sos.unlockAudio(), { once: true });
@@ -1690,6 +1810,58 @@ function init() {
 }
 
 // ------------------------------------------------------------------ Config → Conexión
+// Equipos que se anuncian en la red WiFi (mDNS), para no escribir la IP. Solo en el APK.
+const lan = {
+  found: new Map(), busy: false,
+  available: () => NATIVE && !!window.ChirpNative?.LanFind,
+  init() {
+    $('#lanBox').hidden = !this.available();
+    $('#btnLan').addEventListener('click', () => this.search());
+    $('#lanList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.pick(this.found.get(b.dataset.host)); });
+  },
+  async search() {
+    if (this.busy) return;
+    this.busy = true;
+    this.found.clear();
+    this.render();
+    try {
+      await localNet();
+      const F = ChirpNative.LanFind;
+      this.lst ??= await F.addListener('found', (d) => this.add(d));
+      await F.find({ ms: 8000 });
+    } catch (e) { toast('No se pudo buscar: ' + e.message, true); } finally { this.busy = false; this.render(); }
+  },
+  add(d) {
+    if (!d?.host || !d.port) return;
+    const chirp = /^_chirptenna\b/.test(d.type);
+    // Un Chirptenna ESP32 anuncia también su KISS: se queda la conexión completa
+    if (this.found.get(d.host)?.chirp && !chirp) return;
+    this.found.set(d.host, { host: d.host, port: +d.port, name: d.name || d.host, chirp });
+    this.render();
+  },
+  pick(d) {
+    if (!d) return;
+    if (link.connected() || link.wanted) link.disconnect();
+    Object.assign(store.prefs, { via: 'wifi', wifiKind: d.chirp ? 'chirp' : 'tcp', wifiHost: d.chirp && d.port !== 81 ? `${d.host}:${d.port}` : d.host });
+    if (!d.chirp) Object.assign(store.prefs, { tcpPort: d.port, tcpProto: 'kiss' });  // los TNC solo se anuncian si hablan KISS
+    store.save();
+    $('#wifiHost').value = store.prefs.wifiHost;
+    $('#tcpPort').value = store.prefs.tcpPort || 8001;
+    $('#tcpProto').value = store.prefs.tcpProto || 'kiss';
+    conn.render();
+    this.render();
+    toast(d.chirp ? `Elegido ${d.name}. Pon la clave de la API si tiene y pulsa Conectar.` : `Elegido ${d.name}. Pulsa Conectar.`);
+  },
+  render() {
+    $('#btnLan').disabled = this.busy;
+    $('#btnLan').textContent = this.busy ? 'Buscando…' : 'Buscar en la red';
+    const l = [...this.found.values()];
+    $('#lanList').innerHTML = l.map((d) => `<button type="button" data-host="${esc(d.host)}"><b>${esc(d.name)}</b><small>${esc(d.host)}:${d.port} · ${d.chirp ? 'Chirptenna' : 'TNC KISS'}</small></button>`).join('')
+      || (this.busy ? '' : this.asked ? '<p class="muted small">No ha contestado ningún equipo. Los TNC solo se anuncian con el servidor activado y en KISS; si no aparece, pon su IP.</p>' : '');
+    this.asked = this.asked || this.busy;
+  },
+};
+
 const conn = {
   init() {
     const host = $('#wifiHost'), key = $('#wifiKey'), tc = $('#tncCall'), tp = $('#tncPath');
@@ -1702,6 +1874,7 @@ const conn = {
       store.save();
       ui.devLine();
       chat.render();
+      auto.sync();
     });
     tp.addEventListener('change', () => { store.prefs.tncPath = tp.value; store.save(); });
     const ts = $('#tncSym'), tm = $('#tncCmt');
@@ -1711,7 +1884,15 @@ const conn = {
     tm.addEventListener('change', () => { tm.value = store.prefs.tncCmt = tm.value.replace(/[|~]/g, '').trim(); store.save(); });
     const ps = $('#tncPos');
     ps.value = store.prefs.tncPos || 'auto';
-    ps.addEventListener('change', () => { store.prefs.tncPos = ps.value; store.save(); });
+    ps.addEventListener('change', () => { store.prefs.tncPos = ps.value; store.save(); autoSet(); });
+    const at = $('#tncAuto');
+    at.value = auto.mode();
+    const autoSet = async () => {
+      // El permiso se pide aquí, con el usuario delante; al conectar solo se mira
+      if (NATIVE && auto.mode() && store.prefs.tncPos !== 'dev') await ChirpNative.PhoneGps.permission().catch(() => {});
+      auto.sync();
+    };
+    at.addEventListener('change', () => { store.prefs.tncAuto = at.value; store.save(); autoSet(); });
     const da = $('#tncDevAck');
     da.checked = !!store.prefs.tncDevAck;
     da.addEventListener('change', () => { store.prefs.tncDevAck = da.checked; store.save(); });
@@ -1732,6 +1913,8 @@ const conn = {
     key.value = store.prefs.wifiKey || '';
     host.addEventListener('change', () => { store.prefs.wifiHost = host.value.trim(); store.save(); });
     key.addEventListener('change', () => { store.prefs.wifiKey = key.value; store.save(); });
+    lan.init();
+    auto.render();
     $('#viaSeg').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || b.dataset.via === (store.prefs.via || 'ble')) return;

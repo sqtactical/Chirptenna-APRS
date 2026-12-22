@@ -10,5 +10,8 @@ import { registerPlugin } from '@capacitor/core';
 
 // Plugin propio (android/.../TcpSocketPlugin.java): TNC KISS o TNC2 por TCP
 const TcpSocket = registerPlugin('TcpSocket');
+// LanFindPlugin.java (buscar equipos por mDNS) y PhoneGpsPlugin.java (posición con la pantalla apagada)
+const LanFind = registerPlugin('LanFind');
+const PhoneGps = registerPlugin('PhoneGps');
 
-window.ChirpNative = { BleClient, ForegroundService, LocalNotifications, App, TcpSocket };
+window.ChirpNative = { BleClient, ForegroundService, LocalNotifications, App, TcpSocket, LanFind, PhoneGps };

@@ -191,6 +191,10 @@
           <label>Puerto<input id="tcpPort" type="number" min="1" max="65535" inputmode="numeric"></label>
           <label>Formato<select id="tcpProto"><option value="kiss">KISS</option><option value="tnc2">TNC2</option></select></label>
         </div>
+        <div id="lanBox" hidden>
+          <button type="button" class="btn ghost" id="btnLan">Buscar en la red</button>
+          <div class="lanlist" id="lanList" aria-live="polite"></div>
+        </div>
         <p class="muted small" id="wifiHint"></p>
       </div>
       <div id="tncBox">
@@ -219,7 +223,16 @@
             <option value="auto">Equipo o móvil</option>
             <option value="dev">Solo la del equipo</option>
           </select></label>
+          <label>Baliza automática<select id="tncAuto">
+            <option value="">Apagada</option>
+            <option value="move">Al moverse</option>
+            <option value="10">Cada 10 min</option>
+            <option value="15">Cada 15 min</option>
+            <option value="30">Cada 30 min</option>
+            <option value="60">Cada hora</option>
+          </select></label>
         </div>
+        <p class="muted small" id="autoHint"></p>
         <label class="switch"><span><span>El equipo ya acusa los mensajes</span><small>Actívalo solo si el equipo lleva tu mismo indicativo: la app deja de mandar un segundo acuse</small></span><input type="checkbox" id="tncDevAck" role="switch"></label>
       </div>
     </div>

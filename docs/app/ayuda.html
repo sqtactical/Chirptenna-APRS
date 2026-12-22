@@ -117,6 +117,7 @@
   <li><b>Dorado:</b> listo para enviar.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
   <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil en ese momento (puede tardar unos segundos; si no la consigue, no manda la baliza y lo dice), y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite, y la app dice qué posición ha usado. Si el móvil no va con el equipo, elige <span class="ui">Posición de la baliza → Solo la del equipo</span>: si no, la baliza pondría el equipo donde estés tú. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>). Por TCP la app solo sabe que el equipo ha recibido la baliza: un iGate con la transmisión LoRa apagada, o sin esa opción, la descarta sin avisar.</li>
+  <li><b>Automática</b>, también con otros firmwares: en <span class="ui">Config → Conexión → Baliza automática</span> (viene apagada). <em>Al moverse</em> manda una cada 2 minutos a 90 km/h, cada 10 a pie, antes si giras y cada 30 minutos si estás parado; o elige un intervalo fijo. Sirve para que el móvil haga de GPS de un equipo que no lo tiene. Sigue con la pantalla apagada mientras la app está conectada, y gasta más batería. Sin una posición buena (200 m o mejor) no manda nada. No la uses si el equipo ya manda sus balizas con el mismo indicativo.</li>
 </ul>
 
 <!-- ======================================================== -->
@@ -157,6 +158,8 @@
   <tr><td>iGate CA2RXU o APRS LoRa+</td><td><b>Servidor TNC activado</b> (en APRS LoRa+, <em>Servidor TCP</em>; viene apagado y no funciona en modo ahorro), puerto 8001 y el formato (KISS o TNC2). Para transmitir, la transmisión LoRa del iGate activada. Para recibir también lo que llega <b>por internet</b> (mensajes desde aprs.fi, APRSdroid…), activa <b>Enable APRS Bridge</b> (en APRS LoRa+, <em>Puente TNC ↔ APRS-IS</em>): sin él, el iGate solo pasa a la app lo que oye por radio. Si en la app pones el <b>mismo indicativo que el iGate</b>, activa también <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>), o el iGate no transmitirá lo que mandes. Los mensajes a su indicativo los acusa el propio iGate.</td></tr>
 </table>
 
+<p>Por WiFi, <span class="ui">Config → Conexión → WiFi → Buscar en la red</span> encuentra los equipos y pone la IP, el puerto y el formato: los Chirptenna ESP32 con la API HTTP activada, los iGates de CA2RXU y APRS LoRa+ con el servidor TNC activado en KISS y el tracker APRS LoRa+ con su servidor KISS. Con TNC2 no se anuncian: pon la IP a mano. El móvil tiene que estar en la misma red.</p>
+
 <h3>Qué hace la app con ellos</h3>
 <p>Con un TNC la app solo pasa paquetes, así que hace ella lo que con Chirptenna hace el equipo:</p>
 <ul>
@@ -175,7 +178,7 @@
 <table>
   <tr><th>Permiso</th><th>Para qué</th></tr>
   <tr><td>Dispositivos cercanos</td><td>Buscar y conectar el equipo por Bluetooth. Desde <b>Android 17</b>, también para hablar con equipos de la red local por WiFi: sin él la conexión no responde.</td></tr>
-  <tr><td>Ubicación</td><td>Solo para la baliza con otros firmwares y las distancias, cuando el equipo no da su posición. Se pide con la primera baliza; elige <em>precisa</em>.</td></tr>
+  <tr><td>Ubicación</td><td>Solo para la baliza con otros firmwares y las distancias, cuando el equipo no da su posición. Se pide con la primera baliza o al activar la automática; elige <em>precisa</em> y <em>mientras se usa la app</em>.</td></tr>
 <tr><td>Notificaciones</td><td>El aviso fijo mientras escucha y los avisos de mensajes y SOS. Sin ellas no hay aviso de SOS con el móvil bloqueado.</td></tr>
 </table>
 <p>Si los denegaste, actívalos en <span class="ui">Ajustes → Aplicaciones → Chirptenna APRS → Permisos</span>.</p>
