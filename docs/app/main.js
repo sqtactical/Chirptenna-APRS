@@ -590,7 +590,8 @@ function onRx(pkt, rssi, snr) {
   raw.add(own ? 'tx' : 'rx', pkt, own ? 'el equipo' : rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
   if (!p) return;
   if (p.msg && !own) chat.onPacket(p);
-  if (own && p.lat != null) tnc.ownPos(p.lat, p.lon, p.speed, p.table, p.sym);
+  // Con nuestro TOCALL es el eco de la baliza que montó la app: no es el GPS del equipo
+  if (own && p.lat != null) tnc.ownPos(p.lat, p.lon, p.speed, p.table, p.sym, p.dest === TOCALL);
   if (mine) return;  // nuestra propia baliza (o repetida por un digi)
   const call = p.object || p.src;
   const s = station(call);
@@ -765,6 +766,12 @@ const tnc = {
     if (this.fixing) return false;  // ya hay una esperando la posición
     if (!this.call()) { toast('Pon tu indicativo en Config → Conexión para mandar la baliza', true); return false; }
     let pos = this.gps && now() - this.gps.t < 120e3 ? this.gps : null;
+    const own = !!pos;
+    // «Solo la del equipo»: si el móvil no va con él, la suya pondría el equipo donde no está
+    if (!pos && store.prefs.tncPos === 'dev') {
+      toast('Baliza no enviada: el equipo no ha dado su posición en los últimos 2 minutos (Config → Conexión → Posición de la baliza)', true);
+      return false;
+    }
     if (!pos) {
       this.fixing = true;
       toast('Buscando la posición del móvil…');
@@ -780,7 +787,10 @@ const tnc = {
     };
     const info = '=' + dm(pos.lat, 2, 'NS') + sym[0] + dm(pos.lon, 3, 'EW') + sym[1] + (store.prefs.tncCmt || '').slice(0, 43);
     const ok = await this.send(`${this.head()}:${info}`);
-    if (ok) this.ownPos(pos.lat, pos.lon, pos.speed, sym[0], sym[1], true);
+    if (ok) {
+      this.ownPos(pos.lat, pos.lon, pos.speed, sym[0], sym[1], true);
+      toast(own ? 'Baliza enviada con la posición del equipo' : 'Baliza enviada con la posición del móvil');
+    } else toast('Baliza no enviada', true);
     return ok;
   },
 
@@ -1686,6 +1696,9 @@ const conn = {
     tm.value = store.prefs.tncCmt || '';
     ts.addEventListener('change', () => { store.prefs.tncSym = ts.value; store.save(); });
     tm.addEventListener('change', () => { tm.value = store.prefs.tncCmt = tm.value.replace(/[|~]/g, '').trim(); store.save(); });
+    const ps = $('#tncPos');
+    ps.value = store.prefs.tncPos || 'auto';
+    ps.addEventListener('change', () => { store.prefs.tncPos = ps.value; store.save(); });
     const da = $('#tncDevAck');
     da.checked = !!store.prefs.tncDevAck;
     da.addEventListener('change', () => { store.prefs.tncDevAck = da.checked; store.save(); });

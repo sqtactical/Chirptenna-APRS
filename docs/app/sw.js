@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 // Service worker de la app: funciona sin internet (la app y los trozos de mapa ya vistos).
-const APP = 'chirptenna-app-v9';
+const APP = 'chirptenna-app-v10';
 const TILES = 'chirptenna-tiles-v1';
 const MAX_TILES = 3000;
 const SHELL = [

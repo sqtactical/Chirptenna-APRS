@@ -116,7 +116,7 @@
 <ul>
   <li><b>Dorado:</b> listo para enviar.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
-  <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil en ese momento (puede tardar unos segundos; si no la consigue, no manda la baliza y lo dice), y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>).</li>
+  <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil en ese momento (puede tardar unos segundos; si no la consigue, no manda la baliza y lo dice), y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite, y la app dice qué posición ha usado. Si el móvil no va con el equipo, elige <span class="ui">Posición de la baliza → Solo la del equipo</span>: si no, la baliza pondría el equipo donde estés tú. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>).</li>
 </ul>
 
 <!-- ======================================================== -->
@@ -163,7 +163,7 @@
   <li>En <span class="ui">Config → Conexión</span> pon <b>tu indicativo</b> (con SSID), el path y el símbolo y comentario de la baliza. Sin indicativo solo escuchas. Usa el mismo que el equipo para que tus balizas pongan tu posición.</li>
   <li>Manda los acuses de los mensajes que te llegan y reintenta los tuyos hasta que llega el acuse. Déjala conectada mientras tanto.</li>
   <li>Chat, General, Mapa, Oídos, Raw y el aviso de SOS funcionan igual. En Raw no sale la señal: el TNC no la da. Las balizas que manda el propio equipo salen como <span class="chip tx">TX</span> <em>el equipo</em>.</li>
-  <li>Tu posición, para las distancias: la de tus balizas o la del NMEA del equipo (el tracker de CA2RXU puede mandarla por Bluetooth).</li>
+  <li>Tu posición, para las distancias y la baliza: la del NMEA del equipo o la de su última baliza, si la pasa a la app. El tracker de CA2RXU manda el NMEA por Bluetooth si activas en su web <b>Send GPS NMEA sentences</b> (viene apagado). El de APRS LoRa+ no da su GPS a esta app.</li>
 </ul>
 <p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Reiniciar</span> y la configuración rápida. <span class="ui">Baliza ahora</span> sí funciona: la monta la app (ver <a href="#baliza">Baliza ahora</a>). Eso se cambia en la web o en el menú del propio equipo.</p>
 <div class="box tip"><b>Con un iGate, usa otro SSID</b>El iGate no transmite lo que lleva su propio indicativo (salvo que lo permita en su configuración). Pon en la app tu indicativo con un SSID distinto, por ejemplo <code>-7</code> si el iGate es <code>-10</code>.</div>
