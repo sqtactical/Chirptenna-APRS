@@ -271,6 +271,7 @@ const tcpSock = {
     await T.connect({ host: d.host, port: d.port, timeout: 8000 });
     this.up = true;
     raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa en el iGate «Enable APRS Bridge» (CA2RXU) o «Puente TNC ↔ APRS-IS» (APRS LoRa+).`);
+    raw.add('log', 'Para que un iGate transmita tus mensajes y balizas, activa en su web la transmisión LoRa y, si usas su mismo indicativo, «Accept own frames» («Aceptar mis propios paquetes»). Las dos vienen apagadas y el iGate no avisa de lo que descarta.');
     return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
   },
   write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },
@@ -550,17 +551,26 @@ const phone = {
     this.watching = true;
     navigator.geolocation.watchPosition((p) => this.set(p), () => {}, { enableHighAccuracy: false, maximumAge: 60000 });
   },
-  // Posición de ahora, para la baliza: la del seguimiento puede ser vieja o aproximada
-  fix() {
-    return new Promise((resolve) => {
-      if (!('geolocation' in navigator)) return resolve(null);
-      navigator.geolocation.getCurrentPosition((p) => {
-        const pos = this.set(p);
-        if (!store.prefs.phoneGeo) { store.prefs.phoneGeo = true; store.save(); }
-        this.watch();
-        resolve(pos);
-      }, () => resolve(null), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-    });
+  why: '',  // por qué falló la última fix()
+  // Posición de ahora, para la baliza: la del seguimiento puede ser vieja o aproximada. Si el
+  // GPS no la da (bajo techo), se prueba con la de las redes
+  async fix() {
+    this.why = 'este móvil no da su posición a la app';
+    if (!('geolocation' in navigator)) return null;
+    const get = (o) => new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, o));
+    let p;
+    try {
+      p = await get({ enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 })
+        .catch((e) => { if (e.code === 1) throw e; return get({ enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }); });
+    } catch (e) {
+      this.why = e.code === 1 ? 'la app no tiene permiso de ubicación (Ajustes → Apps → Chirptenna APRS → Permisos)'
+        : 'el móvil no ha dado su posición: mira que la ubicación esté encendida';
+      return null;
+    }
+    const pos = this.set(p);
+    if (!store.prefs.phoneGeo) { store.prefs.phoneGeo = true; store.save(); }
+    this.watch();
+    return pos;
   },
 };
 // En el APK el permiso de ubicación se pide con la primera baliza que la necesita, no al abrir
@@ -776,7 +786,7 @@ const tnc = {
       this.fixing = true;
       toast('Buscando la posición del móvil…');
       try { pos = await phone.fix(); } finally { this.fixing = false; }
-      if (!pos) { toast('Baliza no enviada: sin posición. Ni el equipo manda su GPS ni el móvil ha dado la suya (mira el permiso de ubicación).', true); return false; }
+      if (!pos) { toast('Baliza no enviada: ' + phone.why, true); return false; }
       if (!link.connected() || link.chirp()) { toast('Baliza no enviada: el equipo se ha desconectado', true); return false; }
     }
     const sym = store.prefs.tncSym || '/[';
@@ -789,7 +799,10 @@ const tnc = {
     const ok = await this.send(`${this.head()}:${info}`);
     if (ok) {
       this.ownPos(pos.lat, pos.lon, pos.speed, sym[0], sym[1], true);
-      toast(own ? 'Baliza enviada con la posición del equipo' : 'Baliza enviada con la posición del móvil');
+      const src = own ? 'la posición del equipo' : 'la posición del móvil';
+      // Un iGate descarta sin avisar lo que no va a transmitir: por TCP solo se sabe que lo tiene
+      toast(link.t === tcpSock ? `Baliza entregada al equipo con ${src}. Si es un iGate y no sale por radio, mira en su web la transmisión LoRa y «Accept own frames».`
+        : `Baliza enviada con ${src}`);
     } else toast('Baliza no enviada', true);
     return ok;
   },
