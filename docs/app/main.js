@@ -542,10 +542,29 @@ const dev = {
 };
 
 let phonePos = null;
-if ('geolocation' in navigator) {
-  navigator.geolocation.watchPosition((p) => { phonePos = { lat: p.coords.latitude, lon: p.coords.longitude }; map.phone(phonePos); },
-    () => {}, { enableHighAccuracy: false, maximumAge: 60000 });
-}
+const phone = {
+  watching: false,
+  set(p) { phonePos = { lat: p.coords.latitude, lon: p.coords.longitude, t: p.timestamp }; map.phone(phonePos); return phonePos; },
+  watch() {
+    if (this.watching || !('geolocation' in navigator)) return;
+    this.watching = true;
+    navigator.geolocation.watchPosition((p) => this.set(p), () => {}, { enableHighAccuracy: false, maximumAge: 60000 });
+  },
+  // Posición de ahora, para la baliza: la del seguimiento puede ser vieja o aproximada
+  fix() {
+    return new Promise((resolve) => {
+      if (!('geolocation' in navigator)) return resolve(null);
+      navigator.geolocation.getCurrentPosition((p) => {
+        const pos = this.set(p);
+        if (!store.prefs.phoneGeo) { store.prefs.phoneGeo = true; store.save(); }
+        this.watch();
+        resolve(pos);
+      }, () => resolve(null), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    });
+  },
+};
+// En el APK el permiso de ubicación se pide con la primera baliza que la necesita, no al abrir
+if (!NATIVE || store.prefs.phoneGeo) phone.watch();
 
 // ------------------------------------------------------------------ paquetes
 function station(call) {
@@ -743,9 +762,16 @@ const tnc = {
   // Baliza con otros firmwares: la monta la app (posición sin comprimir, con mensajería «=»)
   // con la posición del GPS del equipo si la manda por NMEA o, si no, la del móvil
   async beacon() {
+    if (this.fixing) return false;  // ya hay una esperando la posición
     if (!this.call()) { toast('Pon tu indicativo en Config → Conexión para mandar la baliza', true); return false; }
-    const pos = dev.myPos();
-    if (!pos) { toast('Sin posición: ni el equipo manda su GPS ni el móvil tiene ubicación (permiso de ubicación).', true); return false; }
+    let pos = this.gps && now() - this.gps.t < 120e3 ? this.gps : null;
+    if (!pos) {
+      this.fixing = true;
+      toast('Buscando la posición del móvil…');
+      try { pos = await phone.fix(); } finally { this.fixing = false; }
+      if (!pos) { toast('Baliza no enviada: sin posición. Ni el equipo manda su GPS ni el móvil ha dado la suya (mira el permiso de ubicación).', true); return false; }
+      if (!link.connected() || link.chirp()) { toast('Baliza no enviada: el equipo se ha desconectado', true); return false; }
+    }
     const sym = store.prefs.tncSym || '/[';
     // Grados y minutos con dos decimales (DDMM.mmN / DDDMM.mmE), redondeando en centésimas de minuto
     const dm = (v, w, h) => {
@@ -827,7 +853,8 @@ const chat = {
       return;
     }
     // Con un TNC el acuse lo manda la app (también a las repeticiones: el nuestro se perdió)
-    if (mine && m.id && link.proto && !link.chirp() && link.connected()) tnc.ack(src, m.id);
+    // (salvo que el equipo, con el mismo indicativo, ya los acuse él)
+    if (mine && m.id && !store.prefs.tncDevAck && link.proto && !link.chirp() && link.connected()) tnc.ack(src, m.id);
     // Repetición (no nos llegó nuestro acuse, o la copia de un digi): no se duplica
     if (store.msgs.some((x) => x.dir === 'in' && x.peer === src && x.text === m.text && x.id === m.id && now() - x.t < 3600e3)) return;
     this.add({ peer: src, dir: 'in', text: m.text, id: m.id, via: Aprs.via(p), ...(sibling ? { toCall: to } : {}) });
@@ -1659,6 +1686,9 @@ const conn = {
     tm.value = store.prefs.tncCmt || '';
     ts.addEventListener('change', () => { store.prefs.tncSym = ts.value; store.save(); });
     tm.addEventListener('change', () => { tm.value = store.prefs.tncCmt = tm.value.replace(/[|~]/g, '').trim(); store.save(); });
+    const da = $('#tncDevAck');
+    da.checked = !!store.prefs.tncDevAck;
+    da.addEventListener('change', () => { store.prefs.tncDevAck = da.checked; store.save(); });
     const port = $('#tcpPort'), fmt = $('#tcpProto');
     port.value = store.prefs.tcpPort || 8001;
     fmt.value = store.prefs.tcpProto || 'kiss';

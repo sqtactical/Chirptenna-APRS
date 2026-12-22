@@ -50,13 +50,16 @@
     <!-- Bluetooth LE: hasta Android 11 la búsqueda pide ubicación; desde Android 12, SCAN y CONNECT -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <!-- Ubicación del móvil: para la baliza que monta la app con otros firmwares y las distancias
+         (y, hasta Android 11, para buscar por Bluetooth). Se pide con la primera baliza. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- WiFi: WebSocket sin cifrar al equipo en la red local (ws://<ip>:81) o TNC por TCP (8001).
          Desde Android 17 hablar con la red local pide ACCESS_LOCAL_NETWORK (grupo «Dispositivos

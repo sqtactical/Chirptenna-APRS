@@ -82,10 +82,10 @@ const Aprs = (() => {
     if (info[0] !== ':') return null;
     // Lo normal es el destinatario relleno a 9 caracteres (:EA1ABC-7 :); algunos equipos no lo
     // rellenan (:EA1ABC-7:) y se acepta igual
-    let sep = info.length >= 11 && info[10] === ':' ? 10 : info.indexOf(':', 1);
+    const sep = info.indexOf(':', 1);
     if (sep < 2 || sep > 10) return null;
     const to = info.slice(1, sep).trim();
-    if (!/^[A-Za-z0-9-]{1,9}$/.test(to)) return null;
+    if (!to || (sep < 10 && !/^[A-Za-z0-9-]+$/.test(to))) return null;
     let body = info.slice(sep + 1);
     const ar = /^(ack|rej)([A-Za-z0-9]{1,5})/.exec(body);
     if (ar) return { to, ack: ar[1] === 'ack', rej: ar[1] === 'rej', id: ar[2], text: '' };

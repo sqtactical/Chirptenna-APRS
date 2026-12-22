@@ -116,7 +116,7 @@
 <ul>
   <li><b>Dorado:</b> listo para enviar.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
-  <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil, y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>).</li>
+  <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil en ese momento (puede tardar unos segundos; si no la consigue, no manda la baliza y lo dice), y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>).</li>
 </ul>
 
 <!-- ======================================================== -->
@@ -168,14 +168,15 @@
 <p>Lo que solo sabe hacer Chirptenna sale marcado como <b>característica no compatible</b>: el estado y la batería, <span class="ui">Reiniciar</span> y la configuración rápida. <span class="ui">Baliza ahora</span> sí funciona: la monta la app (ver <a href="#baliza">Baliza ahora</a>). Eso se cambia en la web o en el menú del propio equipo.</p>
 <div class="box tip"><b>Con un iGate, usa otro SSID</b>El iGate no transmite lo que lleva su propio indicativo (salvo que lo permita en su configuración). Pon en la app tu indicativo con un SSID distinto, por ejemplo <code>-7</code> si el iGate es <code>-10</code>.</div>
 <p>Los mensajes para otro SSID de tu indicativo (los del propio iGate, por ejemplo <code>EA1ABC-10</code> si tú eres <code>EA1ABC-7</code>) también salen en el chat, con «para EA1ABC-10». Esos los acusa el propio iGate, no la app.</p>
-<p class="muted">Si el equipo también acusa los mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses; no pasa nada.</p>
+<p class="muted">Si el equipo también acusa los mensajes a tu indicativo (pasa si los dos usan el mismo), al otro le llegarán dos acuses. Para evitarlo, activa <span class="ui">El equipo ya acusa los mensajes</span> en <span class="ui">Config → Conexión</span>. Con indicativos distintos déjalo apagado, o nadie acusará los tuyos.</p>
 
 <!-- ======================================================== -->
 <h2 id="permisos">Permisos y batería</h2>
 <table>
   <tr><th>Permiso</th><th>Para qué</th></tr>
   <tr><td>Dispositivos cercanos</td><td>Buscar y conectar el equipo por Bluetooth. Desde <b>Android 17</b>, también para hablar con equipos de la red local por WiFi: sin él la conexión no responde.</td></tr>
-  <tr><td>Notificaciones</td><td>El aviso fijo mientras escucha y los avisos de mensajes y SOS. Sin ellas no hay aviso de SOS con el móvil bloqueado.</td></tr>
+  <tr><td>Ubicación</td><td>Solo para la baliza con otros firmwares y las distancias, cuando el equipo no da su posición. Se pide con la primera baliza; elige <em>precisa</em>.</td></tr>
+<tr><td>Notificaciones</td><td>El aviso fijo mientras escucha y los avisos de mensajes y SOS. Sin ellas no hay aviso de SOS con el móvil bloqueado.</td></tr>
 </table>
 <p>Si los denegaste, actívalos en <span class="ui">Ajustes → Aplicaciones → Chirptenna APRS → Permisos</span>.</p>
 <div class="box tip"><b>Que Android no la cierre</b>Algunos móviles (Xiaomi, Samsung, Huawei…) cierran las apps en segundo plano para ahorrar batería. En <span class="ui">Ajustes → Aplicaciones → Chirptenna APRS → Batería</span>, elige <em>Sin restricciones</em>.</div>
