@@ -151,7 +151,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.2.5};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.2.6};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -1334,7 +1334,9 @@ Version & Date & Changes \\ \midrule
   it back on. \\
 0.2.4 & December 2026 & No changes on nRF52 (fix for the charge LED on ESP32 T-Beams). \\
 0.2.5 & December 2026 & No changes on nRF52. New Android app (beta, in the GitHub releases), with
-  its own chapter: chat, map, heard list, SOS alert; it connects over Bluetooth. \\ \bottomrule
+  its own chapter: chat, map, heard list, SOS alert; it connects over Bluetooth. \\
+0.2.6 & December 2026 & Messages from devices that don't pad the addressee with
+  spaces are now received too (they used to be lost). \\ \bottomrule
 \end{tabularx}
 \end{center}
 

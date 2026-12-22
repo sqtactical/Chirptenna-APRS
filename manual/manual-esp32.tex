@@ -155,7 +155,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.5};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.6};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -645,6 +645,13 @@ marcado. En la app, \emph{Config → Conexión → WiFi}, pon la IP del equipo (
 Sistema; si antes la conectas por Bluetooth, la apunta sola) y, si la hay, la \web{Clave de la API}.
 Va por el \textbf{puerto 81} (WebSocket, \texttt{ws://<ip>:81/}) con el mismo protocolo que la web, y
 admite dos apps a la vez.
+
+\subsection{El configurador web por WiFi}
+En la web, el botón \textbf{Conectar WiFi} abre el configurador sin cable ni Bluetooth, para cambiar
+ajustes, ver el monitor y mandar mensajes. Hace falta lo mismo que con la app: el equipo en la misma red
+que el ordenador o el móvil y la \textbf{API HTTP} activada. Pon la IP del equipo (o su nombre
+\texttt{.local}) y la clave de la API, si tiene. Chrome pide permiso para acceder a la \textbf{red local}:
+acéptalo. El firmware no se instala por WiFi: para eso, USB.
 
 % ==================================================================
 \capitulo{El botón}{EL BOTÓN}
@@ -1506,7 +1513,10 @@ ESP32 0.2.3 & diciembre 2026 & Manteniendo el botón 5 s se apaga (deep sleep; l
 ESP32 0.2.4 & diciembre 2026 & T-Beam: el LED azul (el de carga del AXP) ya no se queda siempre
   encendido: solo luce mientras carga la batería. \\
 ESP32 0.2.5 & diciembre 2026 & La app de Android se conecta también por WiFi (puerto 81, con la API
-  HTTP y su clave). Capítulo nuevo sobre la app. \\ \bottomrule
+  HTTP y su clave). Capítulo nuevo sobre la app. \\
+ESP32 0.2.6 & diciembre 2026 & Se reciben también los mensajes de equipos que no rellenan
+  el destinatario con espacios (antes se perdían). El configurador
+  web también se conecta por WiFi. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
