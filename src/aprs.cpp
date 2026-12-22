@@ -135,11 +135,20 @@ String ackFor(const String& to, const String& id) {
 
 bool parseMessage(const Packet& p, Msg& m) {
   const String& s = p.info;
-  if (s.length() < 11 || s[0] != ':' || s[10] != ':') return false;
+  if (!s.length() || s[0] != ':') return false;
+  // Lo normal es el destinatario relleno a 9 caracteres (:EA1ABC-7 :texto); algunos equipos no
+  // lo rellenan (:EA1ABC-7:texto) y se acepta si es un indicativo
+  int sep = s.indexOf(':', 1);
+  if (sep < 2 || sep > 10) return false;
+  String to = s.substring(1, sep);
+  to.trim();
+  if (!to.length()) return false;
+  if (sep < 10)
+    for (size_t i = 0; i < to.length(); ++i)
+      if (!isalnum((unsigned char)to[i]) && to[i] != '-') return false;
   m = Msg();
-  m.to = s.substring(1, 10);
-  m.to.trim();
-  String body = s.substring(11);
+  m.to = to;
+  String body = s.substring(sep + 1);
   // ack/rej: "ack12" (o "ack12}" del formato reply-ack)
   if ((body.startsWith("ack") || body.startsWith("rej")) && body.indexOf('{') < 0) {
     String id = body.substring(3);
