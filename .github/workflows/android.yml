@@ -98,11 +98,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: App ${{ env.APP_VERSION_NAME }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(env.APP_VERSION_NAME, '-') }}
           make_latest: false  # «Latest» es siempre la del firmware
           files: app-android/${{ env.APK }}
           body: |
-            ${{ contains(github.ref_name, '-') && '**Versión de prueba (beta).** Puede tener fallos: cuéntalos en Issues, con el modelo de móvil, la versión de Android y la placa.' || '' }}
+            ${{ contains(env.APP_VERSION_NAME, '-') && '**Versión de prueba (beta).** Puede tener fallos: cuéntalos en Issues, con el modelo de móvil, la versión de Android y la placa.' || '' }}
 
             App de Chirptenna APRS para Android (${{ env.APP_VERSION_NAME }}): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Sigue escuchando con la pantalla apagada mientras está conectada.
 
