@@ -46,7 +46,7 @@ app para Android.
 
 Se conecta por **Bluetooth** o por **WiFi** (placas ESP32) y sigue escuchando con la pantalla apagada. También funciona con
 equipos de **CA2RXU** y **APRS LoRa+ (EA7JRS)**: busca los de tu red WiFi, y puede mandar balizas a mano o automáticas con el
-GPS del equipo o el del móvil.
+GPS del equipo o el del móvil. Está en español y en inglés.
 
 **[Descargar el APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (versiones «App …», en beta) · [Guía de la app](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) ·
 [Usarla en Chrome sin instalar](https://sqtactical.github.io/Chirptenna-APRS/app/)
@@ -94,7 +94,7 @@ GPS del equipo o el del móvil.
 |---|---|---|
 | nRF52840 | [PDF](manual/manual.pdf) | [PDF](manual/manual-en.pdf) |
 | ESP32 (WiFi e iGate) | [PDF](manual/manual-esp32.pdf) | [PDF](manual/manual-esp32-en.pdf) |
-| App para Android | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) | — |
+| App para Android | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/help.html) |
 
 ## Funciones
 

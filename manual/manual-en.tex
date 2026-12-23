@@ -1111,23 +1111,23 @@ The app is \textbf{in testing (beta)}: it may change and have bugs. If you find 
         Play): allow installing from that source. It needs Android 8 or later with Bluetooth LE.
   \item When you open it, allow \textbf{nearby devices} and \textbf{notifications}. Without
         notifications there's no SOS alert with the phone locked.
-  \item Tap \boton{Conectar} (top right) and pick your \emph{Chirptenna APRS-XXXX}. From then on it
+  \item Tap \boton{Connect} (top right) and pick your \emph{Chirptenna APRS-XXXX}. From then on it
         connects by itself. \web{KISS TNC over Bluetooth} does not need to be ticked.
 \end{enumerate}
 Over WiFi it only connects to ESP32 boards (see their manual); these boards use Bluetooth.
 
 While listening, Android shows a persistent "Chirptenna APRS" notification with a
-\emph{Desconectar} button. If your phone closes background apps (Xiaomi, Samsung, Huawei…), turn off
+\emph{Disconnect} button. If your phone closes background apps (Xiaomi, Samsung, Huawei…), turn off
 its battery optimisation: \emph{Settings → Apps → Chirptenna APRS → Battery → Unrestricted}.
 
 \subsection{What it has}
 \begin{itemize}
-  \item \textbf{Chat} with each callsign, showing \emph{enviado} (sent) and \emph{recibido}
-        (received, when the other side's ack arrives), and the \emph{General} channel of bulletins,
+  \item \textbf{Chat} with each callsign, showing \emph{sent} and \emph{received}
+        (when the other side's ack arrives), and the \emph{General} channel of bulletins,
         without acks.
-  \item \textbf{Map} with each station's track, \textbf{Oídos} (heard list) and \textbf{Raw}, the
+  \item \textbf{Map} with each station's track, \textbf{Heard} and \textbf{Raw}, the
         packets as they are (RX in blue, TX in gold).
-  \item \textbf{Config}: device status, quick settings and the connection. The \boton{Baliza} button
+  \item \textbf{Config}: device status, quick settings and the connection. The \boton{Beacon} button
         in the header sends a beacon from any tab.
   \item \textbf{SOS alert} with siren, distance and bearing, also with the phone locked.
   \item It also works with \textbf{other LoRa APRS firmwares} (CA2RXU, EA7JRS's APRS LoRa+) through
@@ -1142,9 +1142,9 @@ closes it, it won't sound. It's a help: the alert that counts is the device's ow
 
 \subsection{The app guide}
 The app changes faster than the firmware, so its manual goes with it: in the app,
-\emph{Config → App → Guía de la app}, or on the web (in Spanish, like the app):
+\emph{Config → App → App guide}, or on the web. The app is in English and Spanish:
 \begin{center}
-\href{https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html}{\texttt{sqtactical.github.io/Chirptenna-APRS/app/ayuda.html}}
+\href{https://sqtactical.github.io/Chirptenna-APRS/app/help.html}{\texttt{sqtactical.github.io/Chirptenna-APRS/app/help.html}}
 \end{center}
 It covers each tab, messages and acks, the General channel, the SOS alert, use with other firmwares,
 permissions and common problems.

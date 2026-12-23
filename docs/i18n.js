@@ -70,7 +70,9 @@ const I18N = (() => {
       try { localStorage.setItem(CLAVE, sel.value); } catch { /* sin almacenamiento */ }
       const u = new URL(location.href);
       u.searchParams.delete('lang');
-      location.href = u;
+      // La app lleva la pestaña en el #: asignar location.href no recargaría
+      history.replaceState(null, '', u);
+      location.reload();
     };
   }
 

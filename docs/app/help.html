@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later
+     Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
+     Guía de la app en inglés: la misma que ayuda.html, con los mismos id -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>App guide · Chirptenna APRS</title>
+<meta name="description" content="Guide to the Chirptenna APRS app for Android: connecting, chat, map, SOS and use with other firmwares (CA2RXU, APRS LoRa+).">
+<meta name="theme-color" content="#14163a">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
+<style>
+  :root { --bg: #0e1022; --card: #171a33; --line: #2c3157; --ink: #e9ebfa; --muted: #a2a8cc; --accent: #e0b84f; --rx: #8ab4ff; --red: #ef6f6f; }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top));
+           padding: env(safe-area-inset-top) 12px 0; background: #14163a; }
+  header a.back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; color: var(--ink); text-decoration: none; font-size: 22px; }
+  header b { font-size: 17px; flex: 1; }
+  header a.lang { font-size: 13px; padding: 10px 4px; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px 16px 60px; }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--accent); }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  p, li { color: var(--ink); }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); }
+  code, kbd { font: 13px ui-monospace, "JetBrains Mono", Consolas, monospace; background: #12152b; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+  .ui { font-weight: 600; }
+  nav.toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 14px 0; }
+  nav.toc a { display: block; padding: 9px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 14px; }
+  .box { margin: 12px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+  .box.tip { border-color: #2f6b3a; background: #16261b; }
+  .box.warn { border-color: #6b5520; background: #2a2414; }
+  .box.danger { border-color: #7a2a26; background: #2a1414; }
+  .box > b:first-child { display: block; margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 600; width: 34%; }
+  .chip { display: inline-block; padding: 0 7px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #0e1022; }
+  .chip.rx { background: var(--rx); } .chip.tx { background: var(--accent); }
+  ol li, ul li { margin: 3px 0; }
+  details { margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  details summary { cursor: pointer; font-weight: 600; }
+  footer { margin-top: 36px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html#cfg" data-back aria-label="Back to the app">‹</a>
+  <b>App guide</b>
+  <a class="lang" href="ayuda.html" hreflang="es" data-lang>Español</a>
+</header>
+<main>
+<h1>Chirptenna APRS app guide</h1>
+<p class="muted">The app turns your phone into the device's big screen: chat, map with trails, heard stations, raw packets and an SOS alert that sounds with the phone in your pocket. It works with Chirptenna and, as a TNC app, with other LoRa APRS firmwares.</p>
+
+<nav class="toc" aria-label="Contents">
+  <a href="#instalar">Installing it</a>
+  <a href="#conectar">Connecting</a>
+  <a href="#pestanas">The tabs</a>
+  <a href="#baliza">Beacon now</a>
+  <a href="#mensajes">Messages and acks</a>
+  <a href="#general">The General channel</a>
+  <a href="#sos">When an SOS arrives</a>
+  <a href="#otros">Other firmwares</a>
+  <a href="#permisos">Permissions and battery</a>
+  <a href="#problemas">Troubleshooting</a>
+</nav>
+
+<div class="box warn"><b>Test version (beta)</b>It may change and have bugs. If you find one, open an <a href="https://github.com/sqtactical/Chirptenna-APRS/issues">issue on GitHub</a> with your phone model, Android version and device (board and firmware).</div>
+<div class="box"><b>Language</b>The app starts in your phone's language if it is English or Spanish. To change it: <span class="ui">Config → App → Language</span>. If the device is connected, it disconnects and the app reloads.</div>
+
+<!-- ======================================================== -->
+<h2 id="instalar">Installing it</h2>
+<ol>
+  <li>Download the <code>.apk</code> of the latest “App…” release from <a href="https://github.com/sqtactical/Chirptenna-APRS/releases">github.com/sqtactical/Chirptenna-APRS/releases</a>.</li>
+  <li>Open it. Android warns that it comes from an <b>unknown source</b> (it is not from Google Play): allow installing from that source. Play Protect may ask too.</li>
+  <li>You need Android 8 or later with Bluetooth LE.</li>
+</ol>
+<p>New versions install over the old one and keep your messages, stations and settings.</p>
+<p>There is also a web version, for Chrome or Edge on a computer or on Android: <a href="https://sqtactical.github.io/Chirptenna-APRS/app/">sqtactical.github.io/Chirptenna-APRS/app</a>. It does the same over Bluetooth, but it does not keep listening with the screen off and cannot connect to a TNC over TCP.</p>
+
+<!-- ======================================================== -->
+<h2 id="conectar">Connecting</h2>
+<h3>Over Bluetooth</h3>
+<p>Tap <span class="ui">Connect</span> (top right) and choose the device: <em>Chirptenna APRS-XXXX</em> or whatever your tracker is called. From then on it connects by itself when you open the app, and reconnects if the link drops (<span class="ui">Config → App → Reconnect if it drops</span>). With Chirptenna you do not need the KISS TNC over Bluetooth to be on.</p>
+<p>While connected, Android shows a <b>permanent notification</b>, “Chirptenna APRS”, with a <em>Disconnect</em> button: it is what keeps the app listening with the screen off. The phone's Back button does not close the app, it only sends it to the background. To stop listening, disconnect.</p>
+
+<h3>Over WiFi</h3>
+<p>There are two ways in <span class="ui">Config → Connection → WiFi</span>:</p>
+<table>
+  <tr><th>Option</th><th>What for</th></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>ESP32 boards running Chirptenna. The device and the phone on the same network and, on the device's web page, <em>HTTP API</em> ticked. Enter the device's IP (if you connect over Bluetooth first, the app picks it up by itself) and the API key, if it has one. It works just like Bluetooth.</td></tr>
+  <tr><td>TNC over TCP</td><td>Any device with a KISS or TNC2 TNC on the network: CA2RXU and APRS LoRa+ iGates, the APRS LoRa+ tracker or Chirptenna's KISS over TCP on ESP32. Enter the IP, the port (8001 on iGates) and the format (KISS or TNC2, the same as on the device). See <a href="#otros">Other firmwares</a>.</td></tr>
+</table>
+<div class="box tip"><b>Enter the IP, not the name</b>Android usually does not resolve <code>.local</code> names (such as <code>igate-EA1ABC.local</code>). The IP is shown on the device's screen or web page, or in your router's device list. If the device is in access point mode (no home network), it is usually <code>192.168.4.1</code> and the phone must be connected to its WiFi.</div>
+
+<!-- ======================================================== -->
+<h2 id="pestanas">The tabs</h2>
+<p>The header, always visible, shows your callsign, the connected device, the <span class="ui">Beacon</span> button and the connection status.</p>
+<table>
+  <tr><th>Tab</th><th>What it has</th></tr>
+  <tr><td>Chat</td><td>Conversations with each callsign and the <em>General</em> channel. Type a callsign at the top to start a new one. Below each conversation there are quick replies (the device's own, if it has them).</td></tr>
+  <tr><td>Map</td><td>Stations with their icon, the path of those that move (<em>Trails</em>) and the <em>Moving only</em> filter. Tap one for its details: distance, bearing, signal, how it arrived and a button to write to it. Maps need internet; everything else works without it.</td></tr>
+  <tr><td>Heard</td><td>Every station heard, sorted by last heard, distance, signal or callsign.</td></tr>
+  <tr><td>Raw</td><td>The packets as they are, with filters and pause. <span class="chip rx">RX</span> is what was received, in blue, with the signal (dBm and SNR); <span class="chip tx">TX</span> is what was transmitted, in gold, with who sent it: the device, a message of yours, the app… <em>Log</em> shows notices from the app and the device.</td></tr>
+  <tr><td>Config</td><td>The device's status (battery, GPS, channel, packets…), <span class="ui">Beacon now</span>, the quick settings (callsign, mode, comment, symbol, frequency, path, power…), the connection and the app's own settings: notifications, siren, reconnection, language, exporting or deleting data, and this guide. <em>More settings</em> opens the device's configuration web page.</td></tr>
+</table>
+
+<!-- ======================================================== -->
+<h2 id="baliza">Beacon now</h2>
+<p>The <span class="ui">Beacon</span> button in the header sends your position at that moment, from any tab. When you tap it, it fills in and says <em>Sent</em>. It does the same as the big button in <span class="ui">Config</span>.</p>
+<ul>
+  <li><b>Gold:</b> ready to send.</li>
+  <li><b>Grey and dimmed:</b> not connected.</li>
+  <li><b>With other firmwares</b> (CA2RXU, APRS LoRa+) the app builds the beacon: your callsign, the device's GPS position (if it sends it over NMEA) or the phone's at that moment (it may take a few seconds; if it cannot get one, it does not send the beacon and says so), and the symbol, comment and path from <span class="ui">Config → Connection</span>. The device only transmits it, and the app tells you which position it used. If the phone does not travel with the device, choose <span class="ui">Beacon position → Device only</span>: otherwise the beacon would place the device wherever you are. If you use an iGate's same callsign, turn on <em>Accept own frames</em> on it. Over TCP the app only knows that the device received the beacon: an iGate with LoRa transmission off, or without that option, drops it without telling you.</li>
+  <li><b>Automatic</b>, also with other firmwares: in <span class="ui">Config → Connection → Automatic beacon</span> (off by default). <em>When moving</em> sends one every 2 minutes at 90 km/h, every 10 on foot, sooner if you turn and every 30 minutes when stopped; or choose a fixed interval. It lets the phone act as the GPS of a device that has none. It keeps going with the screen off while the app is connected, and uses more battery. Without a good position (200 m or better) it sends nothing. Do not use it if the device already sends its own beacons with the same callsign.</li>
+</ul>
+
+<!-- ======================================================== -->
+<h2 id="mensajes">Messages and acks</h2>
+<p>In APRS, messages go from one callsign to another and carry a number at the end (<code>:EA1ABC-7 :Hello{12</code>). The receiver replies with an <b>ack</b> (acknowledgement) with the same number (<code>:EA5JSQ-7 :ack12</code>). This is part of the APRS standard, not something of Chirptenna's: APRSdroid, CA2RXU and APRS LoRa+ trackers, and Yaesu and Kenwood radios reply too.</p>
+<table>
+  <tr><th>Status</th><th>What it means</th></tr>
+  <tr><td>sent</td><td>It went out on the air. The device repeats it after 30, 60 and 120 seconds until the ack arrives.</td></tr>
+  <tr><td>✓✓ received</td><td>Your device heard the recipient's ack: their device got it.</td></tr>
+  <tr><td>✖ no ack</td><td>After the retries and a few minutes' wait (9 in total) no ack has arrived. The message may not have reached them, their ack may not be reaching you, or their device may not support messages (some trackers only beacon).</td></tr>
+  <tr><td>rejected</td><td>They received it, but their device does not accept it (<code>rej</code>).</td></tr>
+  <tr><td>✖ not sent</td><td>It never went out: the device disconnected or could not transmit it.</td></tr>
+</table>
+<p class="muted">An iGate or a digipeater only passes messages and acks on; it does not answer them. In Raw you will see the copies of your message that digis repeat (with <code>*</code> after the digi in the path): they are not retries.</p>
+
+<!-- ======================================================== -->
+<h2 id="general">The General channel</h2>
+<p><em>General</em> uses <b>bulletins</b> (<code>BLN0</code>): everyone in range sees them, but <b>nobody confirms they arrived</b>, so it only says <em>sent</em>. It is good for announcements and saying hello, not for something that must get through.</p>
+<div class="box warn"><b>Do not ask for help on General</b>That is what the device's SOS is for: see its manual.</div>
+
+<!-- ======================================================== -->
+<h2 id="sos">When an SOS arrives</h2>
+<p>The app alerts you to any SOS the device hears (and, with other firmwares, to APRS emergency packets). A <b>red window</b> appears with the callsign, when it was heard, how many alerts so far, which digi it came through, the <b>distance and bearing</b> from your position, the locator, the <b>latitude and longitude</b>, and the signal.</p>
+<p>A <b>siren</b> sounds and the phone <b>vibrates</b> until you tap <span class="ui">Seen</span>. The other buttons: <span class="ui">Show on map</span>, <span class="ui">Message</span> and <span class="ui">Copy position</span>. With the phone locked you get a <b>top-priority notification</b> (<em>SOS received</em> channel); tapping it opens the window.</p>
+<p>Afterwards, a <b>red strip</b> below the header reminds you for 30 minutes, the station blinks red on the map and carries the SOS tag in Heard. If it is still being heard 10 minutes after you marked it as seen, it alerts you again.</p>
+<div class="box tip"><b>Make sure it always sounds</b>In Android's notification settings, let the <em>SOS received</em> channel sound in <em>Do Not Disturb</em> too. The siren can be turned off in <span class="ui">Config → App</span>; the alert cannot.</div>
+<div class="box danger"><b>It is an aid, not an emergency system</b>The app only alerts you while it is connected to the device. If the connection drops or Android closes the app, it stays silent. The alert that counts is the device's own. In a real emergency, call <b>112</b> or your local emergency number.</div>
+
+<!-- ======================================================== -->
+<h2 id="otros">Other firmwares (CA2RXU, APRS LoRa+…)</h2>
+<p>The app also works with devices that do not run Chirptenna, through their <b>TNC</b>: over Bluetooth LE, or over TCP on the WiFi network. When it connects it works out what the device is and shows it below your callsign: <em>TNC KISS</em>, <em>TNC2</em> or <em>APRS LoRa+ · TNC KISS</em>.</p>
+
+<h3>What to set up on the device</h3>
+<table>
+  <tr><th>Device</th><th>On its configuration web page</th></tr>
+  <tr><td>CA2RXU tracker</td><td>Bluetooth on, in <b>BLE</b> mode (original ESP32 boards come set to classic Bluetooth, which the app does not use) and preferably with <b>KISS</b>. It has no TNC over WiFi: Bluetooth only.</td></tr>
+  <tr><td>APRS LoRa+ tracker</td><td>Bluetooth LE with KISS or TNC2; the app detects it by itself. Over WiFi, <b>KISS over WiFi → KISS server</b> (<em>KISS por WiFi → Servidor KISS</em>) turned on on its web page (off by default), port 8001 and <b>KISS</b> format in the app: it has no TNC2 over TCP. If you fill in the allowed addresses (<em>Direcciones permitidas</em>), include the phone's IP. It only works in the APRS modes. The tracker itself acks messages to its callsign.</td></tr>
+  <tr><td>CA2RXU or APRS LoRa+ iGate</td><td><b>TNC server on</b> (on APRS LoRa+, the TCP server, <em>Servidor TCP</em>; it is off by default and does not work in power-saving mode), port 8001 and the format (KISS or TNC2). To transmit, the iGate's LoRa transmission on. To also receive what arrives <b>over the internet</b> (messages from aprs.fi, APRSdroid…), turn on <b>Enable APRS Bridge</b> (on APRS LoRa+, <em>Puente TNC ↔ APRS-IS</em>): without it, the iGate only passes the app what it hears over the radio. If you use the <b>same callsign as the iGate</b> in the app, also turn on <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>), or the iGate will not transmit what you send. The iGate itself acks messages to its callsign.</td></tr>
+</table>
+
+<p>Over WiFi, <span class="ui">Config → Connection → WiFi → Search the network</span> finds the devices and fills in the IP, port and format: Chirptenna ESP32 devices with the HTTP API on, CA2RXU and APRS LoRa+ iGates with the TNC server on and set to KISS, and the APRS LoRa+ tracker with its KISS server. With TNC2 they do not announce themselves: enter the IP by hand. The phone must be on the same network.</p>
+
+<h3>What the app does with them</h3>
+<p>With a TNC the app only passes packets, so it does itself what the device does with Chirptenna:</p>
+<ul>
+  <li>In <span class="ui">Config → Connection</span> enter <b>your callsign</b> (with SSID), the path, and the beacon's symbol and comment. Without a callsign you only listen. Use the same one as the device so that its beacons set your position.</li>
+  <li>It sends the acks for the messages you receive and retries yours until the ack arrives. Leave it connected meanwhile.</li>
+  <li>Chat, General, Map, Heard, Raw and the SOS alert work the same. Raw does not show the signal: the TNC does not provide it. Beacons sent by the device itself appear as <span class="chip tx">TX</span> <em>the device</em>.</li>
+  <li>Your position, for distances and the beacon: the one in the device's NMEA or its last beacon, if it passes them to the app. The CA2RXU tracker sends NMEA over Bluetooth if you turn on <b>Send GPS NMEA sentences</b> on its web page (off by default). The APRS LoRa+ one does not give its GPS to this app.</li>
+</ul>
+<p>What only Chirptenna can do is marked <b>feature not supported</b>: status and battery, <span class="ui">Restart</span> and the quick settings. Change those on the device's own web page or menu. <span class="ui">Beacon now</span> does work: the app builds it (see <a href="#baliza">Beacon now</a>).</p>
+<div class="box tip"><b>With an iGate, use another SSID</b>The iGate does not transmit packets carrying its own callsign (unless its settings allow it). In the app, enter your callsign with a different SSID, for example <code>-7</code> if the iGate is <code>-10</code>.</div>
+<p>Messages for another SSID of your callsign (the iGate's own, for example <code>EA1ABC-10</code> if you are <code>EA1ABC-7</code>) also appear in the chat, with “to EA1ABC-10”. Those are acked by the iGate itself, not by the app.</p>
+<p class="muted">If the device also acks the messages to your callsign (this happens if both use the same one), the other person will get two acks. To avoid it, turn on <span class="ui">The device already acks messages</span> in <span class="ui">Config → Connection</span>. With different callsigns leave it off, or nobody will ack yours.</p>
+
+<!-- ======================================================== -->
+<h2 id="permisos">Permissions and battery</h2>
+<table>
+  <tr><th>Permission</th><th>What for</th></tr>
+  <tr><td>Nearby devices</td><td>Finding and connecting to the device over Bluetooth. From <b>Android 17</b>, also for talking to devices on the local network over WiFi: without it the connection does not answer.</td></tr>
+  <tr><td>Location</td><td>Only for the beacon with other firmwares and for distances, when the device does not give its position. It is requested with the first beacon or when you turn on the automatic one; choose <em>precise</em> and <em>while using the app</em>.</td></tr>
+  <tr><td>Notifications</td><td>The permanent notification while it listens, and the message and SOS alerts. Without them there is no SOS alert with the phone locked.</td></tr>
+</table>
+<p>If you denied them, turn them on in <span class="ui">Settings → Apps → Chirptenna APRS → Permissions</span>.</p>
+<div class="box tip"><b>Keep Android from closing it</b>Some phones (Xiaomi, Samsung, Huawei…) close background apps to save battery. In <span class="ui">Settings → Apps → Chirptenna APRS → Battery</span>, choose <em>Unrestricted</em>.</div>
+
+<!-- ======================================================== -->
+<h2 id="problemas">Troubleshooting</h2>
+<details><summary>The device does not show up when searching over Bluetooth</summary>
+  <p>Check that the device's Bluetooth is on and in <b>BLE</b> mode (not classic), that it is not connected to another phone or to the web page, and that the app has the nearby devices permission. Move closer and search again.</p></details>
+<details><summary>Over WiFi it says “no answer” or “Could not connect”</summary>
+  <ul>
+    <li>The phone and the device on the <b>same WiFi network</b>.</li>
+    <li>The <b>IP</b>, not the <code>.local</code> name.</li>
+    <li>On Android 17, the <b>nearby devices</b> permission granted.</li>
+    <li>With TNC over TCP: the device's <b>TNC server</b> on and the right port (8001 on iGates). With Chirptenna: <em>HTTP API</em> ticked.</li>
+  </ul></details>
+<details><summary>It says “Connected”, but nothing arrives</summary>
+  <p>With a TNC this is normal at first: the device only sends what it hears, and an iGate sends nothing until it hears a packet. If it is still empty after a while, check that the format (KISS or TNC2) is the same in the app and on the device.</p></details>
+<details><summary>Someone sends a message to my iGate and it does not appear in the app</summary>
+  <ul>
+    <li>If it arrives <b>over the internet</b> (from aprs.fi, APRSdroid over the internet…), the iGate only passes it to the app with <b>Enable APRS Bridge</b> (<em>Puente TNC ↔ APRS-IS</em> on APRS LoRa+) turned on in its TNC settings. What it hears over the radio is always passed on.</li>
+    <li>The app shows messages for <b>your callsign</b> and for its other SSIDs (the iGate's). If it is for another callsign, it only appears in Raw.</li>
+    <li>Check in <b>Raw</b> whether the packet arrives: if it is there and not in the chat, check your callsign in <span class="ui">Config → Connection</span>.</li>
+  </ul></details>
+<details><summary>My messages go out, but stay at “no ack”</summary>
+  <p>Check in Raw whether your message goes out (<span class="chip tx">TX</span>) and whether any <code>ack</code> arrives (<span class="chip rx">RX</span>). If the other end does not answer, the message may not be reaching them, their ack may not be reaching you (farther away, no digi in between) or their device may not support messages. With an iGate, check the SSID (see <a href="#otros">Other firmwares</a>).</p></details>
+<details><summary>It says “feature not supported”</summary>
+  <p>You are connected to another firmware. The app works as a screen and chat, and sends the beacon, but the device's status and settings are handled from its own web page or menu.</p></details>
+<details><summary>It disconnects with the screen off</summary>
+  <p>Turn off battery optimisation for the app (see <a href="#permisos">Permissions and battery</a>) and leave <em>Reconnect if it drops</em> on.</p></details>
+
+<footer>
+  Chirptenna APRS is free software (AGPL-3.0). Firmware manuals, source code and releases at <a href="https://github.com/sqtactical/Chirptenna-APRS">github.com/sqtactical/Chirptenna-APRS</a>.
+  <p><a href="index.html#cfg" data-back>‹ Back to the app</a></p>
+</footer>
+</main>
+<script>
+  const $lang = document.querySelector('[data-lang]');
+  // Si se llegó desde la app, «volver» regresa a ella sin recargarla
+  for (const a of document.querySelectorAll('[data-back]')) a.addEventListener('click', (e) => {
+    if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+  // La guía en el otro idioma ocupa el sitio de esta: «volver» sigue llevando a la app
+  $lang.addEventListener('click', (e) => { e.preventDefault(); location.replace($lang.href + location.hash); });
+</script>
+</body>
+</html>

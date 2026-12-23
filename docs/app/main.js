@@ -11,6 +11,17 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const now = () => Date.now();
+// Idioma: T() y el catálogo, en ../i18n.js e idiomas.js. El castellano es el texto fuente y la clave.
+const EN = I18N.lang === 'en';
+// Fechas y horas al estilo del móvil si va en el mismo idioma que la app
+const LOC = (navigator.language || '').toLowerCase().startsWith(I18N.lang) ? navigator.language : EN ? 'en-GB' : 'es';
+const dec = (s) => (EN ? String(s) : String(s).replace('.', ','));
+const viaTxt = (v) => (v ? T('vía {0}', v) : T('directo'));
+// Errores que vienen de los plugins nativos (en castellano) o del sistema (se dejan como están)
+function errTxt(e) {
+  const s = e?.message || String(e), m = /^sin respuesta de (\S+) \(¿misma red WiFi, servidor TNC activado\?\)$/.exec(s);
+  return m ? T('sin respuesta de {0} (¿misma red WiFi, servidor TNC activado?)', m[1]) : T(s);
+}
 
 const NUS = {
   service: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
@@ -25,7 +36,7 @@ const KISS = {
 };
 // Servicio de control de APRS LoRa+ (EA7JRS): solo para reconocerlo, la app no lo usa
 const LORAPLUS = '4c6f5261-2b00-4ea7-a000-000000000001';
-const NO_COMPAT = 'Característica no compatible con este firmware';
+const NO_COMPAT = T('Característica no compatible con este firmware');
 const TOCALL = 'APZCHT';
 const MAX_RAW = 500, MAX_TRACK = 400, TRACK_KEEP_MS = 48 * 3600e3;
 // El firmware reenvía a los 30, 60 y 120 s y espera 4 min más: sin acuse en 9 min, no llegó
@@ -34,7 +45,7 @@ const ACK_TIMEOUT_MS = 9 * 60e3;
 const GENERAL = '#GENERAL', BLN = 'BLN0';
 // El mismo SOS vuelve a avisar si ya lo diste por visto hace más de 10 min (como el firmware)
 const SOS_REALERT_MS = 10 * 60e3, SOS_BAR_MS = 30 * 60e3;
-const QUICK_DEFAULT = ['QRV', 'Recibido', '73', 'Llego en 10 min', 'Me copias?'];
+const QUICK_DEFAULT = ['QRV', T('Recibido'), '73', T('Llego en 10 min'), T('Me copias?')];
 
 // ------------------------------------------------------------------ datos guardados
 const KEYS = ['msgs', 'stations', 'raw', 'read', 'prefs', 'sos'];
@@ -53,11 +64,13 @@ const store = {
   _t: null,
   save() {
     clearTimeout(this._t);
-    this._t = setTimeout(() => {
-      for (const k of KEYS) {
-        try { localStorage.setItem('ca.' + k, JSON.stringify(this[k])); } catch (e) { console.warn('guardar', k, e); }
-      }
-    }, 800);
+    this._t = setTimeout(() => this.flush(), 800);
+  },
+  flush() {
+    clearTimeout(this._t);
+    for (const k of KEYS) {
+      try { localStorage.setItem('ca.' + k, JSON.stringify(this[k])); } catch (e) { console.warn('guardar', k, e); }
+    }
   },
 };
 
@@ -126,7 +139,7 @@ function pickProto(list) {
   if (r) r.fw = r.proto === 'chirp' ? 'Chirptenna' : f(LORAPLUS) ? 'APRS LoRa+' : '';
   return r;
 }
-const NO_SVC = 'el equipo no ofrece Chirptenna, TNC KISS ni TNC2 por Bluetooth LE (¿Bluetooth clásico?)';
+const NO_SVC = T('el equipo no ofrece Chirptenna, TNC KISS ni TNC2 por Bluetooth LE (¿Bluetooth clásico?)');
 
 const webBle = {
   dev: null, w: null, n: null, h: null,
@@ -168,6 +181,9 @@ const nativeBle = {
   async init() {
     if (this.inited) return;
     await ChirpNative.BleClient.initialize({ androidNeverForLocation: true });
+    await ChirpNative.BleClient.setDisplayStrings({
+      scanning: T('Buscando equipos…'), cancel: T('Cancelar'), availableDevices: T('Equipos Chirptenna'), noDeviceFound: T('No aparece ningún equipo'),
+    }).catch(() => {});
     this.inited = true;
   },
   async pick() {
@@ -209,7 +225,7 @@ const nativeBle = {
 async function localNet() {
   if (!NATIVE || !window.ChirpNative?.TcpSocket) return;
   const r = await ChirpNative.TcpSocket.localNetwork().catch(() => ({ granted: true }));
-  if (!r.granted) throw new Error('Android no deja a la app usar la red local: permite «Dispositivos cercanos» en Ajustes → Apps → Chirptenna APRS → Permisos');
+  if (!r.granted) throw new Error(T('Android no deja a la app usar la red local: permite «Dispositivos cercanos» en Ajustes → Apps → Chirptenna APRS → Permisos'));
 }
 
 const wifiWs = {
@@ -217,7 +233,7 @@ const wifiWs = {
   available: () => NATIVE || location.protocol === 'http:',
   async pick() {
     const host = (store.prefs.wifiHost || '').trim();
-    if (!host) throw new Error('pon la IP del equipo en Config → Conexión');
+    if (!host) throw new Error(T('pon la IP del equipo en Config → Conexión'));
     return { host, key: store.prefs.wifiKey || '' };
   },
   async open(d, onData, onDrop) {
@@ -235,7 +251,7 @@ const wifiWs = {
         clearTimeout(tm);
         if (this.ws === ws) this.ws = null;
         if (opened) onDrop();
-        else reject(new Error(`sin respuesta de ${h} (¿misma red WiFi, API HTTP activada, clave?)`));
+        else reject(new Error(T('sin respuesta de {0} (¿misma red WiFi, API HTTP activada, clave?)', h)));
       };
       ws.onerror = () => {};
     });
@@ -256,22 +272,22 @@ const tcpSock = {
   available: () => NATIVE && !!window.ChirpNative?.TcpSocket,
   async pick() {
     const host = (store.prefs.wifiHost || '').trim().replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
-    if (!host) throw new Error('pon la IP del equipo en Config → Conexión');
+    if (!host) throw new Error(T('pon la IP del equipo en Config → Conexión'));
     const m = /^(.*):(\d+)$/.exec(host);
     return { host: m ? m[1] : host, port: m ? +m[2] : +store.prefs.tcpPort || 8001, proto: store.prefs.tcpProto === 'tnc2' ? 'tnc2' : 'kiss' };
   },
   async open(d, onData, onDrop) {
-    const T = ChirpNative.TcpSocket;
+    const S = ChirpNative.TcpSocket;
     await localNet();
     for (const l of this.lst) l.remove?.();
     this.lst = [
-      await T.addListener('data', (e) => onData(b64.dec(e.data))),
-      await T.addListener('close', () => { if (this.up) { this.up = false; onDrop(); } }),
+      await S.addListener('data', (e) => onData(b64.dec(e.data))),
+      await S.addListener('close', () => { if (this.up) { this.up = false; onDrop(); } }),
     ];
-    await T.connect({ host: d.host, port: d.port, timeout: 8000 });
+    await S.connect({ host: d.host, port: d.port, timeout: 8000 });
     this.up = true;
-    raw.add('log', `Conectada al TNC ${d.host}:${d.port} (${d.proto === 'kiss' ? 'KISS' : 'TNC2'}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa en el iGate «Enable APRS Bridge» (CA2RXU) o «Puente TNC ↔ APRS-IS» (APRS LoRa+).`);
-    raw.add('log', 'Para que un iGate transmita tus mensajes y balizas, activa en su web la transmisión LoRa y, si usas su mismo indicativo, «Accept own frames» («Aceptar mis propios paquetes»). Las dos vienen apagadas y el iGate no avisa de lo que descarta.');
+    raw.add('log', T('Conectada al TNC {0} ({1}). Llegará lo que oiga el equipo por radio; un iGate no manda nada hasta que oye un paquete. Para que lleguen también los mensajes de internet, activa en el iGate «Enable APRS Bridge» (CA2RXU) o «Puente TNC ↔ APRS-IS» (APRS LoRa+).', `${d.host}:${d.port}`, d.proto === 'kiss' ? 'KISS' : 'TNC2'));
+    raw.add('log', T('Para que un iGate transmita tus mensajes y balizas, activa en su web la transmisión LoRa y, si usas su mismo indicativo, «Accept own frames» («Aceptar mis propios paquetes»). Las dos vienen apagadas y el iGate no avisa de lo que descarta.'));
     return { chunk: 4096, proto: d.proto, fw: '', name: `${d.host}:${d.port}` };
   },
   write(chunk) { return ChirpNative.TcpSocket.write({ data: b64.enc(chunk) }); },
@@ -292,16 +308,16 @@ const link = {
     this.useVia();
     if (!this.t.available()) {
       return toast(this.t === tcpSock
-        ? 'El TNC por TCP solo funciona en la app para Android.'
+        ? T('El TNC por TCP solo funciona en la app para Android.')
         : this.t === wifiWs
-        ? 'Por WiFi solo funciona en la app para Android: el navegador no deja abrir ws:// desde una web https.'
-        : 'Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.', true);
+        ? T('Por WiFi solo funciona en la app para Android: el navegador no deja abrir ws:// desde una web https.')
+        : T('Este navegador no tiene Web Bluetooth. Usa Chrome en Android (o en el ordenador), o la app para Android.'), true);
     }
     sos.unlockAudio();  // el sonido del SOS necesita un toque previo del usuario
     try {
       this.dev = await this.t.pick();
     } catch (e) {
-      if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast('No se pudo conectar: ' + e.message, true);
+      if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast(T('No se pudo conectar: {0}', errTxt(e)), true);
       return;
     }
     if (NATIVE && this.t === nativeBle) { store.prefs.lastDev = this.dev; store.save(); }
@@ -326,7 +342,7 @@ const link = {
   },
 
   async open() {
-    ui.conn('busy', 'Conectando…');
+    ui.conn('busy', T('Conectando…'));
     const dec = new TextDecoder();
     let buf = '';
     try {
@@ -345,8 +361,8 @@ const link = {
       Object.assign(this, { chunk: r.chunk, proto: r.proto, fw: r.fw || '', name: r.name || '' });
       kiss.reset();
       if (r.proto !== 'chirp' && !tnc.call()) {
-        raw.add('log', 'Falta tu indicativo (Config → Conexión → «Tu indicativo»): sin él la app no sabe qué mensajes son para ti y no los enseña en el chat.');
-        toast('Pon tu indicativo en Config → Conexión para ver tus mensajes', true);
+        raw.add('log', T('Falta tu indicativo (Config → Conexión → «Tu indicativo»): sin él la app no sabe qué mensajes son para ti y no los enseña en el chat.'));
+        toast(T('Pon tu indicativo en Config → Conexión para ver tus mensajes'), true);
       }
       if (this.proto !== 'chirp') { dev.hello = dev.config = dev.status = null; }
       ui.conn('on');
@@ -356,14 +372,14 @@ const link = {
     } catch (e) {
       ui.conn('off');
       if (this.wanted && store.prefs.auto && this.everUp) this.retry();
-      else { this.wanted = false; toast('No se pudo conectar: ' + e.message, true); }
+      else { this.wanted = false; toast(T('No se pudo conectar: {0}', errTxt(e)), true); }
     }
   },
 
   retryT: null,
   retry() {
     clearTimeout(this.retryT);
-    ui.conn('busy', 'Reconectando…');
+    ui.conn('busy', T('Reconectando…'));
     this.retryT = setTimeout(() => { if (this.wanted && !this.connected()) this.open(); }, 4000);
   },
 
@@ -421,8 +437,8 @@ const native = {
     const { LocalNotifications: N, App } = ChirpNative;
     // En el APK los avisos vienen activados (el permiso se pide al conectar el equipo)
     if (!store.prefs.nativeInit) { store.prefs.nativeInit = true; store.prefs.notify = true; store.save(); $('#optNotify').checked = true; }
-    await N.createChannel({ id: 'sos', name: 'SOS recibidos', description: 'Emergencias de otras estaciones', importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#FF0000' }).catch(() => {});
-    await N.createChannel({ id: 'msgs', name: 'Mensajes', description: 'Mensajes APRS para ti', importance: 4, visibility: 0, vibration: true }).catch(() => {});
+    await N.createChannel({ id: 'sos', name: T('SOS recibidos'), description: T('Emergencias de otras estaciones'), importance: 5, visibility: 1, vibration: true, lights: true, lightColor: '#FF0000' }).catch(() => {});
+    await N.createChannel({ id: 'msgs', name: T('Mensajes'), description: T('Mensajes APRS para ti'), importance: 4, visibility: 0, vibration: true }).catch(() => {});
     N.addListener('localNotificationActionPerformed', (a) => {
       const x = a.notification?.extra || {};
       if (x.sos) sos.show(x.sos);
@@ -455,11 +471,11 @@ const native = {
     try {
       if (on) {
         await F.requestPermissions().catch(() => {});
-        await F.createNotificationChannel({ id: 'link', name: 'Conexión con el equipo', description: 'Aviso fijo mientras la app escucha en segundo plano', importance: 2 }).catch(() => {});
+        await F.createNotificationChannel({ id: 'link', name: T('Conexión con el equipo'), description: T('Aviso fijo mientras la app escucha en segundo plano'), importance: 2 }).catch(() => {});
         await F.startForegroundService({
-          id: 1, title: 'Chirptenna APRS', body: type & 8 ? 'Conectada al equipo: escuchando y mandando tu baliza' : 'Conectada al equipo: escuchando mensajes y SOS',
+          id: 1, title: 'Chirptenna APRS', body: type & 8 ? T('Conectada al equipo: escuchando y mandando tu baliza') : T('Conectada al equipo: escuchando mensajes y SOS'),
           smallIcon: 'ic_stat_chirp', notificationChannelId: 'link', silent: true, serviceType: type,
-          buttons: [{ id: 1, title: 'Desconectar' }],
+          buttons: [{ id: 1, title: T('Desconectar') }],
         });
         F.removeAllListeners?.();
         F.addListener('buttonClicked', () => link.disconnect());
@@ -499,7 +515,7 @@ const dev = {
     clearInterval(this.pollT);
     if (!link.chirp()) {
       ui.devLine();
-      if (!tnc.call()) toast('Conectado como TNC. Pon tu indicativo en Config → Conexión para enviar mensajes.');
+      if (!tnc.call()) toast(T('Conectado como TNC. Pon tu indicativo en Config → Conexión para enviar mensajes.'));
       return;
     }
     await link.send({ cmd: 'hello' });
@@ -526,9 +542,9 @@ const dev = {
       case 'rx': onRx(m.pkt, m.rssi, m.snr); break;
       case 'tx': onTx(m.pkt, m.kind); break;
       case 'log': raw.add('log', m.msg); break;
-      case 'ok': if (m.msg !== 'raw' && m.msg !== 'mensaje' && m.msg !== 'message') toast('✔ ' + (m.msg || 'hecho')); break;
+      case 'ok': if (m.msg !== 'raw' && m.msg !== 'mensaje' && m.msg !== 'message') toast('✔ ' + T(m.msg || 'hecho')); break;
       case 'error':
-        toast('✖ ' + (m.msg || 'error'), true);
+        toast('✖ ' + T(m.msg || 'error'), true);
         if (m.msg === 'mensaje' || m.msg === 'message' || m.msg === 'raw') chat.failLast();
         break;
     }
@@ -561,7 +577,7 @@ const phone = {
   // Posición de ahora, para la baliza: la del seguimiento puede ser vieja o aproximada. Si el
   // GPS no la da (bajo techo), se prueba con la de las redes
   async fix() {
-    this.why = 'este móvil no da su posición a la app';
+    this.why = T('este móvil no da su posición a la app');
     if (!('geolocation' in navigator)) return null;
     const get = (o) => new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, o));
     let p;
@@ -569,8 +585,8 @@ const phone = {
       p = await get({ enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 })
         .catch((e) => { if (e.code === 1) throw e; return get({ enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }); });
     } catch (e) {
-      this.why = e.code === 1 ? 'la app no tiene permiso de ubicación (Ajustes → Apps → Chirptenna APRS → Permisos)'
-        : 'el móvil no ha dado su posición: mira que la ubicación esté encendida';
+      this.why = e.code === 1 ? T('la app no tiene permiso de ubicación (Ajustes → Apps → Chirptenna APRS → Permisos)')
+        : T('el móvil no ha dado su posición: mira que la ubicación esté encendida');
       return null;
     }
     const pos = this.set(p);
@@ -603,7 +619,7 @@ function onRx(pkt, rssi, snr) {
   // Con un TNC (CA2RXU, APRS LoRa+) el equipo pasa al móvil también lo que transmite él: sin
   // digi en el camino es suyo, se apunta como TX y su posición es la nuestra
   const own = mine && link.proto && !link.chirp() && !Aprs.via(p);
-  raw.add(own ? 'tx' : 'rx', pkt, own ? 'el equipo' : rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
+  raw.add(own ? 'tx' : 'rx', pkt, own ? T('el equipo') : rssi == null ? (link.proto === 'kiss' ? 'KISS' : 'TNC2') : `${Math.round(rssi)} dBm · SNR ${snr.toFixed(1)}`, !!p?.emergency);
   if (!p) return;
   if (p.msg && !own) chat.onPacket(p);
   // Con nuestro TOCALL es el eco de la baliza que montó la app: no es el GPS del equipo
@@ -638,8 +654,8 @@ function onRx(pkt, rssi, snr) {
 }
 
 function onTx(pkt, kind) {
-  raw.add('tx', pkt, kind === 'app' ? 'desde la app' : kind, kind === 'sos');
-  if (kind === 'sos') toast('🆘 Tu equipo está transmitiendo SOS', true);
+  raw.add('tx', pkt, kind === 'app' ? T('desde la app') : kind, kind === 'sos');
+  if (kind === 'sos') toast(T('🆘 Tu equipo está transmitiendo SOS'), true);
   if (kind === 'msg' || kind === 'raw' || kind === 'app') chat.onTx(Aprs.parse(pkt));
 }
 
@@ -768,14 +784,14 @@ const tnc = {
     let ok = false;
     if (link.proto === 'kiss') {
       const f = kiss.frame(pkt);
-      if (!f) { toast('Indicativo o path no válidos para AX.25', true); return false; }
+      if (!f) { toast(T('Indicativo o path no válidos para AX.25'), true); return false; }
       ok = await link.write(f);
     } else {
       // TNC2: por Bluetooth, un paquete por escritura; por TCP, una línea por paquete
       ok = await link.write(new TextEncoder().encode(link.t === tcpSock ? pkt + '\r\n' : pkt), true);
     }
     if (ok) onTx(pkt, 'app');
-    else raw.add('log', 'No se pudo enviar: ' + pkt);
+    else raw.add('log', T('No se pudo enviar: {0}', pkt));
     return ok;
   },
 
@@ -783,28 +799,28 @@ const tnc = {
   // con la posición del GPS del equipo si la manda por NMEA o, si no, la del móvil
   async beacon() {
     if (this.fixing) return false;  // ya hay una esperando la posición
-    if (!this.call()) { toast('Pon tu indicativo en Config → Conexión para mandar la baliza', true); return false; }
+    if (!this.call()) { toast(T('Pon tu indicativo en Config → Conexión para mandar la baliza'), true); return false; }
     let pos = this.gps && now() - this.gps.t < 120e3 ? this.gps : null;
     const own = !!pos;
     // «Solo la del equipo»: si el móvil no va con él, la suya pondría el equipo donde no está
     if (!pos && store.prefs.tncPos === 'dev') {
-      toast('Baliza no enviada: el equipo no ha dado su posición en los últimos 2 minutos (Config → Conexión → Posición de la baliza)', true);
+      toast(T('Baliza no enviada: el equipo no ha dado su posición en los últimos 2 minutos (Config → Conexión → Posición de la baliza)'), true);
       return false;
     }
     if (!pos) {
       this.fixing = true;
-      toast('Buscando la posición del móvil…');
+      toast(T('Buscando la posición del móvil…'));
       try { pos = await phone.fix(); } finally { this.fixing = false; }
-      if (!pos) { toast('Baliza no enviada: ' + phone.why, true); return false; }
-      if (!link.connected() || link.chirp()) { toast('Baliza no enviada: el equipo se ha desconectado', true); return false; }
+      if (!pos) { toast(T('Baliza no enviada: {0}', phone.why), true); return false; }
+      if (!link.connected() || link.chirp()) { toast(T('Baliza no enviada: el equipo se ha desconectado'), true); return false; }
     }
     const ok = await this.sendPos(pos);
     if (ok) {
-      const src = own ? 'la posición del equipo' : 'la posición del móvil';
+      const src = own ? T('la posición del equipo') : T('la posición del móvil');
       // Un iGate descarta sin avisar lo que no va a transmitir: por TCP solo se sabe que lo tiene
-      toast(link.t === tcpSock ? `Baliza entregada al equipo con ${src}. Si es un iGate y no sale por radio, mira en su web la transmisión LoRa y «Accept own frames».`
-        : `Baliza enviada con ${src}`);
-    } else toast('Baliza no enviada', true);
+      toast(link.t === tcpSock ? T('Baliza entregada al equipo con {0}. Si es un iGate y no sale por radio, mira en su web la transmisión LoRa y «Accept own frames».', src)
+        : T('Baliza enviada con {0}', src));
+    } else toast(T('Baliza no enviada'), true);
     return ok;
   },
 
@@ -876,7 +892,7 @@ const auto = {
     const G = NATIVE ? ChirpNative.PhoneGps : null;
     if (every && G && !(await G.check()).granted) {
       every = 0;
-      this.note = 'La app no tiene permiso de ubicación: solo se usará la posición del equipo.';
+      this.note = T('La app no tiene permiso de ubicación: solo se usará la posición del equipo.');
     }
     await native.keepAlive(this.up, every > 0);
     if (every !== this.every) {
@@ -945,9 +961,9 @@ const auto = {
     const h = $('#autoHint');
     if (!h) return;
     h.textContent = !this.mode() ? ''
-      : this.note || (this.last && this.wants() ? `Última baliza: ${new Date(this.last.t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}. ` : '')
-        + (this.mode() === 'move' ? 'En marcha, cada 2 a 10 min según la velocidad y en los giros; parado, cada 30 min.' : `Cada ${this.mode()} min.`)
-        + ' Solo con la app conectada. No la uses si el equipo ya manda sus propias balizas con este indicativo.';
+      : this.note || (this.last && this.wants() ? T('Última baliza: {0}.', new Date(this.last.t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })) + ' ' : '')
+        + (this.mode() === 'move' ? T('En marcha, cada 2 a 10 min según la velocidad y en los giros; parado, cada 30 min.') : T('Cada {0} min.', this.mode()))
+        + ' ' + T('Solo con la app conectada. No la uses si el equipo ya manda sus propias balizas con este indicativo.');
   },
 };
 
@@ -1008,7 +1024,7 @@ const chat = {
     store.msgs.push(msg);
     const label = msg.peer === GENERAL ? `General · ${msg.from}` : msg.peer;
     if (this.open === msg.peer && document.visibilityState === 'visible' && ui.tab === 'chat') store.read[msg.peer] = now();
-    else notify(`Mensaje de ${label}`, msg.text, 'msg-' + msg.peer, false, { peer: msg.peer });
+    else notify(T('Mensaje de {0}', label), msg.text, 'msg-' + msg.peer, false, { peer: msg.peer });
     store.save();
     this.render();
   },
@@ -1035,11 +1051,11 @@ const chat = {
   async send(peer, text) {
     text = aprsText(text).trim().slice(0, 67);
     if (!text) return;
-    if (!link.connected()) return toast('Conecta el equipo para enviar', true);
+    if (!link.connected()) return toast(T('Conecta el equipo para enviar'), true);
     const me = dev.myCall();
     if (!link.chirp()) {
-      if (!me) return toast('Pon tu indicativo en Config → Conexión para enviar con este firmware', true);
-    } else if (!me || dev.config?.tx === false) return toast('El equipo está en «solo escucha» o sin indicativo', true);
+      if (!me) return toast(T('Pon tu indicativo en Config → Conexión para enviar con este firmware'), true);
+    } else if (!me || dev.config?.tx === false) return toast(T('El equipo está en «solo escucha» o sin indicativo'), true);
     const o = { k: now() + Math.random(), peer, dir: 'out', text, t: now(), state: 'pending' };
     store.msgs.push(o);
     store.save();
@@ -1066,14 +1082,14 @@ const chat = {
   },
 
   stateTxt(m) {
-    if (m.dir !== 'out') return (m.toCall ? 'para ' + esc(m.toCall) + ' · ' : '') + (m.via ? 'vía ' + esc(m.via) : 'directo');
-    if (m.state === 'pending') return 'enviando…';
-    if (m.state === 'failed') return '<span class="bad">✖ no enviado</span>';
-    if (m.peer === GENERAL) return '✓ enviado';
-    if (m.state === 'acked') return '<span class="ok">✓✓ recibido</span>';
-    if (m.state === 'rej') return '<span class="bad">rechazado</span>';
-    if (now() - (m.sentT || m.t) > ACK_TIMEOUT_MS) return '<span class="bad">✖ sin acuse</span>';
-    return `✓ enviado${m.tries > 1 ? ` (${m.tries})` : ''}`;
+    if (m.dir !== 'out') return (m.toCall ? T('para {0}', esc(m.toCall)) + ' · ' : '') + viaTxt(esc(m.via));
+    if (m.state === 'pending') return T('enviando…');
+    if (m.state === 'failed') return `<span class="bad">✖ ${T('no enviado')}</span>`;
+    if (m.peer === GENERAL) return '✓ ' + T('enviado');
+    if (m.state === 'acked') return `<span class="ok">✓✓ ${T('recibido')}</span>`;
+    if (m.state === 'rej') return `<span class="bad">${T('rechazado')}</span>`;
+    if (now() - (m.sentT || m.t) > ACK_TIMEOUT_MS) return `<span class="bad">✖ ${T('sin acuse')}</span>`;
+    return `✓ ${T('enviado')}${m.tries > 1 ? ` (${m.tries})` : ''}`;
   },
 
   render() {
@@ -1089,19 +1105,19 @@ const chat = {
     const s = store.stations[peer];
     $('#chatAvatar').innerHTML = avatar(peer, 'sm');
     $('#chatWith').textContent = gen ? 'General' : peer;
-    $('#chatInfo').textContent = gen ? 'Boletines (BLN): sin acuse, para todos los que te oigan'
-      : s ? ['oído ' + hace(s.last), distTxt(s), s.via ? 'vía ' + s.via : ''].filter(Boolean).join(' · ') : 'sin oír todavía';
+    $('#chatInfo').textContent = gen ? T('Boletines (BLN): sin acuse, para todos los que te oigan')
+      : s ? [T('oído {0}', hace(s.last)), distTxt(s), s.via ? viaTxt(s.via) : ''].filter(Boolean).join(' · ') : T('sin oír todavía');
     $('#btnChatMap').hidden = gen || !s || s.lat == null;
     const box = $('#bubbles');
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     let day = '';
     const msgs = store.msgs.filter((m) => m.peer === peer);
-    box.innerHTML = (gen ? '<p class="chatnote">Lo que escribas aquí sale como boletín APRS: lo reciben todos los equipos al alcance, sin confirmación de entrega.</p>' : '') +
+    box.innerHTML = (gen ? `<p class="chatnote">${T('Lo que escribas aquí sale como boletín APRS: lo reciben todos los equipos al alcance, sin confirmación de entrega.')}</p>` : '') +
       msgs.map((m) => {
-        const d = new Date(m.t).toLocaleDateString();
-        const sep = d !== day ? `<div class="daysep">${d === new Date().toLocaleDateString() ? 'Hoy' : d}</div>` : '';
+        const d = new Date(m.t).toLocaleDateString(LOC);
+        const sep = d !== day ? `<div class="daysep">${d === new Date().toLocaleDateString(LOC) ? T('Hoy') : d}</div>` : '';
         day = d;
-        const time = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const time = new Date(m.t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
         const from = gen && m.dir === 'in' ? `<span class="from" style="color:${color(m.from)}">${esc(m.from)}</span>` : '';
         return `${sep}<div class="bubble ${m.dir === 'out' ? 'me' : ''}">${from}${esc(m.text)}<span class="meta">${time} · ${this.stateTxt(m)}</span></div>`;
       }).join('');
@@ -1115,11 +1131,11 @@ const chat = {
     $('#convEmpty').hidden = list.length > 1;
     const row = (c) => {
       const gen = c.peer === GENERAL, m = c.last;
-      let preview = m ? (m.dir === 'out' ? 'Tú: ' : gen ? m.from + ': ' : '') + m.text : 'Mensajes para todos (boletines)';
+      let preview = m ? (m.dir === 'out' ? T('Tú:') + ' ' : gen ? m.from + ': ' : '') + m.text : T('Mensajes para todos (boletines)');
       let status = '';
       if (m?.dir === 'out' && !gen) {
         if (m.state === 'acked') status = '<span class="ok">✓✓</span>';
-        else if (m.state === 'failed' || m.state === 'rej' || (m.state === 'sent' && now() - (m.sentT || m.t) > ACK_TIMEOUT_MS)) status = '<span class="bad">sin acuse</span>';
+        else if (m.state === 'failed' || m.state === 'rej' || (m.state === 'sent' && now() - (m.sentT || m.t) > ACK_TIMEOUT_MS)) status = `<span class="bad">${T('sin acuse')}</span>`;
       }
       return `<button class="conv${c.unread ? ' unread' : ''}${gen ? ' general' : ''}" data-peer="${esc(c.peer)}">
           ${avatar(c.peer)}
@@ -1127,7 +1143,7 @@ const chat = {
           <span class="when"><span>${m ? hhmm(m.t) : ''}</span>${c.unread ? `<i class="badge">${c.unread}</i>` : status}</span>
         </button>`;
     };
-    $('#convs').innerHTML = row(list[0]) + (list.length > 1 ? '<span class="label">Conversaciones</span>' : '') + list.slice(1).map(row).join('');
+    $('#convs').innerHTML = row(list[0]) + (list.length > 1 ? `<span class="label">${T('Conversaciones')}</span>` : '') + list.slice(1).map(row).join('');
   },
 
   init() {
@@ -1137,7 +1153,7 @@ const chat = {
     $('#newChat').addEventListener('submit', (e) => {
       e.preventDefault();
       const to = $('#newTo').value.trim().toUpperCase();
-      if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(to)) return toast('Indicativo no válido', true);
+      if (!/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(to)) return toast(T('Indicativo no válido'), true);
       $('#newTo').value = '';
       this.openConv(to);
     });
@@ -1185,7 +1201,7 @@ const sos = {
     store.save();
     this.bar();
     if (alert || this.current === call) this.show(call);
-    if (alert) notify(`🆘 SOS de ${call}`, x.lat != null ? `${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}` : 'sin posición', 'sos-' + call, true, { sos: call });
+    if (alert) notify('🆘 ' + T('SOS de {0}', call), x.lat != null ? `${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}` : T('sin posición'), 'sos-' + call, true, { sos: call });
   },
 
   show(call) {
@@ -1194,17 +1210,17 @@ const sos = {
     const wasOpen = this.current;
     this.current = call;
     $('#sosTitle').textContent = call;
-    $('#sosWhen').textContent = `${cap(hace(x.t))} · ${x.n} ${x.n === 1 ? 'aviso' : 'avisos'} · ${x.via ? 'vía ' + x.via : 'directo'}`;
+    $('#sosWhen').textContent = `${cap(hace(x.t))} · ${x.n === 1 ? T('1 aviso') : T('{0} avisos', x.n)} · ${viaTxt(x.via)}`;
     const me = dev.myPos();
     const tiles = [];
     if (x.lat != null) {
       if (me) {
         const d = Aprs.distanceKm(me.lat, me.lon, x.lat, x.lon), b = Aprs.bearing(me.lat, me.lon, x.lat, x.lon);
-        tiles.push(['Distancia', `${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km ${DIRS[Math.round(b / 45) % 8]} (${Math.round(b)}°)`]);
+        tiles.push([T('Distancia'), `${d < 10 ? dec(d.toFixed(1)) : Math.round(d)} km ${DIRS[Math.round(b / 45) % 8]} (${Math.round(b)}°)`]);
       }
-      tiles.push(['Locator', Aprs.locator(x.lat, x.lon)], ['Latitud', x.lat.toFixed(5)], ['Longitud', x.lon.toFixed(5)]);
-    } else tiles.push(['Posición', 'sin posición']);
-    if (x.rssi != null) tiles.push(['Señal', `${Math.round(x.rssi)} dBm · SNR ${x.snr?.toFixed(1)}`]);
+      tiles.push(['Locator', Aprs.locator(x.lat, x.lon)], [T('Latitud'), x.lat.toFixed(5)], [T('Longitud'), x.lon.toFixed(5)]);
+    } else tiles.push([T('Posición'), T('sin posición')]);
+    if (x.rssi != null) tiles.push([T('Señal'), `${Math.round(x.rssi)} dBm · SNR ${x.snr?.toFixed(1)}`]);
     $('#sosTiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     $('#sosComment').textContent = x.comment;
     $('#sosMap').hidden = x.lat == null;
@@ -1258,7 +1274,7 @@ const sos = {
     b.hidden = !list.length;
     document.body.classList.toggle('has-sosbar', !!list.length);
     if (list.length) {
-      b.textContent = `SOS de ${list[0].call} · ${hace(list[0].t)}${list.length > 1 ? ` · y ${list.length - 1} más` : ''} — toca para ver`;
+      b.textContent = `${T('SOS de {0}', list[0].call)} · ${hace(list[0].t)}${list.length > 1 ? ' · ' + T('y {0} más', list.length - 1) : ''} — ${T('toca para ver')}`;
       b.dataset.call = list[0].call;
     }
   },
@@ -1269,7 +1285,7 @@ const sos = {
     $('#sosMsg').addEventListener('click', () => { const c = this.current; this.ack(); chat.openConv(c); });
     $('#sosCopy').addEventListener('click', async () => {
       const x = store.sos[this.current];
-      try { await navigator.clipboard.writeText(`${x.call} ${x.lat.toFixed(5)}, ${x.lon.toFixed(5)} (${Aprs.locator(x.lat, x.lon)})`); toast('Posición copiada'); }
+      try { await navigator.clipboard.writeText(`${x.call} ${x.lat.toFixed(5)}, ${x.lon.toFixed(5)} (${Aprs.locator(x.lat, x.lon)})`); toast(T('Posición copiada')); }
       catch { toast(`${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}`); }
     });
     $('#sosBar').addEventListener('click', (e) => this.show(e.currentTarget.dataset.call));
@@ -1281,20 +1297,20 @@ const sos = {
 // ------------------------------------------------------------------ ayudas
 function ago(t) {
   const s = Math.max(0, (now() - t) / 1000);
-  if (s < 60) return 'ahora';
+  if (s < 60) return T('ahora');
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   if (s < 86400) return `${Math.floor(s / 3600)} h`;
   return `${Math.floor(s / 86400)} d`;
 }
-const hace = (t) => (now() - t < 60e3 ? 'ahora' : 'hace ' + ago(t));
+const hace = (t) => (now() - t < 60e3 ? T('ahora') : T('hace {0}', ago(t)));
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function hhmm(t) {
   const d = new Date(t);
-  if (now() - t < 86400e3 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (now() - t < 6 * 86400e3) return d.toLocaleDateString([], { weekday: 'short' });
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  if (now() - t < 86400e3 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  if (now() - t < 6 * 86400e3) return d.toLocaleDateString(LOC, { weekday: 'short' });
+  return d.toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
 }
-const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+const DIRS = EN ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 function distKm(s) {
   const me = dev.myPos();
   if (!me || s.lat == null || s.me) return null;
@@ -1305,7 +1321,7 @@ function distTxt(s) {
   if (d == null) return '';
   const me = dev.myPos();
   const b = Aprs.bearing(me.lat, me.lon, s.lat, s.lon);
-  return `${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km ${DIRS[Math.round(b / 45) % 8]}`;
+  return `${d < 10 ? dec(d.toFixed(1)) : Math.round(d)} km ${DIRS[Math.round(b / 45) % 8]}`;
 }
 function sigColor(snr) { return snr == null ? '#888' : snr > 0 ? '#66bb6a' : snr > -7 ? '#f2c14e' : '#ef6f6f'; }
 const moving = (s) => (s.speed > 2) || s.track.length > 2;
@@ -1315,7 +1331,7 @@ const map = {
   m: null, markers: {}, trails: {}, meDot: null, sel: null,
 
   init() {
-    if (typeof L === 'undefined') { $('#map').innerHTML = '<p class="empty">No se pudo cargar el mapa (sin internet).</p>'; return; }
+    if (typeof L === 'undefined') { $('#map').innerHTML = `<p class="empty">${T('No se pudo cargar el mapa (sin internet).')}</p>`; return; }
     this.m = L.map('map', { zoomControl: false, attributionControl: true }).setView([40.4, -3.7], 6);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(this.m);
     const trailsChip = $('#chipTrails'), movChip = $('#chipMoving');
@@ -1328,7 +1344,7 @@ const map = {
     $('#btnFit').addEventListener('click', () => this.fit());
     $('#btnMe').addEventListener('click', () => {
       const p = dev.myPos();
-      if (p) this.m.setView([p.lat, p.lon], 13); else toast('Sin posición propia (GPS del equipo o del móvil)');
+      if (p) this.m.setView([p.lat, p.lon], 13); else toast(T('Sin posición propia (GPS del equipo o del móvil)'));
     });
     this.m.on('click', () => this.closeSheet());
     $('#sheetClose').addEventListener('click', () => this.closeSheet());
@@ -1365,7 +1381,7 @@ const map = {
     }
     if (!mk) {
       mk = this.markers[s.call] = L.marker([s.lat, s.lon], { icon: this.icon(s), zIndexOffset: s.me ? 1000 : 0 }).addTo(this.m);
-      mk.bindTooltip(s.me ? 'Yo · ' + s.call : s.call, { permanent: true, direction: 'right', offset: [14, 0], className: 'stn-label' + (s.me ? ' me' : '') });
+      mk.bindTooltip(s.me ? T('Yo') + ' · ' + s.call : s.call, { permanent: true, direction: 'right', offset: [14, 0], className: 'stn-label' + (s.me ? ' me' : '') });
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); this.sheet(s.call); });
     } else {
       mk.setLatLng([s.lat, s.lon]);
@@ -1386,24 +1402,24 @@ const map = {
     if (!s) return;
     this.sel = call;
     $('#sheetAvatar').innerHTML = avatar(call, 'sm');
-    $('#sheetCall').textContent = s.me ? `Yo · ${call}` : call;
-    $('#sheetSub').textContent = [s.object ? `objeto de ${s.by}` : '', hace(s.last), s.me ? '' : s.via ? 'vía ' + s.via : 'directo'].filter(Boolean).join(' · ');
+    $('#sheetCall').textContent = s.me ? `${T('Yo')} · ${call}` : call;
+    $('#sheetSub').textContent = [s.object ? T('objeto de {0}', s.by) : '', hace(s.last), s.me ? '' : viaTxt(s.via)].filter(Boolean).join(' · ');
     const note = [s.comment, s.status && s.status !== s.comment ? s.status : ''].filter(Boolean).join(' · ');
     let wx = '';
     if (s.wx) {
       const w = s.wx, p = [];
-      if (w.tempC != null) p.push(`${w.tempC.toFixed(1)} °C`);
+      if (w.tempC != null) p.push(`${dec(w.tempC.toFixed(1))} °C`);
       if (w.hum != null) p.push(`${w.hum} %`);
-      if (w.hPa != null) p.push(`${w.hPa.toFixed(1)} hPa`);
-      if (w.windKmh != null) p.push(`viento ${Math.round(w.windKmh)} km/h ${DIRS[Math.round((w.windDir || 0) / 45) % 8]}`);
+      if (w.hPa != null) p.push(`${dec(w.hPa.toFixed(1))} hPa`);
+      if (w.windKmh != null) p.push(T('viento {0}', `${Math.round(w.windKmh)} km/h ${DIRS[Math.round((w.windDir || 0) / 45) % 8]}`));
       wx = p.join(' · ');
     }
     $('#sheetNote').textContent = [note, wx].filter(Boolean).join(' — ');
     $('#sheetNote').hidden = !note && !wx;
     const tiles = [
-      ['Distancia', distTxt(s) || '—'],
-      s.speed > 1 ? ['Velocidad', `${Math.round(s.speed)} km/h`] : ['Altitud', s.alt != null ? `${Math.round(s.alt)} m` : '—'],
-      ['Señal', s.me || s.rssi == null ? '—' : `${Math.round(s.rssi)} dBm`],
+      [T('Distancia'), distTxt(s) || '—'],
+      s.speed > 1 ? [T('Velocidad'), `${Math.round(s.speed)} km/h`] : [T('Altitud'), s.alt != null ? `${Math.round(s.alt)} m` : '—'],
+      [T('Señal'), s.me || s.rssi == null ? '—' : `${Math.round(s.rssi)} dBm`],
       ['Locator', s.lat != null ? Aprs.locator(s.lat, s.lon) : '—'],
     ];
     $('#sheetTiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
@@ -1415,7 +1431,7 @@ const map = {
 
   phone(p) {
     if (!this.m) return;
-    if (!this.meDot) this.meDot = L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#1e88e5', fillOpacity: 1 }).addTo(this.m).bindTooltip('Móvil');
+    if (!this.meDot) this.meDot = L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#1e88e5', fillOpacity: 1 }).addTo(this.m).bindTooltip(T('Móvil'));
     else this.meDot.setLatLng([p.lat, p.lon]);
   },
 
@@ -1438,7 +1454,7 @@ const map = {
 
   focus(call) {
     const s = store.stations[call];
-    if (!s || s.lat == null) return toast('Esa estación no ha mandado posición');
+    if (!s || s.lat == null) return toast(T('Esa estación no ha mandado posición'));
     ui.show('map');
     this._fitted = true;  // no encuadrar todo encima de la que se ha pedido
     if (!this.visible(s)) {
@@ -1473,16 +1489,16 @@ const heard = {
     $('#heardEmpty').hidden = list.length > 0;
     $('#heard').innerHTML = list.slice(0, 300).map((s) => {
       const isSos = iconOf(s) === 'sos';
-      const info = s.wx && s.wx.tempC != null ? `${s.wx.tempC.toFixed(1)} °C${s.wx.hum != null ? ' · ' + s.wx.hum + ' %' : ''}${s.wx.hPa != null ? ' · ' + Math.round(s.wx.hPa) + ' hPa' : ''}`
-        : s.comment || s.status || (s.lat == null ? 'sin posición' : '');
+      const info = s.wx && s.wx.tempC != null ? `${dec(s.wx.tempC.toFixed(1))} °C${s.wx.hum != null ? ' · ' + s.wx.hum + ' %' : ''}${s.wx.hPa != null ? ' · ' + Math.round(s.wx.hPa) + ' hPa' : ''}`
+        : s.comment || s.status || (s.lat == null ? T('sin posición') : '');
       return `<button class="stn${isSos ? ' sos' : ''}" data-call="${esc(s.call)}">
         ${avatar(s.call)}
         <span class="txt"><b>${esc(s.call)}${isSos ? '<span class="tag">SOS</span>' : ''}</b>
           <span>${esc(info)}</span>
-          <span class="sub">${s.n} paq. · ${s.via ? 'vía ' + esc(s.via) : 'directo'}${s.lat != null ? ' · ' + Aprs.locator(s.lat, s.lon) : ''}</span>
+          <span class="sub">${T('{0} paq.', s.n)} · ${viaTxt(esc(s.via || ''))}${s.lat != null ? ' · ' + Aprs.locator(s.lat, s.lon) : ''}</span>
         </span>
         <span class="right"><b>${ago(s.last)}</b><span>${distTxt(s) || '—'}</span>
-          <span><i class="sig" style="background:${sigColor(s.snr)}"></i>${s.rssi != null ? `${Math.round(s.rssi)} / ${s.snr?.toFixed(1).replace('.', ',')}` : ''}</span></span>
+          <span><i class="sig" style="background:${sigColor(s.snr)}"></i>${s.rssi != null ? `${Math.round(s.rssi)} / ${dec(s.snr?.toFixed(1) ?? '')}` : ''}</span></span>
       </button>`;
     }).join('');
   },
@@ -1523,9 +1539,9 @@ const raw = {
     for (let i = store.raw.length - 1; i >= 0 && rows.length < 300; i--) {
       const r = store.raw[i];
       if (!show[r.kind] || (q && !r.text.toUpperCase().includes(q))) continue;
-      rows.push(`<div class="r ${r.kind}${r.sos ? ' sos' : ''}"><div class="h"><span>${new Date(r.t).toLocaleTimeString()}</span><span class="k">${r.kind.toUpperCase()}</span><span>${esc(r.meta)}</span></div>${esc(r.text)}</div>`);
+      rows.push(`<div class="r ${r.kind}${r.sos ? ' sos' : ''}"><div class="h"><span>${new Date(r.t).toLocaleTimeString(LOC)}</span><span class="k">${r.kind.toUpperCase()}</span><span>${esc(r.meta)}</span></div>${esc(r.text)}</div>`);
     }
-    $('#raw').innerHTML = rows.join('') || '<p class="empty">Nada que mostrar.</p>';
+    $('#raw').innerHTML = rows.join('') || `<p class="empty">${T('Nada que mostrar.')}</p>`;
   },
   init() {
     for (const id of ['#rawRx', '#rawTx', '#rawLog'])
@@ -1534,7 +1550,7 @@ const raw = {
     $('#btnRawPause').addEventListener('click', (e) => {
       this.paused = !this.paused;
       const b = e.currentTarget;
-      b.setAttribute('aria-label', this.paused ? 'Seguir' : 'Pausar');
+      b.setAttribute('aria-label', this.paused ? T('Seguir') : T('Pausar'));
       b.innerHTML = this.paused ? '<svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
       if (!this.paused) this.render();
     });
@@ -1575,9 +1591,9 @@ const cfg = {
 
   init() {
     const ssid = this.input('ssid');
-    const help = { 5: 'otras redes', 7: 'portátil', 9: 'coche', 10: 'internet/digi', 13: 'meteo', 14: 'camión' };
+    const help = { 5: T('otras redes'), 7: T('portátil'), 9: T('coche'), 10: T('internet/digi'), 13: T('meteo'), 14: T('camión') };
     for (let i = 0; i <= 15; i++) ssid.add(new Option(`-${i} ${help[i] || ''}`, i));
-    for (const [v, n] of SYMBOLS) this.input('symbol').add(new Option(`${n} (${v})`, v));
+    for (const [v, n] of SYMBOLS) this.input('symbol').add(new Option(`${T(n)} (${v})`, v));
     const pw = this.input('power');
     pw.addEventListener('input', () => ($('#pwrOut').textContent = pw.value + ' dBm'));
     $('#modeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.setMode(b.dataset.mode); });
@@ -1591,15 +1607,15 @@ const cfg = {
       else if (!(await tnc.beacon())) return;  // otro firmware: la monta la app
       const h = $('#btnHBeacon');
       h.classList.add('sent');
-      $('span', h).textContent = 'Enviada';
+      $('span', h).textContent = T('Enviada');
       clearTimeout(this._bt);
-      this._bt = setTimeout(() => { h.classList.remove('sent'); $('span', h).textContent = 'Baliza'; }, 2500);
+      this._bt = setTimeout(() => { h.classList.remove('sent'); $('span', h).textContent = T('Baliza'); }, 2500);
     };
     $('#btnBeacon').addEventListener('click', beacon);
     $('#btnHBeacon').addEventListener('click', beacon);
     $('#btnReboot').addEventListener('click', () => {
       if (!link.chirp()) return toast(NO_COMPAT, true);
-      if (confirm('¿Reiniciar el equipo?')) link.send({ cmd: 'reboot' });
+      if (confirm(T('¿Reiniciar el equipo?'))) link.send({ cmd: 'reboot' });
     });
   },
 
@@ -1619,7 +1635,7 @@ const cfg = {
     const sec = c.mode === 'digi' ? c.digi : c.tracker;
     this.input('comment').value = sec.comment || '';
     const sym = sec.table + sec.symbol, ss = this.input('symbol');
-    if (![...ss.options].some((o) => o.value === sym)) ss.add(new Option(`Otro (${sym})`, sym));
+    if (![...ss.options].some((o) => o.value === sym)) ss.add(new Option(`${T('Otro')} (${sym})`, sym));
     ss.value = sym;
     const ps = this.input('path');
     if (![...ps.options].some((o) => o.value === c.path)) ps.add(new Option(c.path, c.path));
@@ -1639,7 +1655,7 @@ const cfg = {
   async save() {
     const call = this.input('callsign').value.trim().toUpperCase();
     const mode = this.mode;
-    if (mode !== 'rx' && !this.callOk()) return toast('Pon un indicativo válido para transmitir', true);
+    if (mode !== 'rx' && !this.callOk()) return toast(T('Pon un indicativo válido para transmitir'), true);
     const sym = this.input('symbol').value;
     const sec = { comment: this.input('comment').value, table: sym[0], symbol: sym[1] };
     const out = {
@@ -1653,7 +1669,7 @@ const cfg = {
     const pre = PRESETS[this.input('preset').value];
     if (pre) Object.assign(out.radio, pre);
     await link.send({ cmd: 'set', config: out });
-    toast(out.ble.kiss !== this._kiss ? 'Guardado. El cambio de KISS se aplica al reiniciar el equipo.' : 'Guardado en el equipo');
+    toast(out.ble.kiss !== this._kiss ? T('Guardado. El cambio de KISS se aplica al reiniciar el equipo.') : T('Guardado en el equipo'));
   },
 };
 
@@ -1674,7 +1690,7 @@ const ui = {
   conn(state, txt) {
     const b = $('#btnConn');
     b.className = 'conn ' + state;
-    $('#connTxt').textContent = txt || (state === 'on' ? 'Conectado' : 'Conectar');
+    $('#connTxt').textContent = txt || (state === 'on' ? T('Conectado') : T('Conectar'));
     for (const id of ['#btnBeacon', '#btnReboot', '#btnHBeacon']) $(id).disabled = state !== 'on';
     if (state !== 'on') { $('#btnSave').disabled = true; cfg.el.classList.add('disabled'); }
     this.compat(state === 'on' && !link.chirp());
@@ -1684,32 +1700,32 @@ const ui = {
   // Conectado a otro firmware: lo que solo sabe hacer Chirptenna se marca «no compatible»
   compat(other) {
     const lbl = other ? link.label() : '';
-    $('#btnHBeacon').title = other ? 'Baliza ahora (la monta la app)' : 'Baliza ahora';
+    $('#btnHBeacon').title = other ? T('Baliza ahora (la monta la app)') : T('Baliza ahora');
     $('#btnReboot').classList.toggle('nc', other);
-    $('#beaconSub').textContent = other ? 'La monta la app: tu indicativo, la posición del equipo o del móvil y el símbolo de Config → Conexión' : 'Envía tu posición ahora mismo';
+    $('#beaconSub').textContent = other ? T('La monta la app: tu indicativo, la posición del equipo o del móvil y el símbolo de Config → Conexión') : T('Envía tu posición ahora mismo');
     const nc = $('#statusNc');
     nc.hidden = !other;
     if (other) {
-      nc.innerHTML = `<b>${NO_COMPAT}</b>Conectada a <b>${esc(lbl)}</b>: la app recibe y envía paquetes (chat, mapa, oídos, raw, SOS), y la baliza la monta la app, pero el estado, el reinicio y la configuración solo funcionan con Chirptenna. Cámbialos desde la web o el menú del propio equipo.`;
+      nc.innerHTML = `<b>${NO_COMPAT}</b>` + T('Conectada a <b>{0}</b>: la app recibe y envía paquetes (chat, mapa, oídos, raw, SOS), y la baliza la monta la app, pero el estado, el reinicio y la configuración solo funcionan con Chirptenna. Cámbialos desde la web o el menú del propio equipo.', esc(lbl));
       $('#tiles').innerHTML = '';
       $('#cfgNeed').hidden = false;
-      $('#cfgNeed').textContent = NO_COMPAT + ': configúralo desde su propia web o su menú.';
+      $('#cfgNeed').textContent = NO_COMPAT + ': ' + T('configúralo desde su propia web o su menú.');
     } else if (!dev.status) {
-      $('#tiles').innerHTML = '<p class="muted">Conecta el equipo para ver su estado.</p>';
-      $('#cfgNeed').textContent = 'Conecta el equipo para cambiar su configuración.';
+      $('#tiles').innerHTML = `<p class="muted">${T('Conecta el equipo para ver su estado.')}</p>`;
+      $('#cfgNeed').textContent = T('Conecta el equipo para cambiar su configuración.');
     }
   },
 
   devLine() {
     const h = dev.hello, on = link.connected(), b = dev.status?.battery;
     if (on && !link.chirp()) {
-      $('#devCall').textContent = tnc.call() || link.name || 'Equipo';
+      $('#devCall').textContent = tnc.call() || link.name || T('Equipo');
       $('#devLine').textContent = link.label();
       return;
     }
     $('#devCall').textContent = on && dev.myCall() ? dev.myCall() : 'Chirptenna';
-    const parts = on && h ? [h.board, h.version] : [on ? 'Conectado' : 'Sin conectar'];
-    if (on && b && b.pct >= 0) parts.push(`batería ${b.pct} %`);
+    const parts = on && h ? [h.board, h.version] : [on ? T('Conectado') : T('Sin conectar')];
+    if (on && b && b.pct >= 0) parts.push(T('batería {0} %', b.pct));
     $('#devLine').textContent = parts.join(' · ');
   },
 
@@ -1717,9 +1733,9 @@ const ui = {
     const b = s.battery, g = s.gps, c = s.counters;
     const up = s.uptime >= 3600 ? `${Math.floor(s.uptime / 3600)} h ${Math.floor((s.uptime % 3600) / 60)} min` : `${Math.floor(s.uptime / 60)} min`;
     const tiles = [
-      ['Batería', b.pct >= 0 ? `${b.pct} %` : '—'], ['GPS', !g.on ? 'apagado' : g.fix ? `${g.sats} sat` : `busca (${g.sats})`],
-      ['Canal 1 h', s.air ? `${s.air.ch.toFixed(1).replace('.', ',')} %` : '—'], ['RX / TX', `${c.rx} / ${c.tx}`],
-      ['Digi', c.digi], ['En marcha', up],
+      [T('Batería'), b.pct >= 0 ? `${b.pct} %` : '—'], ['GPS', !g.on ? T('apagado') : g.fix ? `${g.sats} sat` : `${T('busca')} (${g.sats})`],
+      [T('Canal 1 h'), s.air ? `${dec(s.air.ch.toFixed(1))} %` : '—'], ['RX / TX', `${c.rx} / ${c.tx}`],
+      ['Digi', c.digi], [T('En marcha'), up],
     ];
     $('#tiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     this.devLine();
@@ -1760,7 +1776,7 @@ function init() {
   chat.init(); heard.init(); raw.init(); cfg.init(); map.init(); sos.init();
   $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ui.show(b.dataset.tab); });
   $('#btnConn').addEventListener('click', () => {
-    if (link.connected() || link.wanted) { if (confirm('¿Desconectar el equipo?')) link.disconnect(); }
+    if (link.connected() || link.wanted) { if (confirm(T('¿Desconectar el equipo?'))) link.disconnect(); }
     else link.connect();
   });
   const n = $('#optNotify'), a = $('#optAuto'), si = $('#optSiren');
@@ -1782,13 +1798,15 @@ function init() {
     a2.click();
   });
   $('#btnWipe').addEventListener('click', () => {
-    if (!confirm('¿Borrar mensajes, estaciones, colas, SOS y paquetes guardados en este móvil? No se puede deshacer.')) return;
+    if (!confirm(T('¿Borrar mensajes, estaciones, colas, SOS y paquetes guardados en este móvil? No se puede deshacer.'))) return;
     for (const k of ['msgs', 'stations', 'raw', 'read', 'sos']) localStorage.removeItem('ca.' + k);
     location.reload();
   });
   $('#appVer').textContent = NATIVE
-    ? `App ${APP_VERSION} para Android. Mientras está conectada sigue escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»).`
-    : `App ${APP_VERSION} · funciona en Chrome para Android (Web Bluetooth). Menú ⋮ → «Instalar aplicación» para tenerla como una app más.`;
+    ? T('App {0} para Android. Mientras está conectada sigue escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»).', APP_VERSION)
+    : T('App {0} · funciona en Chrome para Android (Web Bluetooth). Menú ⋮ → «Instalar aplicación» para tenerla como una app más.', APP_VERSION);
+  // Al cambiar de idioma i18n.js recarga la app: antes se guarda todo y se suelta el equipo
+  $('#langSel').addEventListener('change', () => { store.flush(); if (link.connected() || link.wanted) link.disconnect(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && auto.up) auto.sync();  // el servicio, con su tipo
     if (document.visibilityState === 'visible' && ui.tab === 'chat' && chat.open) { store.read[chat.open] = now(); store.save(); chat.render(); }
@@ -1800,7 +1818,7 @@ function init() {
   ui.show(['chat', 'map', 'heard', 'raw', 'cfg'].includes(start) ? start : 'chat');
   if (NATIVE) {
     // En el APK la web va dentro: sin service worker; «Más ajustes» abre la web de configuración
-    $('#btnMore').href = 'https://sqtactical.github.io/Chirptenna-APRS/';
+    $('#btnMore').href = 'https://sqtactical.github.io/Chirptenna-APRS/?lang=' + I18N.lang;
     native.init().then(() => link.resume());
   } else {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -1829,7 +1847,7 @@ const lan = {
       const F = ChirpNative.LanFind;
       this.lst ??= await F.addListener('found', (d) => this.add(d));
       await F.find({ ms: 8000 });
-    } catch (e) { toast('No se pudo buscar: ' + e.message, true); } finally { this.busy = false; this.render(); }
+    } catch (e) { toast(T('No se pudo buscar: {0}', errTxt(e)), true); } finally { this.busy = false; this.render(); }
   },
   add(d) {
     if (!d?.host || !d.port) return;
@@ -1850,14 +1868,14 @@ const lan = {
     $('#tcpProto').value = store.prefs.tcpProto || 'kiss';
     conn.render();
     this.render();
-    toast(d.chirp ? `Elegido ${d.name}. Pon la clave de la API si tiene y pulsa Conectar.` : `Elegido ${d.name}. Pulsa Conectar.`);
+    toast(d.chirp ? T('Elegido {0}. Pon la clave de la API si tiene y pulsa Conectar.', d.name) : T('Elegido {0}. Pulsa Conectar.', d.name));
   },
   render() {
     $('#btnLan').disabled = this.busy;
-    $('#btnLan').textContent = this.busy ? 'Buscando…' : 'Buscar en la red';
+    $('#btnLan').textContent = this.busy ? T('Buscando…') : T('Buscar en la red');
     const l = [...this.found.values()];
     $('#lanList').innerHTML = l.map((d) => `<button type="button" data-host="${esc(d.host)}"><b>${esc(d.name)}</b><small>${esc(d.host)}:${d.port} · ${d.chirp ? 'Chirptenna' : 'TNC KISS'}</small></button>`).join('')
-      || (this.busy ? '' : this.asked ? '<p class="muted small">No ha contestado ningún equipo. Los TNC solo se anuncian con el servidor activado y en KISS; si no aparece, pon su IP.</p>' : '');
+      || (this.busy ? '' : this.asked ? `<p class="muted small">${T('No ha contestado ningún equipo. Los TNC solo se anuncian con el servidor activado y en KISS; si no aparece, pon su IP.')}</p>` : '');
     this.asked = this.asked || this.busy;
   },
 };
@@ -1869,7 +1887,7 @@ const conn = {
     tp.value = store.prefs.tncPath ?? 'WIDE1-1';
     tc.addEventListener('change', () => {
       const v = tc.value.trim().toUpperCase();
-      if (v && !/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(v)) { toast('Indicativo no válido (EA1ABC o EA1ABC-7)', true); tc.value = store.prefs.tncCall || ''; return; }
+      if (v && !/^[A-Z0-9]{3,6}(-\d{1,2})?$/.test(v)) { toast(T('Indicativo no válido (EA1ABC o EA1ABC-7)'), true); tc.value = store.prefs.tncCall || ''; return; }
       tc.value = store.prefs.tncCall = v;
       store.save();
       ui.devLine();
@@ -1936,11 +1954,11 @@ const conn = {
     $('#tcpLbl').hidden = !tcp;
     const ip = store.prefs.wifiSeen;
     $('#wifiHint').textContent = tcp
-      ? (!tcpSock.available() ? 'El TNC por TCP solo funciona en la app para Android.'
-        : 'Para iGates de CA2RXU o APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32: activa su servidor TNC (puerto 8001) y elige el mismo formato. Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.')
+      ? (!tcpSock.available() ? T('El TNC por TCP solo funciona en la app para Android.')
+        : T('Para iGates de CA2RXU o APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32: activa su servidor TNC (puerto 8001) y elige el mismo formato. Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.'))
       : !wifiWs.available()
-      ? 'Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.'
-      : `Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red; si tiene clave, ponla aquí). La IP sale en la pantalla del equipo y en la web.${ip ? ` Última IP vista del equipo: ${ip}.` : ''}`;
+      ? T('Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.')
+      : T('Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red; si tiene clave, ponla aquí). La IP sale en la pantalla del equipo y en la web.') + (ip ? ' ' + T('Última IP vista del equipo: {0}.', ip) : '');
   },
   // Conectado por Bluetooth: si el equipo está en una WiFi, se apunta su IP para la próxima
   seen(m) {

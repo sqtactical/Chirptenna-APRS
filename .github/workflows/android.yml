@@ -11,9 +11,9 @@ on:
   push:
     branches: [main]
     tags: ["app-v*"]
-    paths: ["docs/app/**", "docs/img/icono-*.png", "app-android/**", ".github/workflows/android.yml"]
+    paths: ["docs/app/**", "docs/i18n.js", "docs/img/icono-*.png", "app-android/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["docs/app/**", "app-android/**", ".github/workflows/android.yml"]
+    paths: ["docs/app/**", "docs/i18n.js", "app-android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:

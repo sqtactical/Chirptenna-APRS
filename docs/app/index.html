@@ -198,7 +198,7 @@
         <p class="muted small" id="wifiHint"></p>
       </div>
       <div id="tncBox">
-        <p class="muted small">Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes y en la baliza. En su web, Bluetooth en modo <b>BLE</b> (en las ESP32 originales viene en clásico) y mejor con KISS; usa el mismo indicativo que el equipo para ver tu posición. En un <b>iGate por TCP</b>, para que transmita lo que mandas, activa en su web la transmisión LoRa y, si llevas su mismo indicativo, <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>): las dos vienen apagadas (<a href="ayuda.html#otros">más en la guía</a>):</p>
+        <p class="muted small" data-t>Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes y en la baliza. En su web, Bluetooth en modo <b>BLE</b> (en las ESP32 originales viene en clásico) y mejor con KISS; usa el mismo indicativo que el equipo para ver tu posición. En un <b>iGate por TCP</b>, para que transmita lo que mandas, activa en su web la transmisión LoRa y, si llevas su mismo indicativo, <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>): las dos vienen apagadas (<a href="ayuda.html#otros">más en la guía</a>):</p>
         <div class="grid2">
           <label>Tu indicativo (otros firmwares)<input id="tncCall" placeholder="EA1ABC-7" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
           <label>Path (mensajes y baliza)<select id="tncPath">
@@ -241,7 +241,8 @@
       <label class="switch"><span><span>Avisar de mensajes y SOS</span><small>Notificación del móvil con la app en segundo plano</small></span><input type="checkbox" id="optNotify" role="switch"></label>
       <label class="switch"><span><span>Sonido de alarma en SOS</span><small>Suena hasta que pulsas «Visto»</small></span><input type="checkbox" id="optSiren" role="switch" checked></label>
       <label class="switch"><span><span>Reconectar si se corta</span><small>Vuelve a conectar con el mismo equipo</small></span><input type="checkbox" id="optAuto" role="switch" checked></label>
-      <a class="btn ghost grow" href="ayuda.html" id="btnHelp">Guía de la app</a>
+      <label>Idioma<select id="langSel"></select></label>
+      <a class="btn ghost grow" href="ayuda.html" data-href-en="help.html" id="btnHelp">Guía de la app</a>
       <div class="row-btns">
         <button class="btn ghost grow" id="btnExport">Exportar datos</button>
         <button class="btn ghost grow danger" id="btnWipe">Borrar datos</button>
@@ -279,6 +280,9 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<!-- Antes que el mapa, que puede tardar: la página sale ya traducida -->
+<script src="idiomas.js"></script>
+<script src="../i18n.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="aprs.js"></script>

@@ -19,7 +19,7 @@
            padding: env(safe-area-inset-top) 12px 0; background: #14163a; }
   header a.back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; color: var(--ink); text-decoration: none; font-size: 22px; }
   header b { font-size: 17px; flex: 1; }
-  header span { font-size: 12px; color: var(--muted); }
+  header a.lang { font-size: 13px; padding: 10px 4px; }
   main { max-width: 720px; margin: 0 auto; padding: 14px 16px 60px; }
   h1 { font-size: 22px; margin: 6px 0 4px; }
   h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--accent); }
@@ -52,7 +52,7 @@
 <header>
   <a class="back" href="index.html#cfg" data-back aria-label="Volver a la app">‹</a>
   <b>Guía de la app</b>
-  <span>Chirptenna APRS · 0.4</span>
+  <a class="lang" href="help.html" hreflang="en" data-lang>English</a>
 </header>
 <main>
 <h1>Guía de la app de Chirptenna APRS</h1>
@@ -72,6 +72,8 @@
 </nav>
 
 <div class="box warn"><b>Versión de prueba (beta)</b>Puede cambiar y tener fallos. Si encuentras uno, abre un <a href="https://github.com/sqtactical/Chirptenna-APRS/issues">issue en GitHub</a> con el modelo de móvil, la versión de Android y el equipo (placa y firmware).</div>
+
+<div class="box"><b>Idioma</b>La app sale en el idioma del móvil si es español o inglés. Para cambiarlo: <span class="ui">Config → App → Idioma</span>. Si el equipo está conectado, se desconecta y la app se recarga.</div>
 
 <!-- ======================================================== -->
 <h2 id="instalar">Instalarla</h2>
@@ -107,7 +109,7 @@
   <tr><td>Mapa</td><td>Las estaciones con su icono, el recorrido de las que se mueven (<em>Colas</em>) y el filtro <em>Solo móviles</em>. Al tocar una, su ficha: distancia, rumbo, señal, por dónde llegó y botón para escribirle. Los mapas necesitan internet; lo demás funciona sin él.</td></tr>
   <tr><td>Oídos</td><td>Todas las estaciones oídas, ordenadas por último oído, distancia, señal o indicativo.</td></tr>
   <tr><td>Raw</td><td>Los paquetes tal cual, con filtros y pausa. <span class="chip rx">RX</span> lo recibido, en azul, con la señal (dBm y SNR); <span class="chip tx">TX</span> lo transmitido, en dorado, con quién lo mandó: el equipo, un mensaje tuyo, la app… <em>Registro</em> enseña los avisos de la app y del equipo.</td></tr>
-  <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app: avisos, sirena, reconexión, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
+  <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app: avisos, sirena, reconexión, idioma, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
 </table>
 
 <!-- ======================================================== -->
@@ -216,10 +218,13 @@
 </footer>
 </main>
 <script>
+  const $lang = document.querySelector('[data-lang]');
   // Si se llegó desde la app, «volver» regresa a ella sin recargarla
   for (const a of document.querySelectorAll('[data-back]')) a.addEventListener('click', (e) => {
     if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
   });
+  // La guía en el otro idioma ocupa el sitio de esta: «volver» sigue llevando a la app
+  $lang.addEventListener('click', (e) => { e.preventDefault(); location.replace($lang.href + location.hash); });
 </script>
 </body>
 </html>

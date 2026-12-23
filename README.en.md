@@ -37,18 +37,18 @@ Android app.
 
 <table>
   <tr>
-    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-chat.png" alt="Chat" width="210"><br><b>Chat</b><br><sub>Messages with acks and a General channel</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-mapa.png" alt="Map" width="210"><br><b>Map</b><br><sub>Stations and trails</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-oidos.png" alt="Heard" width="210"><br><b>Heard</b><br><sub>Signal, distance and bearing</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-sos.png" alt="SOS" width="210"><br><b>SOS</b><br><sub>Alert with siren and position</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-chat-en.png" alt="Chat" width="210"><br><b>Chat</b><br><sub>Messages with acks and a General channel</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-mapa-en.png" alt="Map" width="210"><br><b>Map</b><br><sub>Stations and trails</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-oidos-en.png" alt="Heard" width="210"><br><b>Heard</b><br><sub>Signal, distance and bearing</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-sos-en.png" alt="SOS" width="210"><br><b>SOS</b><br><sub>Alert with siren and position</sub></td>
   </tr>
 </table>
 
 It connects over **Bluetooth** or **WiFi** (ESP32 boards) and keeps listening with the screen off. It also works with **CA2RXU**
 and **APRS LoRa+ (EA7JRS)** devices: it finds the ones on your WiFi network and can send beacons, by hand or automatically, with
-the device's GPS or the phone's. The app is in Spanish only for now.
+the device's GPS or the phone's. It is in English and Spanish.
 
-**[Download the APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (the "App …" releases, in beta) · [App guide, in Spanish](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) ·
+**[Download the APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (the "App …" releases, in beta) · [App guide](https://sqtactical.github.io/Chirptenna-APRS/app/help.html) ·
 [Use it in Chrome without installing](https://sqtactical.github.io/Chirptenna-APRS/app/)
 
 ## On the device
@@ -94,7 +94,7 @@ the device's GPS or the phone's. The app is in Spanish only for now.
 |---|---|---|
 | nRF52840 | [PDF](manual/manual-en.pdf) | [PDF](manual/manual.pdf) |
 | ESP32 (WiFi and iGate) | [PDF](manual/manual-esp32-en.pdf) | [PDF](manual/manual-esp32.pdf) |
-| Android app | — | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) |
+| Android app | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/help.html) | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) |
 
 ## Features
 
@@ -169,8 +169,8 @@ over TCP on ESP32.
 
 - **Download:** from [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), the ones named "App …" (beta
   for now). Download the `.apk` on the phone, open it and allow installing from that source.
-- **Guide:** the app has its own manual (in Spanish, like the app), in *Config → App → Guía de la app* and
-  [on the web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html); the firmware manuals only summarise it.
+- **Guide:** the app has its own manual, in *Config → App → App guide* and
+  [on the web](https://sqtactical.github.io/Chirptenna-APRS/app/help.html); the firmware manuals only summarise it.
 
 <details>
 <summary><b>Building and signing the APK</b></summary>

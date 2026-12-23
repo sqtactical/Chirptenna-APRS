@@ -31,7 +31,7 @@ DATOS = r"""
 <script>
 (() => {
   const vista = new URLSearchParams(location.search).get('vista');
-  const T = Date.now(), min = 60e3;
+  const T = Date.now(), min = 60e3, tx = (es, en) => (I18N.lang === 'en' ? en : es);
   link.proto = 'chirp';
   link.t = { connected: () => true, write: async () => {}, close() {}, available: () => true };
   sos.alarm = () => {};
@@ -48,17 +48,17 @@ DATOS = r"""
     map.update(s);
   };
   est('EA1ABC-7', '/', '[', '', 1, null, null, [[40.7786,-4.0098],[40.7801,-4.0081],[40.7815,-4.0089],[40.7831,-4.0072],[40.7849,-4.0077],[40.7862,-4.0060],[40.7879,-4.0064],yo], { me: true, speed: 4 });
-  est('EB1QRS-7', '/', '[', 'En el refugio', 4, -98, 7.5, [[40.8048,-3.9900],[40.8027,-3.9921],[40.8012,-3.9909],[40.7990,-3.9932],[40.7968,-3.9940]], { speed: 3 });
+  est('EB1QRS-7', '/', '[', tx('En el refugio', 'At the hut'), 4, -98, 7.5, [[40.8048,-3.9900],[40.8027,-3.9921],[40.8012,-3.9909],[40.7990,-3.9932],[40.7968,-3.9940]], { speed: 3 });
   est('EA4XYZ-9', '/', '>', 'QRV 433.775', 2, -112, -3.2, [[40.7455,-4.0440],[40.7510,-4.0385],[40.7562,-4.0402],[40.7610,-4.0330],[40.7672,-4.0301],[40.7720,-4.0228]], { speed: 46, course: 38 });
-  est('EA1DIG-10', 'L', '#', 'Digi solar 1 dig', 9, -87, 9.8, [[40.7961,-4.0258]], {});
+  est('EA1DIG-10', 'L', '#', tx('Digi solar 1 dig', 'Solar digi'), 9, -87, 9.8, [[40.7961,-4.0258]], {});
   est('EA4IGT-10', 'L', '&', 'iGate LoRa', 12, -119, -9.5, [[40.7560,-3.9935]], {});
-  est('EC2ABC-5', '/', 'b', 'Ruta en bici', 21, -121, -12, [[40.7672,-3.9790],[40.7699,-3.9832],[40.7690,-3.9885],[40.7732,-3.9920]], { speed: 18, via: 'EA1DIG-10' });
+  est('EC2ABC-5', '/', 'b', tx('Ruta en bici', 'Bike ride'), 21, -121, -12, [[40.7672,-3.9790],[40.7699,-3.9832],[40.7690,-3.9885],[40.7732,-3.9920]], { speed: 18, via: 'EA1DIG-10' });
   est('EA4WX-13', '/', '_', '', 16, -104, 2.4, [[40.8105,-4.0150]], { wx: { temp: 3, hum: 78, press: 1016, wind: 22 } });
   const m = (peer, dir, text, h, x) => store.msgs.push({ k: peer + h + text, peer, dir, text, t: T - h * min, id: String(100 - h), state: dir === 'out' ? 'acked' : undefined, tries: 1, sentT: T - h * min, ...x });
-  m('EB1QRS-7', 'in', 'Buenas! Ya estamos arriba', 34); m('EB1QRS-7', 'out', 'Genial, que tal el tiempo?', 32);
-  m('EB1QRS-7', 'in', '3 grados y mucho viento, pero despejado', 30); m('EB1QRS-7', 'out', 'Salgo ahora del puerto, os veo en el mapa', 26);
-  m('EB1QRS-7', 'in', 'Te vemos nosotros tambien. Cuidado con el hielo en la umbria', 22); m('EB1QRS-7', 'out', 'Recibido, voy con crampones', 21);
-  m('EB1QRS-7', 'in', 'Estamos en el refugio, bajamos a las 18h', 4); m('EB1QRS-7', 'out', 'Llego en 10 min', 2);
+  m('EB1QRS-7', 'in', tx('Buenas! Ya estamos arriba', 'Hi! We made it to the top'), 34); m('EB1QRS-7', 'out', tx('Genial, que tal el tiempo?', 'Great, how is the weather?'), 32);
+  m('EB1QRS-7', 'in', tx('3 grados y mucho viento, pero despejado', '3 degrees and very windy, but clear'), 30); m('EB1QRS-7', 'out', tx('Salgo ahora del puerto, os veo en el mapa', 'Leaving now, see you on the map'), 26);
+  m('EB1QRS-7', 'in', tx('Te vemos nosotros tambien. Cuidado con el hielo en la umbria', 'We see you too. Mind the ice'), 22); m('EB1QRS-7', 'out', tx('Recibido, voy con crampones', 'Roger, I have crampons'), 21);
+  m('EB1QRS-7', 'in', tx('Estamos en el refugio, bajamos a las 18h', 'We are at the hut, heading down at 6pm'), 4); m('EB1QRS-7', 'out', tx('Llego en 10 min', 'There in 10 min'), 2);
   store.read['EB1QRS-7'] = T;
   store.prefs.trails = true; store.prefs.age = 86400;
   if (vista === 'chat') { ui.show('chat'); chat.openConv('EB1QRS-7'); }
@@ -66,7 +66,7 @@ DATOS = r"""
   if (vista === 'oidos') { ui.show('heard'); heard.render(); }
   if (vista === 'sos') {
     ui.show('map'); map.m.setView([40.7815, -4.0045], 12, { animate: false });
-    store.sos['EB1QRS-7'] = { call: 'EB1QRS-7', t: T - 20e3, first: T - 50e3, n: 2, lat: 40.7968, lon: -3.9940, rssi: -98, snr: 7.5, via: '', comment: 'EMERGENCIA', ackT: 0 };
+    store.sos['EB1QRS-7'] = { call: 'EB1QRS-7', t: T - 20e3, first: T - 50e3, n: 2, lat: 40.7968, lon: -3.9940, rssi: -98, snr: 7.5, via: '', comment: tx('EMERGENCIA', 'EMERGENCY'), ackT: 0 };
     sos.show('EB1QRS-7');
   }
   $('#toast').hidden = true;
@@ -78,7 +78,7 @@ DATOS = r"""
 MARCO = """<!DOCTYPE html><meta charset="utf-8"><style>html,body{{margin:0;background:transparent}}
 .m{{position:absolute;left:12px;top:12px;width:{w}px;height:{h}px;padding:11px;border-radius:46px;background:#05060d;box-shadow:0 0 0 2px #3a3f5c,0 0 0 4px #14172a}}
 iframe{{width:{w}px;height:{h}px;border:0;border-radius:36px;display:block;background:#0e1022}}</style>
-<div class="m"><iframe src="/app/captura.html?vista={vista}"></iframe></div>"""
+<div class="m"><iframe src="/app/captura.html?vista={vista}&lang={lang}"></iframe></div>"""
 
 PORTADA = """<!DOCTYPE html><meta charset="utf-8"><style>
 html,body{{margin:0}}
@@ -93,8 +93,8 @@ h1{{font-size:33px;line-height:1.22;margin:30px 0 0;font-weight:650;text-wrap:ba
 <img class="eq" style="left:64px;top:356px;width:300px" src="/_man/{color}/tdeck-inicio.png">
 <img class="eq" style="left:396px;top:356px;width:196px" src="/_man/{oled}/inicio.png">
 <img class="eq" style="left:396px;top:490px;width:196px" src="/_man/{color}/wt-inicio.png">
-<img class="mv" style="left:950px;top:30px;width:290px" src="/img/readme/app-chat.png">
-<img class="mv" style="left:668px;top:62px;width:290px" src="/img/readme/app-mapa.png">"""
+<img class="mv" style="left:950px;top:30px;width:290px" src="/img/readme/app-chat{suf}.png">
+<img class="mv" style="left:668px;top:62px;width:290px" src="/img/readme/app-mapa{suf}.png">"""
 
 LEMAS = {
     "portada": ("Tu posición, tus mensajes y tu SOS por radio, sin cobertura", "color", "oled"),
@@ -125,10 +125,11 @@ class Web(http.server.SimpleHTTPRequestHandler):
             assert s.count(fin) == 1
             return self.html(s.replace(fin, fin + DATOS))
         if ruta == "/_marco.html":
-            return self.html(MARCO.format(w=ANCHO, h=ALTO, vista=q))
+            vista, _, lang = q.partition("-")
+            return self.html(MARCO.format(w=ANCHO, h=ALTO, vista=vista, lang=lang or "es"))
         if ruta == "/_portada.html":
             lema, color, oled = LEMAS[q]
-            return self.html(PORTADA.format(lema=lema, color=color, oled=oled))
+            return self.html(PORTADA.format(lema=lema, color=color, oled=oled, suf="-en" if q.endswith("-en") else ""))
         return super().do_GET()
 
     def translate_path(self, path):
@@ -174,7 +175,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Web, directory=os.path.join(RAIZ, "docs")))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}"
-    vistas = ("chat", "mapa", "oidos", "sos")
+    vistas = [v + s for v in ("chat", "mapa", "oidos", "sos") for s in ("", "-en")]
     with ThreadPoolExecutor(2) as ex:
         list(ex.map(lambda v: foto(exe, f"{base}/_marco.html?{v}", os.path.join(SALIDA, f"app-{v}.png"), 640, ALTO + 50, 1.5), vistas))
         list(ex.map(lambda p: foto(exe, f"{base}/_portada.html?{p}", os.path.join(SALIDA, p + ".jpg"), 1280, 640, 1.5), LEMAS))
