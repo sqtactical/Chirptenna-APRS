@@ -3,8 +3,8 @@
 <p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases/latest"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?label=firmware&color=3f9b5a" alt="Firmware"></a>
-  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?include_prereleases&filter=app-v*&label=app%20Android&color=e0b84f" alt="App Android"></a>
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases/latest"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?filter=v*&label=firmware&color=3f9b5a" alt="Firmware"></a>
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?filter=app-v*&label=app%20Android&color=e0b84f" alt="App Android"></a>
   <a href="https://github.com/sqtactical/Chirptenna-APRS/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sqtactical/Chirptenna-APRS/build.yml?branch=main&label=build" alt="Build"></a>
   <img src="https://img.shields.io/badge/nRF52840%20%C2%B7%20ESP32%20%C2%B7%20ESP32--S3-1f2a44" alt="nRF52840 · ESP32 · ESP32-S3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-5b6b8c" alt="AGPL-3.0"></a>
@@ -48,7 +48,7 @@ Se conecta por **Bluetooth** o por **WiFi** (placas ESP32) y sigue escuchando co
 equipos de **CA2RXU** y **APRS LoRa+ (EA7JRS)**: busca los de tu red WiFi, y puede mandar balizas a mano o automáticas con el
 GPS del equipo o el del móvil. Está en español y en inglés.
 
-**[Descargar el APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (versiones «App …», en beta) · [Guía de la app](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) ·
+**[Descargar el APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (versiones «App …») · [Guía de la app](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) ·
 [Usarla en Chrome sin instalar](https://sqtactical.github.io/Chirptenna-APRS/app/)
 
 ## En el equipo
@@ -167,8 +167,7 @@ equipo o el del móvil); el estado y la configuración salen como «característ
 plugin nativo `TcpSocketPlugin`), se conecta a los iGates de CA2RXU y APRS LoRa+, al tracker APRS LoRa+ y al
 KISS por TCP de Chirptenna en ESP32.
 
-- **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …» (por
-  ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
+- **Descargar:** en [Releases](https://github.com/sqtactical/Chirptenna-APRS/releases), las que se llaman «App …». Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
 - **Guía:** la app lleva su propio manual, en *Config → App → Guía de la app* y en
   [la web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html); los manuales del firmware solo la resumen.
 
