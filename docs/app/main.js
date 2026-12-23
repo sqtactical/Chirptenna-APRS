@@ -6,7 +6,7 @@
 // KISS por Bluetooth LE (el servicio de aprs.fi) o TNC2 en texto por el Nordic UART.
 'use strict';
 
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -51,7 +51,7 @@ const QUICK_DEFAULT = ['QRV', T('Recibido'), '73', T('Llego en 10 min'), T('Me c
 const KEYS = ['msgs', 'stations', 'raw', 'read', 'prefs', 'sos'];
 const store = {
   msgs: [],        // { k, peer, from?, dir:'in'|'out', text, t, id, state, via, tries, sentT }
-  stations: {},    // call -> { call, lat, lon, table, sym, comment, last, first, rssi, snr, n, via, course, speed, alt, wx, track:[[lat,lon,t]] }
+  stations: {},    // call -> { call, lat, lon, table, sym, comment, last, first, rssi, snr, n, via, hops, wide, viaT, course, speed, alt, wx, track:[[lat,lon,t]] }
   raw: [],         // { t, kind, text, meta, sos }
   read: {},        // peer -> último mensaje leído (t)
   sos: {},         // call -> { call, t, first, n, lat, lon, rssi, snr, via, comment, ackT }
@@ -629,12 +629,13 @@ function onRx(pkt, rssi, snr) {
   const call = p.object || p.src;
   const s = station(call);
   const t = now();
-  // La copia que repite un digi llega con menos señal: se guarda la directa si la hay
-  const via = Aprs.via(p);
+  // La misma baliza llega directa y repetida por los digis: durante un minuto vale el camino más
+  // corto, con su señal (la de una copia repetida es la del último digi, no la de la estación)
+  const r = Aprs.route(p), via = Aprs.via(p);
   s.n++;
   s.last = t;
-  if (!via || s.rssi == null || t - (s.rssiT || 0) > 60000) { s.rssi = rssi; s.snr = snr; s.rssiT = t; }
-  s.via = via;
+  const pasos = r.is ? Infinity : r.hops;
+  if (s.viaT == null || t - s.viaT > 60000 || pasos <= hopsOf(s)) Object.assign(s, { via, hops: r.hops, wide: r.wide, rssi, snr, viaT: t });
   s.object = !!p.object;
   if (p.object) s.by = p.src;
   if (p.lat != null) {
@@ -1323,7 +1324,34 @@ function distTxt(s) {
   const b = Aprs.bearing(me.lat, me.lon, s.lat, s.lon);
   return `${d < 10 ? dec(d.toFixed(1)) : Math.round(d)} km ${DIRS[Math.round(b / 45) % 8]}`;
 }
-function sigColor(snr) { return snr == null ? '#888' : snr > 0 ? '#66bb6a' : snr > -7 ? '#f2c14e' : '#ef6f6f'; }
+
+// Cómo se oye una estación, en un solo hueco: la señal si llega directa; si no, los saltos.
+// Saltos de una estación guardada (las de antes de la 0.5.1 no los llevan: se cuentan los digis)
+const hopsOf = (s) => (s.via === 'IS' ? Infinity : s.via ? s.hops || s.via.split(',').length : 0);
+const hopsTxt = (n) => (n === 1 ? T('1 salto') : T('{0} saltos', n));
+// Nivel de 0 a 3 por lo que le sobra al SNR sobre el mínimo que decodifica el SF (−20 dB en SF12)
+const SIG_LEVEL = [T('Al límite'), T('Floja'), T('Regular'), T('Buena')];
+function sigLevel(snr) {
+  const sobra = snr - (10 - 2.5 * (dev.config?.radio?.sf || 12));
+  return sobra >= 20 ? 3 : sobra >= 12 ? 2 : sobra >= 5 ? 1 : 0;
+}
+const ICO_DIRECT = '<svg viewBox="0 0 14 12" width="14" aria-hidden="true"><circle class="f" cx="3" cy="6" r="2"/><path d="M7.2 3a4.6 4.6 0 0 1 0 6M10.6 1a8 8 0 0 1 0 10"/></svg>';
+const ICO_NET = '<svg viewBox="0 0 12 12" width="12" aria-hidden="true"><circle cx="6" cy="6" r="4.9"/><path d="M1.2 6h9.6M6 1.1c2.6 2.8 2.6 7 0 9.8M6 1.1c-2.6 2.8-2.6 7 0 9.8"/></svg>';
+// Una cadena con un punto gordo por digi (más de 4 no caben: el número va en el texto)
+function hopChain(n) {
+  n = Math.min(n, 4);
+  const w = 11 + n * 8, dots = Array.from({ length: n }, (_, i) => `<circle class="f" cx="${10.5 + 8 * i - 1}" cy="6" r="2.7"/>`).join('');
+  return `<svg viewBox="0 0 ${w} 12" width="${w}" aria-hidden="true"><path d="M1.5 6H${w - 1.5}"/><circle class="f" cx="1.5" cy="6" r="1.5"/>${dots}<circle class="f" cx="${w - 1.5}" cy="6" r="1.5"/></svg>`;
+}
+function howHeard(s) {
+  const n = hopsOf(s);
+  if (n === Infinity) return `<span class="how net">${ICO_NET}Internet</span>`;
+  if (n) return `<span class="how hop" title="${hopsTxt(n)}">${hopChain(n)}${esc(s.wide) || hopsTxt(n)}</span>`;
+  if (s.rssi == null || s.snr == null) return `<span class="how dir">${ICO_DIRECT}${T('Directo')}</span>`;
+  const l = sigLevel(s.snr);
+  const bars = [0, 1, 2, 3].map((i) => `<rect class="f" x="${i * 4}" y="${(10 - i * 3.2).toFixed(1)}" width="3" height="${(4 + i * 3.2).toFixed(1)}" rx=".9"${i > l ? ' opacity=".25"' : ''}/>`).join('');
+  return `<span class="how sig${l}" title="${T('Señal')}: ${SIG_LEVEL[l]}"><svg viewBox="0 0 15 14" width="15" aria-hidden="true">${bars}</svg>${Math.round(s.rssi)} dBm · ${dec(s.snr.toFixed(1))} dB</span>`;
+}
 const moving = (s) => (s.speed > 2) || s.track.length > 2;
 
 // ------------------------------------------------------------------ mapa
@@ -1403,6 +1431,7 @@ const map = {
     this.sel = call;
     $('#sheetAvatar').innerHTML = avatar(call, 'sm');
     $('#sheetCall').textContent = s.me ? `${T('Yo')} · ${call}` : call;
+    $('#sheetHow').innerHTML = s.me ? '' : howHeard(s);
     $('#sheetSub').textContent = [s.object ? T('objeto de {0}', s.by) : '', hace(s.last), s.me ? '' : viaTxt(s.via)].filter(Boolean).join(' · ');
     const note = [s.comment, s.status && s.status !== s.comment ? s.status : ''].filter(Boolean).join(' · ');
     let wx = '';
@@ -1419,7 +1448,7 @@ const map = {
     const tiles = [
       [T('Distancia'), distTxt(s) || '—'],
       s.speed > 1 ? [T('Velocidad'), `${Math.round(s.speed)} km/h`] : [T('Altitud'), s.alt != null ? `${Math.round(s.alt)} m` : '—'],
-      [T('Señal'), s.me || s.rssi == null ? '—' : `${Math.round(s.rssi)} dBm`],
+      !s.me && s.via && s.via !== 'IS' ? [T('Saltos'), hopsOf(s)] : [T('Señal'), s.me || s.via || s.snr == null ? '—' : SIG_LEVEL[sigLevel(s.snr)]],
       ['Locator', s.lat != null ? Aprs.locator(s.lat, s.lon) : '—'],
     ];
     $('#sheetTiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
@@ -1482,23 +1511,26 @@ const heard = {
     const by = {
       last: (a, b) => b.last - a.last,
       dist: (a, b) => d(a) - d(b),
-      rssi: (a, b) => (b.rssi ?? -999) - (a.rssi ?? -999),
+      // Primero las directas, por señal; luego las demás, por saltos (su RSSI es el del digi)
+      rssi: (a, b) => {
+        const x = hopsOf(a), y = hopsOf(b);
+        return x !== y ? (x < y ? -1 : 1) : x ? b.last - a.last : (b.rssi ?? -999) - (a.rssi ?? -999);
+      },
       call: (a, b) => a.call.localeCompare(b.call),
     };
     list.sort(by[sort]);
     $('#heardEmpty').hidden = list.length > 0;
-    $('#heard').innerHTML = list.slice(0, 300).map((s) => {
+    $('#heardList').innerHTML = list.slice(0, 300).map((s) => {
       const isSos = iconOf(s) === 'sos';
       const info = s.wx && s.wx.tempC != null ? `${dec(s.wx.tempC.toFixed(1))} °C${s.wx.hum != null ? ' · ' + s.wx.hum + ' %' : ''}${s.wx.hPa != null ? ' · ' + Math.round(s.wx.hPa) + ' hPa' : ''}`
         : s.comment || s.status || (s.lat == null ? T('sin posición') : '');
       return `<button class="stn${isSos ? ' sos' : ''}" data-call="${esc(s.call)}">
         ${avatar(s.call)}
-        <span class="txt"><b>${esc(s.call)}${isSos ? '<span class="tag">SOS</span>' : ''}</b>
-          <span>${esc(info)}</span>
-          <span class="sub">${T('{0} paq.', s.n)} · ${viaTxt(esc(s.via || ''))}${s.lat != null ? ' · ' + Aprs.locator(s.lat, s.lon) : ''}</span>
+        <span class="txt">
+          <span class="ln"><b>${esc(s.call)}${isSos ? '<span class="tag">SOS</span>' : ''}</b><b class="t">${ago(s.last)}</b></span>
+          <span class="ln"><span>${esc(info)}</span><span class="sub">${distTxt(s) || '—'}</span></span>
+          <span class="ln sub"><span>${[T('{0} paq.', s.n), s.via && s.via !== 'IS' && s.via !== 'digi' ? esc(s.via) : s.lat != null ? Aprs.locator(s.lat, s.lon) : ''].filter(Boolean).join(' · ')}</span>${howHeard(s)}</span>
         </span>
-        <span class="right"><b>${ago(s.last)}</b><span>${distTxt(s) || '—'}</span>
-          <span><i class="sig" style="background:${sigColor(s.snr)}"></i>${s.rssi != null ? `${Math.round(s.rssi)} / ${dec(s.snr?.toFixed(1) ?? '')}` : ''}</span></span>
       </button>`;
     }).join('');
   },
@@ -1512,7 +1544,7 @@ const heard = {
       if (!c) return;
       store.prefs.sort = c.dataset.sort; store.save(); mark(); this.render();
     });
-    $('#heard').addEventListener('click', (e) => {
+    $('#heardList').addEventListener('click', (e) => {
       const el = e.target.closest('.stn');
       if (!el) return;
       const s = store.stations[el.dataset.call];
@@ -1541,7 +1573,7 @@ const raw = {
       if (!show[r.kind] || (q && !r.text.toUpperCase().includes(q))) continue;
       rows.push(`<div class="r ${r.kind}${r.sos ? ' sos' : ''}"><div class="h"><span>${new Date(r.t).toLocaleTimeString(LOC)}</span><span class="k">${r.kind.toUpperCase()}</span><span>${esc(r.meta)}</span></div>${esc(r.text)}</div>`);
     }
-    $('#raw').innerHTML = rows.join('') || `<p class="empty">${T('Nada que mostrar.')}</p>`;
+    $('#rawList').innerHTML = rows.join('') || `<p class="empty">${T('Nada que mostrar.')}</p>`;
   },
   init() {
     for (const id of ['#rawRx', '#rawTx', '#rawLog'])

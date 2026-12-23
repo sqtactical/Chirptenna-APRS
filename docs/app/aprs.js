@@ -184,12 +184,36 @@ const Aprs = (() => {
     return s + d + A[Math.floor(x * 12)].toLowerCase() + A[Math.floor(y * 24)].toLowerCase();
   }
 
-  // ¿Ha pasado por un digi o un iGate? (algún elemento del path con '*' o qAx)
-  function via(p) {
-    const used = p.path.filter((x) => x.endsWith('*')).map((x) => x.slice(0, -1));
-    if (p.path.some((x) => /^qA/.test(x))) return 'IS';
-    return used.length ? used.filter((x) => !/^WIDE/.test(x)).join(',') || 'digi' : '';
+  // Por dónde ha llegado: { is, hops, digis, wide }. hops: digis que lo han repetido (0 = directo);
+  // wide: los WIDE gastados ('W1-1', 'W2-2', 'W1-1 W2-1'), o '' si el camino no lo deja claro.
+  // Todo lo que hay hasta el último '*' está usado (en TNC2 solo lo lleva el último salto).
+  function route(p) {
+    const r = { is: p.path.some((x) => /^qA/.test(x)), hops: 0, digis: [], wide: '' };
+    const last = p.path.reduce((l, x, i) => (x.endsWith('*') ? i : l), -1);
+    const wide = [];
+    let sin = 0;  // digis todavía sin saber qué WIDE gastaron
+    for (const x of p.path.slice(0, last + 1)) {
+      const h = x.replace(/\*$/, ''), m = /^WIDE(\d)(?:-\d)?$/i.exec(h);
+      if (!m) { r.digis.push(h); r.hops++; sin++; continue; }
+      // WIDEn gastado del todo: es de los digis de delante. Sin ninguno, hubo uno que no se apuntó
+      if (!sin) { r.hops++; continue; }
+      const k = Math.min(sin, +m[1]);
+      wide.push([m[1], k]);
+      sin -= k;
+    }
+    // WIDEn-N a medias: solo es seguro si el WIDE1 ya está contado. Hay digis (CA2RXU) que cambian
+    // WIDE1-1 por su indicativo, y «DIGI*,WIDE2-1» puede ser tanto W1-1 como W2-1
+    const next = /^WIDE(\d)-(\d)$/i.exec(p.path[last + 1] || '');
+    if (sin && next && next[1] - next[2] === sin && wide.some(([n]) => n === '1')) wide.push([next[1], sin]);
+    if (wide.reduce((s, [, k]) => s + k, 0) === r.hops) r.wide = wide.map(([n, k]) => `W${n}-${k}`).join(' ');
+    return r;
   }
 
-  return { parse, distanceKm, bearing, locator, via };
+  // Lo mismo en corto: '' directo, 'IS' por internet o los digis por los que ha pasado
+  function via(p) {
+    const r = route(p);
+    return r.is ? 'IS' : r.hops ? r.digis.join(', ') || 'digi' : '';
+  }
+
+  return { parse, distanceKm, bearing, locator, route, via };
 })();

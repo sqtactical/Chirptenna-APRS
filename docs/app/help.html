@@ -106,7 +106,11 @@
   <tr><th>Tab</th><th>What it has</th></tr>
   <tr><td>Chat</td><td>Conversations with each callsign and the <em>General</em> channel. Type a callsign at the top to start a new one. Below each conversation there are quick replies (the device's own, if it has them).</td></tr>
   <tr><td>Map</td><td>Stations with their icon, the path of those that move (<em>Trails</em>) and the <em>Moving only</em> filter. Tap one for its details: distance, bearing, signal, how it arrived and a button to write to it. Maps need internet; everything else works without it.</td></tr>
-  <tr><td>Heard</td><td>Every station heard, sorted by last heard, distance, signal or callsign.</td></tr>
+  <tr><td>Heard</td><td>Every station heard, sorted by last heard, distance, signal or callsign. At the bottom right, how each one reaches you:
+      <br>· <b>Direct:</b> signal bars with RSSI and SNR. The colour shows how much margin is left to decode it: good, fair, weak or marginal. If the device does not report the signal, it says <em>Direct</em>.
+      <br>· <b>Through digis:</b> one dot per hop and the WIDE used: <em>W1-1</em>, <em>W2-1</em> (one WIDE2 hop), <em>W2-2</em> (two)… If the path does not make clear which one it was, only the number of hops. RSSI is not shown because it would be the last digi's.
+      <br>· <b>Internet:</b> an iGate passed it on from APRS-IS.
+      <br>If it arrives both direct and repeated within a minute, it counts as direct.</td></tr>
   <tr><td>Raw</td><td>The packets as they are, with filters and pause. <span class="chip rx">RX</span> is what was received, in blue, with the signal (dBm and SNR); <span class="chip tx">TX</span> is what was transmitted, in gold, with who sent it: the device, a message of yours, the app… <em>Log</em> shows notices from the app and the device.</td></tr>
   <tr><td>Config</td><td>The device's status (battery, GPS, channel, packets…), <span class="ui">Beacon now</span>, the quick settings (callsign, mode, comment, symbol, frequency, path, power…), the connection and the app's own settings: notifications, siren, reconnection, language, exporting or deleting data, and this guide. <em>More settings</em> opens the device's configuration web page.</td></tr>
 </table>

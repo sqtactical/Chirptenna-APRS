@@ -4,7 +4,7 @@
 :root {
   --accent: #c8892b; --accent-ink: #fff;
   --bg: #f6f7f5; --card: #fff; --sunk: #eef0ec; --ink: #1f2a24; --muted: #5f6b62; --line: #dfe3dc;
-  --ok: #1f9d55; --bad: #c62828; --rx: #1565c0; --me: #fbe9cf; --me-line: #efd3a6; --them: #fff;
+  --ok: #1f9d55; --bad: #c62828; --rx: #1565c0; --mid: #946200; --low: #b8500a; --me: #fbe9cf; --me-line: #efd3a6; --them: #fff;
   --bar: #14163a; --bar-ink: #e9ebfa; --bar-muted: #a2a8cc;
   --sos: #b3261e;
   --nav-h: 64px; --top-h: 56px;
@@ -15,7 +15,7 @@
   :root {
     --accent: #e0b84f; --accent-ink: #2b2200;
     --bg: #0e1022; --card: #171a33; --sunk: #12152b; --ink: #e9ebfa; --muted: #a2a8cc; --line: #2c3157;
-    --ok: #66bb6a; --bad: #ef6f6f; --rx: #8ab4ff; --me: #3a3417; --me-line: #4d4520; --them: #1d2142;
+    --ok: #66bb6a; --bad: #ef6f6f; --rx: #8ab4ff; --mid: #e8c547; --low: #f0954a; --me: #3a3417; --me-line: #4d4520; --them: #1d2142;
     color-scheme: dark;
   }
 }
@@ -250,13 +250,20 @@ form.disabled { opacity: .5; pointer-events: none; }
 }
 .stn .avatar { width: 42px; height: 42px; }
 .stn .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.stn .txt b { font-size: 15px; }
-.stn .txt span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stn .txt .sub { color: var(--muted); }
-.stn .right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.stn .right b { color: var(--ink); font-size: 13px; }
+.stn .ln { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 19px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stn .ln > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stn .ln > :last-child { flex: none; }
+.stn .ln b { font-size: 15px; }
+.stn .ln b.t { font-size: 13px; }
+.stn .sub { color: var(--muted); }
 .stn.sos { border-color: var(--sos); }
-.sig { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+/* Cómo se oye: la señal si llega directa; si no, una pastilla con los saltos */
+.how { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; color: var(--k); font-variant-numeric: tabular-nums; }
+.how svg { height: 12px; stroke-width: 1.4; flex: none; }
+.how .f { fill: currentColor; stroke: none; }
+.how.sig0 { --k: var(--bad); } .how.sig1 { --k: var(--low); } .how.sig2 { --k: var(--mid); } .how.sig3 { --k: var(--ok); }
+.how.dir, .how.hop, .how.net { height: 18px; padding: 0 7px 0 5px; border-radius: 9px; background: color-mix(in srgb, var(--k) 16%, transparent); }
+.how.dir { --k: var(--ok); } .how.hop { --k: var(--rx); } .how.net { --k: var(--muted); }
 .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--sos); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 2px; }
 
 /* ---------- raw */

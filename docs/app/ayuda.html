@@ -107,7 +107,11 @@
   <tr><th>Pestaña</th><th>Qué hay</th></tr>
   <tr><td>Chat</td><td>Las conversaciones con cada indicativo y el canal <em>General</em>. Escribe un indicativo arriba para empezar una nueva. Debajo de cada conversación, respuestas rápidas (las del equipo, si las tiene).</td></tr>
   <tr><td>Mapa</td><td>Las estaciones con su icono, el recorrido de las que se mueven (<em>Colas</em>) y el filtro <em>Solo móviles</em>. Al tocar una, su ficha: distancia, rumbo, señal, por dónde llegó y botón para escribirle. Los mapas necesitan internet; lo demás funciona sin él.</td></tr>
-  <tr><td>Oídos</td><td>Todas las estaciones oídas, ordenadas por último oído, distancia, señal o indicativo.</td></tr>
+  <tr><td>Oídos</td><td>Todas las estaciones oídas, ordenadas por último oído, distancia, señal o indicativo. Abajo a la derecha, cómo te llega cada una:
+      <br>· <b>Directa:</b> barras de señal con el RSSI y el SNR. El color dice cuánto le sobra para poder decodificarla: buena, regular, floja o al límite. Si el equipo no da la señal, pone <em>Directo</em>.
+      <br>· <b>Por digis:</b> un punto por cada salto y el WIDE gastado: <em>W1-1</em>, <em>W2-1</em> (un salto de WIDE2), <em>W2-2</em> (dos)… Si el camino no deja claro cuál fue, solo el número de saltos. No sale el RSSI porque sería el del último digi.
+      <br>· <b>Internet:</b> la ha pasado un iGate desde APRS-IS.
+      <br>Si en el mismo minuto llega directa y repetida, cuenta como directa.</td></tr>
   <tr><td>Raw</td><td>Los paquetes tal cual, con filtros y pausa. <span class="chip rx">RX</span> lo recibido, en azul, con la señal (dBm y SNR); <span class="chip tx">TX</span> lo transmitido, en dorado, con quién lo mandó: el equipo, un mensaje tuyo, la app… <em>Registro</em> enseña los avisos de la app y del equipo.</td></tr>
   <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app: avisos, sirena, reconexión, idioma, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
 </table>

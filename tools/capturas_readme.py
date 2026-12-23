@@ -52,8 +52,8 @@ DATOS = r"""
   est('EA4XYZ-9', '/', '>', 'QRV 433.775', 2, -112, -3.2, [[40.7455,-4.0440],[40.7510,-4.0385],[40.7562,-4.0402],[40.7610,-4.0330],[40.7672,-4.0301],[40.7720,-4.0228]], { speed: 46, course: 38 });
   est('EA1DIG-10', 'L', '#', tx('Digi solar 1 dig', 'Solar digi'), 9, -87, 9.8, [[40.7961,-4.0258]], {});
   est('EA4IGT-10', 'L', '&', 'iGate LoRa', 12, -119, -9.5, [[40.7560,-3.9935]], {});
-  est('EC2ABC-5', '/', 'b', tx('Ruta en bici', 'Bike ride'), 21, -121, -12, [[40.7672,-3.9790],[40.7699,-3.9832],[40.7690,-3.9885],[40.7732,-3.9920]], { speed: 18, via: 'EA1DIG-10' });
-  est('EA4WX-13', '/', '_', '', 16, -104, 2.4, [[40.8105,-4.0150]], { wx: { temp: 3, hum: 78, press: 1016, wind: 22 } });
+  est('EC2ABC-5', '/', 'b', tx('Ruta en bici', 'Bike ride'), 21, -121, -12, [[40.7672,-3.9790],[40.7699,-3.9832],[40.7690,-3.9885],[40.7732,-3.9920]], { speed: 18, via: 'EA1DIG-10', hops: 1, wide: 'W1-1' });
+  est('EA4WX-13', '/', '_', '', 16, -104, 2.4, [[40.8105,-4.0150]], { wx: { tempC: 3, hum: 78, hPa: 1016, windKmh: 22 }, via: 'EA1DIG-10, EA4DGT-3', hops: 2, wide: 'W2-2' });
   const m = (peer, dir, text, h, x) => store.msgs.push({ k: peer + h + text, peer, dir, text, t: T - h * min, id: String(100 - h), state: dir === 'out' ? 'acked' : undefined, tries: 1, sentT: T - h * min, ...x });
   m('EB1QRS-7', 'in', tx('Buenas! Ya estamos arriba', 'Hi! We made it to the top'), 34); m('EB1QRS-7', 'out', tx('Genial, que tal el tiempo?', 'Great, how is the weather?'), 32);
   m('EB1QRS-7', 'in', tx('3 grados y mucho viento, pero despejado', '3 degrees and very windy, but clear'), 30); m('EB1QRS-7', 'out', tx('Salgo ahora del puerto, os veo en el mapa', 'Leaving now, see you on the map'), 26);
