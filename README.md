@@ -1,20 +1,105 @@
-<p align="center"><img src="docs/img/logo-aprs.svg" alt="Chirptenna LoRa APRS" width="420"></p>
+<p align="center"><a href="https://sqtactical.github.io/Chirptenna-APRS/"><img src="docs/img/readme/portada.jpg" alt="Chirptenna LoRa APRS: el equipo y su app para Android" width="100%"></a></p>
 
 <p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
 
-# Chirptenna LoRa APRS (nRF52840 y ESP32)
+<p align="center">
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases/latest"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?label=firmware&color=3f9b5a" alt="Firmware"></a>
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><img src="https://img.shields.io/github/v/release/sqtactical/Chirptenna-APRS?include_prereleases&filter=app-v*&label=app%20Android&color=e0b84f" alt="App Android"></a>
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sqtactical/Chirptenna-APRS/build.yml?branch=main&label=build" alt="Build"></a>
+  <img src="https://img.shields.io/badge/nRF52840%20%C2%B7%20ESP32%20%C2%B7%20ESP32--S3-1f2a44" alt="nRF52840 · ESP32 · ESP32-S3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-5b6b8c" alt="AGPL-3.0"></a>
+</p>
 
-Firmware LoRa APRS para placas nRF52840 y ESP32 / ESP32-S3, con el **mismo pinout que Meshtastic**.
-Funciona como **tracker**, **digipeater**, **tracker + digi** o **solo escucha**, y el modo se
-cambia al vuelo. Se configura desde una web (GitHub Pages) por USB o Bluetooth.
+<p align="center">
+  <a href="https://sqtactical.github.io/Chirptenna-APRS/"><b>Instalar y configurar</b></a> ·
+  <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><b>App para Android</b></a> ·
+  <a href="#manuales"><b>Manuales</b></a> ·
+  <a href="#apps-compatibles"><b>Apps compatibles</b></a> ·
+  <a href="#nodos-diy"><b>Nodos DIY</b></a> ·
+  <a href="#compilar"><b>Compilar</b></a>
+</p>
 
-**Manuales de usuario** (también en la web): nRF52840 en [`manual/manual.pdf`](manual/manual.pdf)
-(español) y [`manual/manual-en.pdf`](manual/manual-en.pdf) (inglés); ESP32, con WiFi e iGate, en
-[`manual/manual-esp32.pdf`](manual/manual-esp32.pdf) y [`manual/manual-esp32-en.pdf`](manual/manual-esp32-en.pdf).
-El de ESP32 se genera desde el de nRF52 con `tools/manual/manual_esp32.py`. Cubre la
-instalación, la configuración, el botón y cada elemento de la pantalla.
+# Chirptenna LoRa APRS
+
+Firmware LoRa APRS para placas **nRF52840** y **ESP32 / ESP32-S3**, con el **mismo pinout que Meshtastic**: si tu
+placa funciona con Meshtastic, lo normal es que sirva. Se instala y se configura desde una web, sin instalar programas, y tiene su propia
+app para Android.
+
+- 📍 **Tracker, digipeater, los dos a la vez o solo escucha**, y se cambia al vuelo con el botón, la web o el menú.
+- 💬 **Mensajes con acuse**, desde la app, la web o el teclado del T-Deck y el Pager, y respuestas rápidas con el botón.
+- 🆘 **SOS con cinco pulsaciones**: baliza de emergencia que los digis Chirptenna repiten y que hace sonar las apps que la oyen.
+- 🌐 **iGate en las ESP32**, a la vez que hace de tracker o de digi, con TNC por WiFi y API HTTP.
+- 📱 **TNC KISS** por Bluetooth y USB para aprs.fi, PocketPacket y APRSdroid.
+- 🔋 **Pensado para dejarlo solo**: GPS en ahorro, protección de batería para equipos solares, telemetría y sensores meteo.
+- 🔒 **Sin indicativo no transmite**: de fábrica solo escucha.
+
+## La app para Android
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-chat.png" alt="Chat" width="210"><br><b>Chat</b><br><sub>Mensajes con acuse y canal General</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-mapa.png" alt="Mapa" width="210"><br><b>Mapa</b><br><sub>Estaciones y recorridos</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-oidos.png" alt="Oídos" width="210"><br><b>Oídos</b><br><sub>Señal, distancia y rumbo</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/img/readme/app-sos.png" alt="SOS" width="210"><br><b>SOS</b><br><sub>Aviso con sirena y posición</sub></td>
+  </tr>
+</table>
+
+Se conecta por **Bluetooth** o por **WiFi** (placas ESP32) y sigue escuchando con la pantalla apagada. También funciona con
+equipos de **CA2RXU** y **APRS LoRa+ (EA7JRS)**: busca los de tu red WiFi, y puede mandar balizas a mano o automáticas con el
+GPS del equipo o el del móvil.
+
+**[Descargar el APK](https://github.com/sqtactical/Chirptenna-APRS/releases)** (versiones «App …», en beta) · [Guía de la app](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) ·
+[Usarla en Chrome sin instalar](https://sqtactical.github.io/Chirptenna-APRS/app/)
+
+## En el equipo
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="manual/img/color/tdeck-inicio.png" alt="LilyGO T-Deck" width="260"><br><b>LilyGO T-Deck</b><br><sub>Color, teclado y bola</sub></td>
+    <td align="center" valign="top" width="33%"><img src="manual/img/color/pager-chat.png" alt="LilyGO T-LoRa Pager" width="260"><br><b>LilyGO T-LoRa Pager</b><br><sub>Conversación en el propio equipo</sub></td>
+    <td align="center" valign="top" width="33%"><img src="manual/img/color/t114-lista.png" alt="Heltec T114" width="260"><br><b>Heltec T114</b><br><sub>Estaciones oídas</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="manual/img/oled/inicio.png" alt="OLED 128x64" width="260"><br><b>OLED 128x64</b><br><sub>T-Beam, Heltec V3, RAK, Pro Micro…</sub></td>
+    <td align="center" valign="top" width="33%"><img src="manual/img/eink/wp-inicio.png" alt="Heltec Wireless Paper" width="260"><br><b>Heltec Wireless Paper</b><br><sub>Tinta electrónica</sub></td>
+    <td align="center" valign="top" width="33%"><img src="manual/img/oled/sosrx.png" alt="SOS recibido" width="260"><br><b>SOS recibido</b><br><sub>Indicativo, distancia y rumbo</sub></td>
+  </tr>
+</table>
+
+<sub>Pantallas dibujadas píxel a píxel con las fuentes y la disposición del firmware y datos de ejemplo. Las pantallas a color aún no se han probado en placa.</sub>
+
+## La web
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%"><img src="docs/img/readme/web-config.jpg" alt="Configurar" width="400"><br><b>Configurar</b><br><sub>Por USB, Bluetooth o WiFi (ESP32)</sub></td>
+    <td align="center" valign="top" width="50%"><img src="manual/img/web/web-monitor.png" alt="Monitor" width="400"><br><b>Monitor</b><br><sub>Paquetes en vivo y mensajes</sub></td>
+  </tr>
+</table>
+
+## Empezar
+
+1. **Instala el firmware** desde la [web](https://sqtactical.github.io/Chirptenna-APRS/) con Chrome o Edge: elige tu placa y sigue los pasos. En nRF52 la primera vez es
+   arrastrando un `.uf2`; después, las actualizaciones van desde la propia web y conservan la configuración.
+2. **Pon tu indicativo** en *Configurar*, elige el modo y guarda.
+3. **Conecta la app** y sal a la calle.
+
+> [!IMPORTANT]
+> Para transmitir en APRS hace falta licencia de radioaficionado. Sin indicativo válido el equipo solo escucha; lo único que
+> puede salir es el SOS, y se puede desactivar.
+
+### Manuales
+
+| | Español | English |
+|---|---|---|
+| nRF52840 | [PDF](manual/manual.pdf) | [PDF](manual/manual-en.pdf) |
+| ESP32 (WiFi e iGate) | [PDF](manual/manual-esp32.pdf) | [PDF](manual/manual-esp32-en.pdf) |
+| App para Android | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) | — |
 
 ## Funciones
+
+<details>
+<summary><b>Ver todas las funciones con detalle</b> (radios, modos, GPS, pantallas, TNC, iGate, telemetría…)</summary>
 
 | Función | Detalle |
 |---|---|
@@ -51,6 +136,8 @@ instalación, la configuración, el botón y cada elemento de la pantalla.
 | iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
 | Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave opcional `X-API-Key`): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
 
+</details>
+
 ## Apps compatibles
 
 | Sistema | App | Conexión | Notas |
@@ -84,6 +171,10 @@ KISS por TCP de Chirptenna en ESP32.
   ahora en beta). Descarga el `.apk` en el móvil, ábrelo y permite instalar desde esa fuente.
 - **Guía:** la app lleva su propio manual, en *Config → App → Guía de la app* y en
   [la web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html); los manuales del firmware solo la resumen.
+
+<details>
+<summary><b>Compilar y firmar el APK</b></summary>
+
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
   queda como artefacto de la ejecución. Con una etiqueta `app-vX.Y.Z` sale una release «App X.Y.Z» con el APK.
 - **Firma:** con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y
@@ -92,11 +183,16 @@ KISS por TCP de Chirptenna en ESP32.
 - **En local:** Node 24, JDK 21 y el SDK de Android; `cd app-android`, `npm ci`, `npm run sync` y
   `cd android && ./gradlew assembleDebug`.
 
+</details>
+
 ## Nodos DIY
 
 Casi cualquier nodo nRF52840 de Meshtastic sirve, porque Chirptenna usa sus mismos pines. Si te montas el tuyo, la vía más sencilla es un **Pro Micro nRF52840** (también vendido como nice!nano o SuperMini) con un módulo LoRa, y el firmware `nrf52_promicro_diy_tcxo`. Ese firmware detecta la radio solo y vale con o sin TCXO.
 
 ### Módulos
+
+<details>
+<summary><b>Pines y tabla de módulos LoRa</b></summary>
 
 Pines de la radio, los de Meshtastic: NSS P1.13, SCK P1.11, MOSI P1.15, MISO P0.02, RST P0.09, DIO1 P0.10, BUSY P0.29 y RXEN P0.17. Los módulos con conmutador externo llevan además el TXEN unido a DIO2.
 
@@ -118,7 +214,12 @@ Pines de la radio, los de Meshtastic: NSS P1.13, SCK P1.11, MOSI P1.15, MISO P0.
 | VG239 | SX1280 | 2,4 GHz | Como el E28. Si tu versión no lleva amplificador, desmarca esa casilla para no quedarte en 1 dBm |
 | NiceRF LoRa2021 | LR2021 | Sub-GHz y 2,4 GHz | Con su propio firmware, `nrf52_promicro_diy_nicerf_lr2021` |
 
+</details>
+
 ### PCBs
+
+<details>
+<summary><b>Placas que puedes fabricar</b></summary>
 
 Todas llevan Pro Micro y usan el firmware `nrf52_promicro_diy_tcxo`.
 
@@ -135,6 +236,8 @@ Todas llevan Pro Micro y usan el firmware `nrf52_promicro_diy_tcxo`.
 | [e80_promicro](https://github.com/mrekin/MeshtasticCustomBoards/tree/main/Gerbers/e80_promicro) | mrekin | E80. En su [catálogo](https://github.com/mrekin/MeshtasticCustomBoards) hay más placas |
 
 Ojo con las placas que usan otra variante de Meshtastic, como la [easy_E22](https://github.com/brad112358/easy_E22) (`nrf52_promicro_diy-easypromicro`, con DIO1 y BUSY en otros pines): necesitan compilar su variante, como cualquier otra placa. Para eso mira [Compilar](#compilar): basta con el nombre de su carpeta de variante.
+
+</details>
 
 ## Botón
 
@@ -161,6 +264,9 @@ Menú: baliza ahora, responder, modo, potencia, intervalo de baliza, ruta, GPS (
 pantalla, brillo, girar pantalla, Bluetooth, reiniciar y salir. Se cierra solo a los 20 s.
 
 ## Compilar
+
+<details>
+<summary><b>Requisitos, órdenes y cómo añadir una placa</b></summary>
 
 Requisitos: Python 3.10 a 3.14 (PlatformIO aún no admite 3.15) y Git.
 
@@ -200,7 +306,15 @@ de U8g2; con `--lang en`, las de inglés; si cambias `src/display.cpp`, cámbial
 `python tools/manual/grillos.py` (los grillos). Los PDF van en el repositorio y la CI los publica en la
 web y en las releases.
 
+El manual de ESP32 se genera desde el de nRF52 con `tools/manual/manual_esp32.py`. Las capturas de este README, con
+`python tools/capturas_readme.py`.
+
+</details>
+
 ## Web (GitHub Pages)
+
+<details>
+<summary><b>Cómo se publica el firmware y la web</b></summary>
 
 `docs/` es el configurador. La acción `.github/workflows/build.yml` compila todas las placas,
 genera los `.uf2`, crea `docs/firmware/manifest.json` y publica en Pages. Con un tag `v*` también
@@ -214,7 +328,12 @@ crea una release. En el repo: *Settings → Pages → Source: GitHub Actions*.
   Después el navegador pide elegir el puerto nuevo del bootloader (Chrome obliga a ese clic) y graba
   `chirptenna-aprs-<placa>.bin` + `.dat`, que la CI extrae del paquete DFU de PlatformIO.
 
+</details>
+
 ## Protocolo (USB / BLE)
+
+<details>
+<summary><b>Ejemplos del protocolo JSON</b></summary>
 
 Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
 
@@ -224,6 +343,8 @@ Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
 {"cmd":"mode","mode":"digi"}
 {"cmd":"msg","to":"EA7XYZ-7","text":"hola"}
 ```
+
+</details>
 
 ## Notas importantes
 
