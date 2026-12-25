@@ -94,10 +94,15 @@ struct Config {
   struct {
     float multiplier = 0;      // 0 = el de la variante
     // Protección de batería baja, con histéresis (para solar): por debajo de lowV deja de
-    // transmitir y no vuelve hasta pasar de resumeV. El SOS sale igualmente.
+    // transmitir y no vuelve hasta pasar de resumeV; en modo digi apaga además el GPS y los
+    // sensores, y en los de tracker pone el GPS en ahorro. El SOS sale igualmente.
+    // steps = 2: por debajo de sleepV se duerme todo hasta pasar de resumeV. De fábrica 1,
+    // porque dormido no puede atender a un vigilante (watchdog) externo.
     bool lowCut = false;
-    float lowV = 3.2f;
-    float resumeV = 3.4f;
+    float lowV = 3.4f;
+    float resumeV = 3.6f;
+    uint8_t steps = 1;
+    float sleepV = 3.2f;
   } battery;
   struct {
     uint8_t type = 0;          // 0=auto 1=ssd1306 2=sh1106 3=ninguna
@@ -160,7 +165,8 @@ extern Config cfg;
 
 namespace ConfigStore {
 bool begin();          // monta la memoria interna (LittleFS) y carga
-bool save();
+bool save();           // fichero y, cuando está entero, la copia de seguridad (backup.h)
+bool restored();       // al arrancar el fichero no valía y se ha usado la copia
 void factoryReset();
 // Borra toda la memoria interna (configuración y emparejamientos Bluetooth), como un
 // nrf52 erase pero sin tocar el firmware ni el bootloader. No vuelve a guardar nada.

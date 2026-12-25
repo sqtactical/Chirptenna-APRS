@@ -154,7 +154,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.2.7};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.2.8};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -456,14 +456,29 @@ En el PDF, los nombres son enlaces a la tienda o, en el de NA7Q, a su repositori
 usan los trackers nRF52840 de CA2RXU: cualquier app que funcione con ellos debería funcionar con este.
 
 \textbf{Protección de batería baja} (desmarcada de fábrica): si la batería baja de
-\web{Dejar de transmitir por debajo de} (3,2~V), el equipo deja de transmitir hasta que sube de
-\web{Volver a transmitir por encima de} (3,4~V). Esa diferencia evita que se encienda y apague cada vez
-que pasa una nube por la placa solar. Mientras tanto sigue escuchando, la etiqueta de modo pone
-\texttt{BAT}, la página de inicio pone \emph{Batería baja: sin TX} y el SOS sale igual.
+\web{Dejar de transmitir por debajo de} (3,4~V), el equipo manda un último aviso, \emph{Bateria baja:
+sin TX}, y deja de transmitir hasta que sube de \web{Volver a transmitir por encima de} (3,6~V). Esa
+diferencia evita que se encienda y apague cada vez que pasa una nube por la placa solar. Mientras tanto:
+
+\begin{itemize}
+  \item En modo \emph{Digipeater} apaga el GPS y los sensores.
+  \item En los modos de tracker, el GPS pasa a ahorro: se enciende cada 15~minutos hasta que fija.
+  \item Si el GPS está en \emph{siempre encendido}, o la placa no puede cortarlo, no se apaga.
+  \item Sigue escuchando, la etiqueta de modo pone \texttt{BAT}, la página de inicio pone
+    \emph{Batería baja: sin TX} y el SOS sale igual.
+\end{itemize}
+
+\textbf{Segundo escalón.} En \emph{Modo avanzado}, \web{Con la batería baja} deja elegir \emph{Dos
+escalones}: si la batería sigue bajando y pasa de \web{Dormir por debajo de} (3,2~V) durante un minuto, el
+equipo lo apaga todo. Cada 15~minutos mira la batería y arranca solo al pasar del umbral de volver.
+Dormido no escucha ni manda SOS. El botón lo despierta durante 5~minutos (mantenlo pulsado un segundo).
+Si la placa detecta el USB (las nRF52 y las T-Beam con AXP), conectado no se duerme.
 
 \begin{consejo}
-Para un digi solar con LiPo, 3,2 y 3,4~V van bien. La segunda tiene que ser al menos 0,1~V más alta;
-la web no deja guardarlo de otra forma.
+Para un digi solar con LiPo van bien los valores de fábrica. Tiene que haber al menos 0,1~V entre un
+umbral y otro; la web no deja guardarlo de otra forma. Si tu nodo lleva un vigilante (\emph{watchdog})
+externo que espera señal del equipo, deja \emph{Un escalón}: dormido no puede contestarle, y lo
+reiniciaría una y otra vez.
 \end{consejo}
 
 \subsubsection*{Calibrar la lectura de la batería}
@@ -1328,7 +1343,10 @@ Versión & Fecha & Cambios \\ \midrule
   GitHub), con su capítulo: chat, mapa, oídos, aviso de SOS; se conecta por Bluetooth. \\
 0.2.6 & diciembre 2026 & Se reciben también los mensajes de equipos que no rellenan
   el destinatario con espacios (antes se perdían). \\
-0.2.7 & diciembre 2026 & La configuración se guarda bien aunque todos los textos sean muy largos. \\ \bottomrule
+0.2.7 & diciembre 2026 & La configuración se guarda bien aunque todos los textos sean muy largos. \\
+0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
+  segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte de
+  corriente al guardar. El SOS enciende el GPS si estaba en ahorro. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

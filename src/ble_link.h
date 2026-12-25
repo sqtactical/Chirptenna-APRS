@@ -7,8 +7,12 @@
 //    servicio 00000001-ba2a-46c9-ae49-01b0961f68bb, 0002 app -> TNC, 0003 TNC -> app.
 #pragma once
 #include <Arduino.h>
+#include "platform.h"
 
 namespace Ble {
+#if defined(CHIRP_NRF52)
+void stop();  // corta la conexión y deja de anunciarse (para dormir)
+#endif
 // kiss: anuncia y atiende también el servicio BLE-KISS
 void begin(const char* name, bool kiss);
 bool connected();

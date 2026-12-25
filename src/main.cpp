@@ -19,6 +19,7 @@
 #include "net.h"
 #include "pmu.h"
 #include "peripherals.h"
+#include "power.h"
 #include "radio.h"
 
 static void powerUpPeripherals() {
@@ -100,6 +101,7 @@ void setup() {
   mark("config");
   Pmu::begin();  // T-Beam: alimenta radio, GPS y OLED antes de usarlos
   mark("pmu");
+  Power::bootCheck();  // batería baja: vuelve a dormir sin encender nada más
   Display::begin();
   mark(TR("pantalla", "display"));
   Keys::begin();
@@ -119,6 +121,10 @@ void setup() {
   mark("BT/WiFi");
   Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + TR(" en ", " on ") + CHIRP_BOARD_NAME + ", radio " +
              Radio::chipName());
+  if (ConfigStore::restored())
+    Comms::log(TR("Configuracion danada: recuperada de la copia de seguridad", "Settings damaged: restored from the backup copy"));
+  if (Platform::wakeCause() == Platform::Wake::LowBatTimer)
+    Comms::log(TR("Bateria recuperada: despierto otra vez", "Battery recovered: awake again"));
   Comms::log(String(TR("Arranque (ms): ", "Boot (ms): ")) + bootTimes);
 }
 

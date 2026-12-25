@@ -8,6 +8,7 @@
 #include "comms.h"
 #include "digi.h"
 #include "display.h"
+#include "lowbat.h"
 #include "net.h"
 #include "platform.h"
 #include "power.h"
@@ -25,6 +26,7 @@ static Pending queue[4];
 
 // GPS apagado a mano (3 pulsaciones): no se guarda; al reiniciar vuelve a lo configurado
 static bool gpsUserOff = false;
+static bool sosActive();  // cuenta atrás o repeticiones pendientes
 
 static void enqueue(const String& tnc2, uint32_t delayMs) {
   for (auto& q : queue)
@@ -325,7 +327,7 @@ static void trackerTick() {
     uint32_t elapsed = millis() - st.lastBeaconMs;
     bool timeDue = st.lastBeaconMs == 0 || elapsed >= interval;
     due = timeDue && Gps::hasFix();
-    if (gpsSaver()) {
+    if (gpsSaver() && !sosActive()) {
       bool needGps = st.lastBeaconMs == 0 || elapsed + GPS_LEAD_MS >= interval;
       if (needGps && !Gps::powered()) { Gps::setPower(true); gpsOnSince = millis(); }
       if (!needGps && Gps::powered()) Gps::setPower(false);
@@ -640,15 +642,38 @@ static void applyGpsPolicy() {
     return;
   }
   bool want = cfg.gps.mode != 0 && !gpsUserOff;
-  if (cfg.mode == OpMode::Digi && !cfg.digi.useGps) want = false;
+  if (cfg.mode == OpMode::Digi && (!cfg.digi.useGps || st.lowBat)) want = false;
   Gps::setPower(want);
+}
+
+// Batería baja sin transmitir. Digi: GPS y sensores fuera. Tracker: el GPS se enciende cada
+// 15 min hasta que fija, para tener una posición reciente en la pantalla, la app y el SOS.
+static const uint32_t LOW_GPS_EVERY_MS = 15UL * 60 * 1000;
+static uint32_t lowGpsMs = 0;  // cuándo se encendió por última vez
+
+static void applyPowerPolicy() {
+  Sensors::sleep(st.lowBat && cfg.mode == OpMode::Digi);
+  applyGpsPolicy();
+  lowGpsMs = millis();
+}
+
+static void lowGpsTick() {
+  if (!st.lowBat || cfg.mode == OpMode::Digi || cfg.gps.mode == 0 || gpsAlwaysOn() || gpsUserOff || sosActive()) return;
+  uint32_t on = millis() - lowGpsMs;
+  if (Gps::powered()) {
+    bool done = on > 20000 && Gps::hasFix() && Gps::sats() >= 4;
+    if (done || on > cfg.gps.fixTimeout * 1000UL) Gps::setPower(false);
+  } else if (on >= LOW_GPS_EVERY_MS) {
+    Gps::setPower(true);
+    lowGpsMs = millis();
+  }
 }
 
 void setMode(OpMode m, bool persist) {
   if (m != cfg.mode) digiPosReset();
   cfg.mode = m;
   st.lastBeaconMs = 0;
-  applyGpsPolicy();
+  applyPowerPolicy();
   if (persist) ConfigStore::save();
   const char* name = m == OpMode::Digi ? "Digi" : m == OpMode::TrackerDigi ? "Tracker + Digi" : "Tracker";
   Display::flash(TR("MODO", "MODE"), ConfigStore::canTransmit() ? name : TR("Solo RX", "RX only"));
@@ -677,7 +702,7 @@ void cycleMode() {
 
 void onConfigChanged(bool radioChanged) {
   if (radioChanged) Radio::reconfigure();
-  applyGpsPolicy();
+  applyPowerPolicy();
   st.lastBeaconMs = 0;
 }
 
@@ -847,6 +872,8 @@ static String sosCall() {
   return b;
 }
 
+static bool sosActive() { return sosAt || sosLeftToSend; }
+
 static bool sosAllowed() { return Aprs::callsignValid(cfg.callsign) || cfg.sos.noCall; }
 
 void sosArm() {
@@ -856,11 +883,14 @@ void sosArm() {
   }
   // sin indicativo, más margen para cancelar una pulsación accidental
   sosAt = millis() + (Aprs::callsignValid(cfg.callsign) ? 5000 : 10000);
+  // Con el GPS en ahorro estaría apagado: así las repeticiones salen con posición nueva
+  if (cfg.gps.mode != 0 && !Gps::powered()) Gps::setPower(true);
 }
 
 static void sosCancel() {
   sosAt = 0;
   sosLeftToSend = 0;
+  applyGpsPolicy();
   Display::sosCountdown(0);
   Display::flash("SOS", TR("Cancelado", "Cancelled"), 1500);
 }
@@ -868,6 +898,7 @@ static void sosCancel() {
 // Una pulsación entre los envíos para las repeticiones que faltan
 __attribute__((unused)) static void sosStopRepeats() {
   sosLeftToSend = 0;
+  applyGpsPolicy();
   Display::flash("SOS", TR("Sin más repeticiones", "No more repeats"), 2000);
 }
 
@@ -875,7 +906,14 @@ static void sosSend() {
   double lat, lon;
   float alt;
   bool ok;
-  if (myPosition(lat, lon, alt)) {
+  // GPS recién encendido (ahorro): mejor la última posición buena, diciendo de cuándo es,
+  // que ninguna o que la fija de la configuración
+  uint32_t age = Gps::fixAgeMs();
+  if (!Gps::hasFix() && cfg.mode != OpMode::Digi && age < 60UL * 60 * 1000) {
+    char b[24];
+    snprintf(b, sizeof(b), TR(" pos hace %u min", " pos %u min ago"), (unsigned)(age / 60000));
+    ok = transmit(micEEmergency(Gps::lat(), Gps::lon(), 0, 0) + b, "sos", true);
+  } else if (myPosition(lat, lon, alt)) {
     float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
     ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
   } else {
@@ -883,7 +921,7 @@ static void sosSend() {
                   (Aprs::callsignValid(cfg.callsign) ? "" : TR(" sin indicativo", " no callsign")), "sos", true);
   }
   Display::sosResult(ok);
-  sosLeftToSend--;
+  if (!--sosLeftToSend) applyGpsPolicy();  // si estaba apagado, vuelve a como estaba
   sosNextAt = millis() + SOS_GAP_MS;
 }
 
@@ -907,6 +945,8 @@ static void sosTick() {
   sosLeftToSend = SOS_SENDS;
   sosSend();
 }
+
+static LowBat guard;
 
 // ------------------------------------------------------------ botón
 // corta: pantalla | larga: menú | 2: baliza | 3: GPS on/off | 4: modo | 5: SOS
@@ -1032,7 +1072,9 @@ void begin() {
   // Si se enciende con el botón y aún está pulsado, esa pulsación no cuenta (ni apaga)
   if (digitalRead(BUTTON_PIN) == (BUTTON_ACTIVE_LOW ? LOW : HIGH)) btnDown = swallow = noOff = true;
 #endif
-  applyGpsPolicy();
+  // Si ya arranca con la batería baja, que no transmita antes de haberlo comprobado
+  if (cfg.battery.lowCut && Battery::percent() >= 0 && Battery::volts() < cfg.battery.lowV) guard.noTx = st.lowBat = true;
+  applyPowerPolicy();
   randomSeed(Platform::chipId());
 }
 
@@ -1061,22 +1103,42 @@ static void sosRxTick() {
 // Sin lectura de batería (percent < 0) no hace nada.
 static void batteryGuard() {
   float v = Battery::volts();
-  if (!cfg.battery.lowCut || Battery::percent() < 0) {
-    st.lowBat = false;
+  auto& c = cfg.battery;
+  if (!c.lowCut || Battery::percent() < 0) {
+    guard.reset();
+    if (st.lowBat) {
+      st.lowBat = false;
+      applyPowerPolicy();
+    }
     return;
   }
-  char b[48];
-  if (!st.lowBat && v < cfg.battery.lowV) {
+  char b[64];
+  LowBat::Event ev = guard.step(v, c.lowV, c.sleepV, c.resumeV, c.steps == 2);
+  if (ev == LowBat::Event::StopTx) {
+    // Último aviso, como estado APRS: en el mapa se ve por qué ha dejado de salir
+    snprintf(b, sizeof(b), TR(">Bateria baja %.2fV: sin TX", ">Low battery %.2fV: TX off"), v);
+    String to = ConfigStore::myCall() + ">" CHIRP_TOCALL;
+    if (cfg.mode != OpMode::Digi && cfg.path[0]) to += String(",") + cfg.path;
+    transmit(to + ":" + b, "status");
     st.lowBat = true;
+    applyPowerPolicy();
     snprintf(b, sizeof(b), TR("Bateria baja (%.2f V): sin TX hasta %.2f V", "Low battery (%.2f V): no TX until %.2f V"), v, cfg.battery.resumeV);
     Comms::log(b);
     Display::flash(TR("BATERÍA BAJA", "LOW BATTERY"), TR("Sin transmitir", "TX stopped"));
-  } else if (st.lowBat && v >= cfg.battery.resumeV) {
+  } else if (ev == LowBat::Event::Resume) {
     st.lowBat = false;
+    applyPowerPolicy();
     st.lastBeaconMs = 0;  // baliza en cuanto se pueda
     snprintf(b, sizeof(b), TR("Bateria recuperada (%.2f V): TX de nuevo", "Battery recovered (%.2f V): TX resumed"), v);
     Comms::log(b);
     Display::flash(TR("BATERÍA", "BATTERY"), TR("Transmite de nuevo", "TX resumed"));
+  } else if (ev == LowBat::Event::Sleep && !sosActive() && !Platform::usbPowered()) {
+    // Despertado con el botón: 5 min para usarlo (o para pedir ayuda) antes de volver a dormir
+    if (Platform::wakeCause() == Platform::Wake::Button && millis() < 5UL * 60 * 1000) return;
+    snprintf(b, sizeof(b), TR("Bateria muy baja (%.2f V): a dormir hasta %.2f V", "Very low battery (%.2f V): sleeping until %.2f V"), v, c.resumeV);
+    Comms::log(b);
+    Display::off(TR("Batería baja", "Low battery"), TR("DURMIENDO", "SLEEPING"));
+    Power::lowBatterySleep();
   }
 }
 
@@ -1093,6 +1155,7 @@ void loop() {
   digiPosTick();
   symbolTick();
   outTick();
+  lowGpsTick();
   if (ConfigStore::canTransmit() && !st.lowBat) {
     if (cfg.mode == OpMode::Digi) {
       digiTick();

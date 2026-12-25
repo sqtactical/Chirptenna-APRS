@@ -15,6 +15,7 @@ static Adafruit_BME280 bme280;
 static Adafruit_BMP280 bmp280(&Wire);
 static Adafruit_BME680 bme680(&Wire);
 static float t = NAN, h = NAN, p = NAN;
+static bool asleep = false;
 
 static int chipId(uint8_t addr) {
   Wire.beginTransmission(addr);
@@ -65,7 +66,17 @@ float pressureTrend3h() {
   return p - hist[oldest];
 }
 
+// El BME680 ya duerme solo entre medidas; los otros dos miden sin parar mientras no se les pare
+void sleep(bool on) {
+  if (on == asleep) return;
+  asleep = on;
+  if (kind == Kind::BME280) bme280.setSampling(on ? Adafruit_BME280::MODE_SLEEP : Adafruit_BME280::MODE_NORMAL);
+  if (kind == Kind::BMP280) bmp280.setSampling(on ? Adafruit_BMP280::MODE_SLEEP : Adafruit_BMP280::MODE_NORMAL);
+  t = h = p = NAN;
+}
+
 void update() {
+  if (asleep) return;
   switch (kind) {
     case Kind::BME280:
       t = bme280.readTemperature();

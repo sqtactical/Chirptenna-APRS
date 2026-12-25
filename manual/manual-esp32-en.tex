@@ -152,7 +152,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.7};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.8};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -476,14 +476,30 @@ In the PDF, the names link to the store or, for NA7Q's, to its repository. The d
 same one CA2RXU's nRF52840 trackers use: any app that works with them should work with this one.
 
 \textbf{Low-battery protection} (off by default): if the battery drops below \web{Stop transmitting
-below} (3.2~V), the device stops transmitting until it rises above \web{Resume transmitting above}
-(3.4~V). That gap stops it switching on and off every time a cloud passes over the solar panel.
-Meanwhile it keeps listening, the mode label shows \texttt{BAT}, the home page shows \emph{Low batt:
-no TX} and SOS still goes out.
+below} (3.4~V), the device sends one last notice, \emph{Low battery: TX off}, and stops transmitting
+until it rises above \web{Resume transmitting above} (3.6~V). That gap stops it switching on and off
+every time a cloud passes over the solar panel. Meanwhile:
+
+\begin{itemize}
+  \item In \emph{Digipeater} mode it turns off the GPS and the sensors.
+  \item In the tracker modes the GPS goes into power saving: it turns on every 15~minutes until it gets
+    a fix.
+  \item If the GPS is set to \emph{always on}, or the board can't switch it, it stays on.
+  \item It keeps listening, the mode label shows \texttt{BAT}, the home page shows \emph{Low batt: no TX}
+    and SOS still goes out.
+\end{itemize}
+
+\textbf{Second step.} In \emph{Advanced mode}, \web{When the battery is low} lets you choose \emph{Two
+steps}: if the battery keeps dropping and stays under \web{Sleep below} (3.2~V) for a minute, the device
+turns everything off. It checks the battery every 15~minutes and starts up by itself above the resume
+threshold. Asleep, it neither listens nor sends SOS. The button wakes it for 5~minutes (hold it for a
+second). If the board can detect USB (nRF52 boards and T-Beams with an AXP), it won't sleep while
+plugged in.
 
 \begin{consejo}
-For a solar digi with a LiPo, 3.2 and 3.4~V work well. The second must be at least 0.1~V higher; the
-web page won't let you save it otherwise.
+For a solar digi with a LiPo the default values work well. Thresholds must be at least 0.1~V apart; the
+web page won't let you save them otherwise. If your node has an external watchdog that expects a signal
+from the device, keep \emph{One step}: it can't answer while asleep and would be restarted over and over.
 \end{consejo}
 
 \subsubsection*{Calibrating the battery reading}
@@ -1523,7 +1539,10 @@ ESP32 0.2.6 & December 2026 & Messages from devices that don't pad the addressee
   configurator can also connect over WiFi. \\
 ESP32 0.2.7 & December 2026 & Saving the settings over USB can no longer lose part of them while the
   device is drawing the screen or transmitting; the longest texts now fit too. On S3 boards with
-  native USB, the device always answers the web page over USB. \\ \bottomrule
+  native USB, the device always answers the web page over USB. \\
+ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with
+  the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
+  while saving. SOS turns on the GPS if it was in power saving. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

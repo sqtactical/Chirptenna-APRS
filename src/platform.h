@@ -26,6 +26,18 @@ float cpuTempC();          // temperatura del chip (telemetría sin sensor)
 // Apagado: ESP32 deep sleep, nRF52 System OFF. Lo despierta el botón (wakePin, -1 ninguno;
 // en ESP32 solo si es un pin RTC) o el reset, y arranca de cero.
 [[noreturn]] void powerOff(int wakePin, bool activeLow);
+// Por qué ha arrancado: encendido o reset normal, la batería se ha recuperado (o toca mirarla)
+// tras dormirse por batería baja, o el botón
+enum class Wake : uint8_t { Cold, LowBatTimer, Button };
+Wake wakeCause();
+bool canWakeByPin(int pin);  // ¿puede despertarlo ese pin?
+bool usbPowered();           // hay USB conectado; false también si la placa no lo sabe
+#if defined(CHIRP_ESP32)
+// Como powerOff, pero se despierta solo a los `secs` segundos (Wake::LowBatTimer)
+[[noreturn]] void sleepFor(uint32_t secs, int wakePin, bool activeLow);
+#else
+[[noreturn]] void rebootAs(Wake cause);  // reinicia recordando la causa
+#endif
 void holdPin(int pin);  // ESP32: el pin conserva su nivel durante el deep sleep
 void releasePins();     // al arrancar: suelta los pines retenidos
 }

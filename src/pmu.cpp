@@ -86,6 +86,8 @@ bool shutdown() {
   return true;
 }
 
+bool usbPowered() { return pmu && pmu->isVbusIn(); }
+
 float battVolts() {
   if (!pmu || !pmu->isBatteryConnect()) return 0;
   return pmu->getBattVoltage() / 1000.0f;
@@ -100,6 +102,7 @@ void begin() {}
 bool present() { return false; }
 bool setGps(bool) { return false; }
 bool shutdown() { return false; }
+bool usbPowered() { return false; }
 float battVolts() { return 0; }
 }  // namespace Pmu
 

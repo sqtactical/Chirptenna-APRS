@@ -3,6 +3,7 @@
 #include "platform.h"
 
 #if defined(CHIRP_ESP32)
+#include "pmu.h"
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
@@ -41,6 +42,23 @@ void releasePins() {
 #endif
   for (int i = 0; i < GPIO_NUM_MAX; ++i)
     if (GPIO_IS_VALID_GPIO(i)) gpio_hold_dis((gpio_num_t)i);
+}
+
+Wake wakeCause() {
+  switch (esp_sleep_get_wakeup_cause()) {
+    case ESP_SLEEP_WAKEUP_TIMER: return Wake::LowBatTimer;
+    case ESP_SLEEP_WAKEUP_EXT0: return Wake::Button;
+    default: return Wake::Cold;
+  }
+}
+
+bool canWakeByPin(int pin) { return pin >= 0 && esp_sleep_is_valid_wakeup_gpio((gpio_num_t)pin); }
+
+bool usbPowered() { return Pmu::usbPowered(); }  // solo lo sabe el AXP de las T-Beam
+
+void sleepFor(uint32_t secs, int pin, bool activeLow) {
+  esp_sleep_enable_timer_wakeup(secs * 1000000ULL);
+  powerOff(pin, activeLow);
 }
 
 void powerOff(int pin, bool activeLow) {
@@ -85,6 +103,33 @@ void enterBootloader(bool serial) {
   else enterUf2Dfu();
   while (true) {}
 }
+
+// La causa pasa de un arranque al siguiente en GPREGRET2 (el bootloader usa el GPREGRET)
+void rebootAs(Wake cause) {
+  uint8_t sd = 0, v = 0xB0 | (uint8_t)cause;
+  sd_softdevice_is_enabled(&sd);
+  if (sd) {
+    sd_power_gpregret_clr(1, 0xFF);
+    sd_power_gpregret_set(1, v);
+  } else {
+    NRF_POWER->GPREGRET2 = v;
+  }
+  reboot();
+}
+
+Wake wakeCause() {
+  static int cause = -1;  // se lee una vez, antes de arrancar el Bluetooth, y se borra
+  if (cause < 0) {
+    uint8_t v = NRF_POWER->GPREGRET2;
+    NRF_POWER->GPREGRET2 = 0;
+    cause = v == (0xB0 | (uint8_t)Wake::LowBatTimer) || v == (0xB0 | (uint8_t)Wake::Button) ? v & 0x0F : 0;
+  }
+  return (Wake)cause;
+}
+
+bool canWakeByPin(int pin) { return pin >= 0; }
+
+bool usbPowered() { return NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk; }
 
 void holdPin(int) {}  // en System OFF los pines conservan su estado
 void releasePins() {}

@@ -78,6 +78,12 @@ void update() {
 #endif
 }
 
+float fresh() {
+  v = 0;
+  update();
+  return v;
+}
+
 float volts() { return v; }
 
 int percent() {

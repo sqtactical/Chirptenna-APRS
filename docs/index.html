@@ -373,7 +373,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           el puerto vuelve a la configuración hasta que reinicies el equipo.</p>
         <label class="check wide"><input type="checkbox" name="battery.lowCut">
           <span data-t><b>Protección de batería baja</b>: deja de transmitir si la batería baja del umbral y no vuelve
-          hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.</span></label>
+          hasta que sube del de reanudar (para equipos con placa solar). Un digipeater apaga además el GPS y los sensores;
+          un tracker pone el GPS en ahorro. Sigue escuchando; el SOS sale igual.</span></label>
         <label data-when="battery.lowCut">Dejar de transmitir por debajo de (V)<input name="battery.lowV" type="number" step="0.05" min="2.8" max="4"></label>
         <label data-when="battery.lowCut">Volver a transmitir por encima de (V)<input name="battery.resumeV" type="number" step="0.05" min="2.9" max="4.2"></label>
         <div class="full" id="lowSteps" data-when="battery.lowCut">

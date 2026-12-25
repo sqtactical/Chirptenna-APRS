@@ -65,6 +65,15 @@ void begin(const char* name, bool kiss) {
   started = true;
 }
 
+void stop() {
+  if (!started) return;
+  Bluefruit.Advertising.restartOnDisconnect(false);
+  Bluefruit.Advertising.stop();
+  for (uint16_t h = 0; h < BLE_MAX_CONNECTION; ++h)
+    if (Bluefruit.connected(h)) Bluefruit.disconnect(h);
+  delay(200);
+}
+
 bool connected() { return started && Bluefruit.connected(); }
 bool uartReady() { return connected() && bleuart.notifyEnabled(); }
 void uartWrite(const uint8_t* data, size_t len) { bleuart.write(data, len); }

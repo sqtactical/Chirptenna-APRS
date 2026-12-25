@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "config.h"
 #include "aprs.h"
+#include "backup.h"
 #include "platform.h"
 
 // Memoria interna: InternalFS (LittleFS de Adafruit) en nRF52, LittleFS en ESP32
@@ -193,6 +194,8 @@ void toJson(JsonObject o, bool secrets) {
   bt["lowCut"] = cfg.battery.lowCut;
   bt["lowV"] = cfg.battery.lowV;
   bt["resumeV"] = cfg.battery.resumeV;
+  bt["steps"] = cfg.battery.steps;
+  bt["sleepV"] = cfg.battery.sleepV;
 
   JsonObject s = o["display"].to<JsonObject>();
   s["type"] = cfg.display.type;
@@ -332,6 +335,10 @@ bool fromJson(JsonObjectConst o) {
     cfg.battery.lowV = constrain(cfg.battery.lowV, 2.8f, 4.0f);
     if (cfg.battery.resumeV < cfg.battery.lowV + 0.1f) cfg.battery.resumeV = cfg.battery.lowV + 0.1f;
     if (cfg.battery.resumeV > 4.2f) cfg.battery.resumeV = 4.2f;
+    setNum(cfg.battery.steps, bt["steps"]);
+    if (cfg.battery.steps != 2) cfg.battery.steps = 1;
+    setNum(cfg.battery.sleepV, bt["sleepV"]);
+    cfg.battery.sleepV = constrain(cfg.battery.sleepV, 2.7f, cfg.battery.lowV - 0.1f);
   }
   JsonObjectConst s = o["display"];
   if (!s.isNull()) {
@@ -400,18 +407,29 @@ bool save() {
   toJson(doc.to<JsonObject>());
   String out;
   serializeJson(doc, out);
-  return fsWrite(CFG_FILE, out);
+  // Primero el fichero y luego la copia: se corte cuando se corte, una de las dos está entera
+  String back;
+  bool ok = fsWrite(CFG_FILE, out) && fsRead(CFG_FILE, back) && back == out;
+  return Backup::write(out) || ok;
 }
 
+static bool fromBackup = false;
+bool restored() { return fromBackup; }
+
 bool begin() {
-  if (!fsBegin()) return false;
+  bool fs = fsBegin();
   String in;
-  if (!fsRead(CFG_FILE, in)) return save();  // primera vez: guarda defaults
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, in);
-  if (err) return save();
-  fromJson(doc.as<JsonObjectConst>());
-  return true;
+  if (fs && fsRead(CFG_FILE, in) && !deserializeJson(doc, in) && doc.is<JsonObject>()) {
+    fromJson(doc.as<JsonObjectConst>());
+    Backup::write(in);  // la primera vez tras actualizar, o si un corte pilló a la copia
+    return true;
+  }
+  if (Backup::read(in) && !deserializeJson(doc, in) && doc.is<JsonObject>()) {
+    fromJson(doc.as<JsonObjectConst>());
+    fromBackup = true;
+  }
+  return save();  // rehace el fichero (la primera vez, con los valores de fábrica)
 }
 
 void factoryReset() {
@@ -419,6 +437,9 @@ void factoryReset() {
   save();
 }
 
-void eraseAll() { fsFormat(); }
+void eraseAll() {
+  Backup::erase();
+  fsFormat();
+}
 
 }  // namespace ConfigStore

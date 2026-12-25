@@ -27,6 +27,7 @@ bool present();  // ¿ha llegado alguna sentencia NMEA?
 namespace Battery {
 void begin();
 void update();       // llamar cada pocos segundos
+float fresh();       // lectura nueva, sin el suavizado
 float volts();       // 0 si no hay medida
 int percent();       // -1 si no hay medida
 }
@@ -34,6 +35,7 @@ int percent();       // -1 si no hay medida
 namespace Sensors {
 void begin();
 void update();
+void sleep(bool on);  // dormido no mide, y hasTemp() y compañía dan false
 const char* name();  // "BME280", "BMP280", "BME680" o "none"
 bool hasTemp();
 bool hasHum();

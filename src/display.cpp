@@ -2082,12 +2082,12 @@ void powerHold(int8_t s) {
   else dirty = true;
 }
 
-void off(const char* line) {
+void off(const char* line, const char* title) {
   if (!oled) return;
   wake();
   oled->clearBuffer();
   oled->native(false);
-  drawPopup(TR("APAGADO", "OFF"), line, 0);
+  drawPopup(title ? title : TR("APAGADO", "OFF"), line, 0);
   oled->sendBuffer();
   if (!oled->eink()) delay(1500);  // que se lea; la e-ink se queda con la imagen
   oled->setPowerSave(1);
