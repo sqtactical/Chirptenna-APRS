@@ -369,6 +369,7 @@ const form = {
     $('[name="tracker.smart"]').addEventListener('change', () => this.updateVisibility());
     $('[name="tracker.autoSymbol"]').addEventListener('change', () => this.updateVisibility());
     $('[name="battery.lowCut"]').addEventListener('change', () => this.updateVisibility());
+    $('[name="battery.steps"]').addEventListener('change', () => this.updateVisibility());
     $('[name="digi.telem"]').addEventListener('change', () => this.updateVisibility());
     // Path: menú con los habituales; «Otro…» muestra el campo libre
     const pathIn = this.input('path'), pathSel = $('#pathPreset');
@@ -456,6 +457,9 @@ const form = {
       const on = !!this.input(neg ? w.slice(1) : w)?.checked;
       el.hidden = neg ? on : !on;
     }
+    // los firmwares anteriores a la 0.2.8 no tienen los dos escalones
+    if (app.config?.battery?.steps === undefined) $('#lowSteps').hidden = true;
+    for (const el of $$('[data-steps2]')) el.hidden = this.input('battery.steps').value !== '2';
   },
 
   collect() {
@@ -491,8 +495,11 @@ const form = {
     const c = this.collect();
     if (this.mode() === 'digi' && !c.digi.useGps && !c.digi.lat && !c.digi.lon)
       return alert(T('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).'));
-    if (c.battery.lowCut && !(c.battery.resumeV >= c.battery.lowV + 0.1))
+    if (c.battery.lowCut && !(c.battery.resumeV >= c.battery.lowV + 0.0999))
       return alert(T('El umbral para volver a transmitir tiene que ser al menos 0,1 V más alto que el de cortar.'));
+    // con margen: 3.4 - 0.1 no da exactamente 3.3
+    if (c.battery.lowCut && c.battery.steps === 2 && !(c.battery.sleepV <= c.battery.lowV - 0.0999))
+      return alert(T('El umbral para dormir tiene que ser al menos 0,1 V más bajo que el de dejar de transmitir.'));
     await app.cmd({ cmd: 'set', config: c });
     toast(T('Configuración guardada'));
     avisar('guardado');

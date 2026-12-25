@@ -77,10 +77,10 @@ jobs:
           name: fw-${{ matrix.board }}-${{ matrix.lang }}
           path: out/*
 
-  # En cada versión (tag v*), copia los .uf2 a firmware/ en main, para tenerlos también en el repo
+  # En cada versión (tag v*, sin contar las betas), copia los .uf2 a firmware/ en main, para tenerlos también en el repo
   firmware-repo:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
