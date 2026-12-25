@@ -155,7 +155,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.6};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · ESP32 · firmware 0.2.7};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -1516,7 +1516,10 @@ ESP32 0.2.5 & diciembre 2026 & La app de Android se conecta también por WiFi (p
   HTTP y su clave). Capítulo nuevo sobre la app. \\
 ESP32 0.2.6 & diciembre 2026 & Se reciben también los mensajes de equipos que no rellenan
   el destinatario con espacios (antes se perdían). El configurador
-  web también se conecta por WiFi. \\ \bottomrule
+  web también se conecta por WiFi. \\
+ESP32 0.2.7 & diciembre 2026 & Al guardar la configuración por USB ya no se puede perder una parte si el
+  equipo está dibujando la pantalla o transmitiendo; caben también los textos más largos. En las S3
+  con USB nativo, el equipo contesta siempre a la web por USB. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

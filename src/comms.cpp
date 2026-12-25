@@ -16,16 +16,31 @@
 #include "net.h"
 #include "platform.h"
 #include <ArduinoJson.h>
+#if defined(CHIRP_ESP32) && ARDUINO_USB_CDC_ON_BOOT && !ARDUINO_USB_MODE
+#include "esp32-hal-tinyusb.h"
+#define CHIRP_USB_OTG
+#endif
 
 namespace Comms {
 
 static String usbLine, bleLine;
-static const size_t MAX_LINE = 2048;
+static const size_t MAX_LINE = 4096;  // la configuración entera, con todos los textos llenos
 
 // ---------------------------------------------------------------- TNC KISS por BLE
 // Spec BLE-KISS (github.com/hessu/aprs-specs, BLE-KISS-API.md): la usan la app de aprs.fi
 // (iOS y Android), PocketPacket, RadioMail... El servicio está en ble_nrf52.cpp / ble_esp32.cpp.
 static Kiss::Decoder kissDec;
+
+// ¿Hay un programa con el puerto USB abierto? En las S3 con USB nativo (TinyUSB) no vale «Serial»:
+// si el PC activa RTS antes que DTR, Arduino lo toma por el principio de un reinicio al bootloader
+// y no lo da nunca por conectado, así que el equipo oía a la web pero no contestaba. Basta con DTR.
+static bool usbOpen() {
+#if defined(CHIRP_USB_OTG)
+  return tud_cdc_connected();
+#else
+  return (bool)Serial;
+#endif
+}
 
 static bool kissOn() { return cfg.ble.enabled && cfg.ble.kiss; }
 
@@ -51,7 +66,7 @@ void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
 
 void kissRxPacket(const Aprs::Packet& p) {
   bool ble = kissOn() && Ble::kissReady();
-  bool usb = usbKiss && Serial;
+  bool usb = usbKiss && usbOpen();
   if (!ble && !usb && !Net::wifiUp()) return;
   uint8_t ax[340], k[2 * 340 + 3];
   size_t n;
@@ -72,7 +87,7 @@ static void send(JsonDocument& doc) {
   String out;
   serializeJson(doc, out);
   out += '\n';
-  if (Serial && !usbKiss) Serial.print(out);
+  if (!usbKiss && usbOpen()) Serial.print(out);
   if (cfg.ble.enabled && Ble::uartReady()) Ble::uartWrite((const uint8_t*)out.c_str(), out.length());
   Net::jsonOut(out);
 }

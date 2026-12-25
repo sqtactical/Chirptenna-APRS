@@ -205,13 +205,33 @@ const app = {
       this.t = kind === 'serial' ? new SerialTransport() : kind === 'wifi' ? new WifiTransport() : new BleTransport();
       await this.t.open((l) => this.onLine(l), host, key);
       this.setConn(true, kind === 'serial' ? 'USB' : kind === 'wifi' ? 'WiFi' : 'Bluetooth');
-      await this.cmd({ cmd: 'hello' });
-      await this.cmd({ cmd: 'get' });
-      await this.cmd({ cmd: 'status' });
+      this.vivo = false;
+      await this.saluda();
+      this.vigila(this.t, kind);
     } catch (e) {
       this.t = null;
       if (e.name !== 'NotFoundError') alert(T('No se pudo conectar: {0}', e.message));
     }
+  },
+
+  async saluda() {
+    await this.cmd({ cmd: 'hello' });
+    await this.cmd({ cmd: 'get' });
+    await this.cmd({ cmd: 'status' });
+  },
+
+  // Abrir el puerto no quiere decir que haya un Chirptenna contestando: puede ser otro puerto, otro
+  // firmware o una placa que sigue en modo de grabación. Se insiste una vez y, si no, se avisa.
+  async vigila(t, kind) {
+    const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    await espera(2500);
+    if (this.t !== t || this.vivo) return;
+    try { await this.saluda(); } catch { return; }
+    await espera(3500);
+    if (this.t !== t || this.vivo) return;
+    alert(kind === 'serial'
+      ? T('El puerto está abierto, pero el equipo no responde. Si acabas de grabar el firmware, pulsa RST (o desenchufa y vuelve a enchufar) y conecta otra vez. Si sigue igual, elige otro puerto de la lista.')
+      : T('Conectado, pero el equipo no responde. Reinícialo y conecta otra vez.'));
   },
 
   async disconnect() { await this.t?.close(); this.onDisconnected(); },
@@ -247,6 +267,8 @@ const app = {
     switch (m.evt) {
       case 'hello':
         this.hello = m;
+        if (!this.vivo) monitor.add('log', T('Conectado a {0}. Aquí saldrá lo que oiga y lo que transmita.', m.board));
+        this.vivo = true;
         $('#devInfo').textContent = `${m.board} · radio ${m.radio} · fw ${m.version}`;
         updateBand();
         updateGps();

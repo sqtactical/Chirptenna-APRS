@@ -79,6 +79,11 @@ static void mark(const char* what) {
 
 void setup() {
   t0 = millis();
+#if defined(CHIRP_ESP32)
+  // La configuración llega de la web en una sola línea de unos 2 KB. Con los 256 bytes de serie
+  // se perdía parte si el equipo estaba dibujando la pantalla o transmitiendo.
+  Serial.setRxBufferSize(4096);
+#endif
   Serial.begin(115200);
   Platform::releasePins();  // ESP32 tras apagar con el botón: pines retenidos en el deep sleep
   powerUpPeripherals();
