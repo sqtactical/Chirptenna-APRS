@@ -29,6 +29,15 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
   </div>
 </header>
 
+<dialog id="bleDlg" class="wifi-dlg">
+  <h2 id="bleTitle"></h2>
+  <ul id="bleTips" class="ble-tips"></ul>
+  <div class="dlg-btns">
+    <button type="button" class="primary" id="bleRetry">Buscar otra vez</button>
+    <button type="button" id="bleClose">Cerrar</button>
+  </div>
+</dialog>
+
 <dialog id="wifiDlg" class="wifi-dlg">
   <form method="dialog" id="wifiForm">
     <h2>Conectar por WiFi (ESP32)</h2>
