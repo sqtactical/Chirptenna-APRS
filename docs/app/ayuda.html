@@ -118,7 +118,7 @@
 
 <!-- ======================================================== -->
 <h2 id="baliza">Baliza ahora</h2>
-<p>El botón <span class="ui">Baliza</span> de la cabecera manda tu posición en ese momento, desde cualquier pestaña. Al pulsarlo se rellena y pone <em>Enviada</em>. Hace lo mismo que el botón grande de <span class="ui">Config</span>.</p>
+<p>El botón <span class="ui">Baliza</span> de la cabecera manda tu posición en ese momento, desde cualquier pestaña. Al pulsarlo pone <em>Enviando…</em> y, cuando el equipo confirma que la ha transmitido, <em>Enviada</em>. Si no sale, la app dice por qué. Hace lo mismo que el botón grande de <span class="ui">Config</span>.</p>
 <ul>
   <li><b>Dorado:</b> listo para enviar.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
@@ -193,7 +193,16 @@
 <!-- ======================================================== -->
 <h2 id="problemas">Problemas frecuentes</h2>
 <details><summary>No aparece el equipo al buscar por Bluetooth</summary>
-  <p>Comprueba que el Bluetooth del equipo está activado y en modo <b>BLE</b> (no clásico), que no está conectado a otro móvil o a la web, y que la app tiene el permiso de dispositivos cercanos. Acércate y vuelve a buscar.</p></details>
+  <p>Comprueba que el Bluetooth del equipo está activado y en modo <b>BLE</b> (no clásico), que no está conectado a otro móvil o a la web, y que la app tiene el permiso de dispositivos cercanos. Acércate y vuelve a buscar.</p>
+  <p>Si usas la app <b>desde el navegador</b>: en Android tiene que ser Chrome, con el Bluetooth y la ubicación encendidos y sus permisos concedidos. En iPhone y iPad ni Safari ni Chrome pueden; usa <b>Bluefy</b>, gratis en la App Store.</p></details>
+<details><summary>«Baliza no enviada»</summary>
+  <p>El aviso dice el motivo. Los más normales con Chirptenna:</p>
+  <ul>
+    <li><b>El GPS aún no tiene posición:</b> saca el equipo a cielo abierto y espera unos minutos.</li>
+    <li><b>El equipo no recibe nada de su GPS:</b> en un Heltec Wireless Tracker o un T-LoRa Pager con el firmware 0.2.7 o anterior, entra en la <a href="../">web del equipo</a>, marca <span class="ui">Modo avanzado</span>, pon <span class="ui">Baudios GPS</span> a 115200 (Wireless Tracker) o 38400 (Pager), guarda y reinícialo. Desde la 0.2.8 lo detecta solo.</li>
+    <li><b>Solo escucha:</b> falta un indicativo válido o la transmisión está apagada.</li>
+    <li><b>Batería baja:</b> el equipo deja de transmitir hasta que se recupera.</li>
+  </ul></details>
 <details><summary>Por WiFi pone «sin respuesta» o «No se pudo conectar»</summary>
   <ul>
     <li>El móvil y el equipo en la <b>misma red</b> WiFi.</li>

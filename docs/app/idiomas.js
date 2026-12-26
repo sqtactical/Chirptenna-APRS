@@ -296,7 +296,7 @@ window.CHIRP_I18N.en = {
   "el equipo tiene la batería baja y no transmite": "the device's battery is low and it is not transmitting",
   "el digi no tiene posición: ponla en su configuración": "the digipeater has no position: enter it in its settings",
   "el GPS del equipo está apagado": "the device's GPS is off",
-  "el equipo no recibe nada de su GPS. Mira en su web «Baudios GPS»: 115200 en el Heltec Wireless Tracker, 38400 en el T-LoRa Pager": "the device gets nothing from its GPS. Check “GPS baud rate” on its web page: 115200 on the Heltec Wireless Tracker, 38400 on the T-LoRa Pager",
+  "el equipo no recibe nada de su GPS. Mira en su web, en modo avanzado, «Baudios GPS»: 115200 en el Heltec Wireless Tracker, 38400 en el T-LoRa Pager": "the device gets nothing from its GPS. Check “GPS baud rate” on its web page, in advanced mode: 115200 on the Heltec Wireless Tracker, 38400 on the T-LoRa Pager",
   "el GPS del equipo aún no tiene posición ({0} satélites). Sácalo a cielo abierto": "the device's GPS has no position yet ({0} satellites). Take it out under open sky",
   "el equipo no ha podido transmitir": "the device could not transmit",
   "Baliza no enviada: el equipo se ha desconectado": "Beacon not sent: the device disconnected",

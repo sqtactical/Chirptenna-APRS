@@ -117,7 +117,7 @@
 
 <!-- ======================================================== -->
 <h2 id="baliza">Beacon now</h2>
-<p>The <span class="ui">Beacon</span> button in the header sends your position at that moment, from any tab. When you tap it, it fills in and says <em>Sent</em>. It does the same as the big button in <span class="ui">Config</span>.</p>
+<p>The <span class="ui">Beacon</span> button in the header sends your position at that moment, from any tab. When you tap it, it says <em>Sending…</em> and, once the device confirms it has transmitted it, <em>Sent</em>. If it does not go out, the app tells you why. It does the same as the big button in <span class="ui">Config</span>.</p>
 <ul>
   <li><b>Gold:</b> ready to send.</li>
   <li><b>Grey and dimmed:</b> not connected.</li>
@@ -192,7 +192,16 @@
 <!-- ======================================================== -->
 <h2 id="problemas">Troubleshooting</h2>
 <details><summary>The device does not show up when searching over Bluetooth</summary>
-  <p>Check that the device's Bluetooth is on and in <b>BLE</b> mode (not classic), that it is not connected to another phone or to the web page, and that the app has the nearby devices permission. Move closer and search again.</p></details>
+  <p>Check that the device's Bluetooth is on and in <b>BLE</b> mode (not classic), that it is not connected to another phone or to the web page, and that the app has the nearby devices permission. Move closer and search again.</p>
+  <p>If you use the app <b>in the browser</b>: on Android it has to be Chrome, with Bluetooth and location on and its permissions granted. On iPhone and iPad neither Safari nor Chrome can do it; use <b>Bluefy</b>, free on the App Store.</p></details>
+<details><summary>“Beacon not sent”</summary>
+  <p>The notice gives the reason. The usual ones with Chirptenna:</p>
+  <ul>
+    <li><b>The GPS has no position yet:</b> take the device out under open sky and wait a few minutes.</li>
+    <li><b>The device gets nothing from its GPS:</b> on a Heltec Wireless Tracker or a T-LoRa Pager with firmware 0.2.7 or earlier, open the <a href="../">device's web page</a>, tick <span class="ui">Advanced mode</span>, set <span class="ui">GPS baud rate</span> to 115200 (Wireless Tracker) or 38400 (Pager), save and restart it. From 0.2.8 on it detects it by itself.</li>
+    <li><b>Listen only:</b> there is no valid callsign, or transmission is turned off.</li>
+    <li><b>Low battery:</b> the device stops transmitting until it recovers.</li>
+  </ul></details>
 <details><summary>Over WiFi it says “no answer” or “Could not connect”</summary>
   <ul>
     <li>The phone and the device on the <b>same WiFi network</b>.</li>

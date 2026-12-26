@@ -570,7 +570,7 @@ const dev = {
     if (g && !g.fix && !(s.mode === 'digi' && fixed)) {
       if (s.mode === 'digi') return T('el digi no tiene posición: ponla en su configuración');
       if (!g.on) return T('el GPS del equipo está apagado');
-      if (!g.present) return T('el equipo no recibe nada de su GPS. Mira en su web «Baudios GPS»: 115200 en el Heltec Wireless Tracker, 38400 en el T-LoRa Pager');
+      if (!g.present) return T('el equipo no recibe nada de su GPS. Mira en su web, en modo avanzado, «Baudios GPS»: 115200 en el Heltec Wireless Tracker, 38400 en el T-LoRa Pager');
       return T('el GPS del equipo aún no tiene posición ({0} satélites). Sácalo a cielo abierto', g.sats ?? 0);
     }
     return T('el equipo no ha podido transmitir');
