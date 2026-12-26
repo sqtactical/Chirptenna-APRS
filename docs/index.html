@@ -92,6 +92,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <label>Idioma del equipo (pantalla y mensajes)
       <select id="fwLang"><option value="es">Español</option><option value="en">English</option></select>
     </label>
+    <label id="fwVerLabel" hidden>Versión del firmware
+      <select id="fwVer"><option value="stable"></option><option value="beta"></option></select>
+    </label>
+    <p class="notice" id="betaNote" hidden data-t>La <b>beta</b> es una versión de prueba: puede tener fallos y aún no se ha comprobado en todas las placas. La configuración se conserva, y puedes volver a la estable instalándola desde aquí. <a href="https://github.com/sqtactical/Chirptenna-APRS/releases" target="_blank" rel="noopener">Qué trae</a>.</p>
     <p class="hint">Al conectar la placa se elige el idioma que ya tiene. Cámbialo aquí para pasarla a otro idioma: la configuración se conserva.</p>
   </div>
 

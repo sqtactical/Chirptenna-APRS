@@ -584,7 +584,8 @@ function toast(msg, bad) {
 }
 
 // ------------------------------------------------------------------ instalar
-let manifest = null;
+let manifest = null;           // el de la versión elegida
+let fwBase = 'firmware/';      // y la carpeta de sus ficheros
 
 // Cada placa: [nombre, pantalla, GPS integrado]. Pantalla: o = OLED, e = e-ink, c = a color,
 // k = a color con teclado, '' = sin pantalla. El manifest solo trae el nombre del firmware.
@@ -711,6 +712,26 @@ function selectedFirmware() {
   return b.langs ? b.langs[lang] || null : lang === 'es' ? b : null;
 }
 
+// Estable o beta: solo se ofrece si hay una beta más nueva. No se recuerda: al volver a entrar
+// sale otra vez la estable
+async function initBeta(upd) {
+  if (!manifest.beta) return;
+  const sel = $('#fwVer'), all = { stable: [manifest, 'firmware/'] };
+  try {
+    all.beta = [await (await fetch('firmware/beta/manifest.json', { cache: 'no-store' })).json(), 'firmware/beta/'];
+  } catch { return; }
+  sel.options[0].textContent = T('Estable {0} (recomendada)', manifest.version);
+  sel.options[1].textContent = T('Beta {0} (de prueba)', all.beta[0].version);
+  sel.value = 'stable';
+  sel.addEventListener('change', () => {
+    [manifest, fwBase] = all[sel.value];
+    $('#betaNote').hidden = sel.value !== 'beta';
+    upd();
+    renderBoardGrid();
+  });
+  $('#fwVerLabel').hidden = false;
+}
+
 async function loadBoards() {
   const sel = $('#boardSelect');
   $('#fwLang').value = I18N.lang === 'en' ? 'en' : 'es';
@@ -730,7 +751,7 @@ async function loadBoards() {
       $('#espCard').hidden = !esp;
       if (esp) return espSetup(b, f);
       if (f) {
-        $('#dlLink').href = 'firmware/' + f.file;
+        $('#dlLink').href = fwBase + f.file;
         $('#dlLink').textContent = T('Descargar {0} (v{1})', f.file, manifest.version);
       } else {
         $('#dlLink').removeAttribute('href');
@@ -745,6 +766,7 @@ async function loadBoards() {
     $('#fwLang').addEventListener('change', upd);
     upd();
     initBoardGrid();
+    initBeta(upd);
   } catch {
     sel.innerHTML = `<option>${T('No hay firmware publicado todavía')}</option>`;
     $('#dlLink').removeAttribute('href');
@@ -766,12 +788,12 @@ function espSetup(b, f) {
     $('#espInstall').removeAttribute('manifest');
     return;
   }
-  dl.href = 'firmware/' + f.factory;
+  dl.href = fwBase + f.factory;
   dl.textContent = T('Descargar {0} (v{1})', f.factory, manifest.version);
   const m = {
     name: 'Chirptenna LoRa APRS', version: manifest.version, new_install_prompt_erase: true,
     builds: [{ chipFamily: ESP_CHIP[b.arch] || 'ESP32',
-      parts: [{ path: new URL('firmware/' + f.factory, location.href).href, offset: 0 }] }],
+      parts: [{ path: new URL(fwBase + f.factory, location.href).href, offset: 0 }] }],
   };
   if (espManifestUrl) URL.revokeObjectURL(espManifestUrl);
   espManifestUrl = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/json' }));
@@ -811,7 +833,7 @@ const updater = {
     try {
       this.setMsg(0, T('Descargando firmware…'));
       const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
-        new Uint8Array(await (await fetch('firmware/' + f, { cache: 'no-store' })).arrayBuffer())));
+        new Uint8Array(await (await fetch(fwBase + f, { cache: 'no-store' })).arrayBuffer())));
       this.firmware = { bin, dat };
       if (clean) {
         backup.save(app.config, app.hello?.board);
