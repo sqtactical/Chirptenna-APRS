@@ -60,13 +60,13 @@ def http_get(url: str) -> bytes:
     if tok and "api.github.com" in url:
         req.add_header("Authorization", f"Bearer {tok}")
     # La API de GitHub corta (403/429) si se le pide mucho a la vez, p. ej. desde muchos trabajos
-    # de la CI: se espera y se reintenta
+    # de la CI, y a veces está saturado (5xx): se espera y se reintenta
     for wait in (5, 20, 60, 120, 0):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            if e.code not in (403, 429) or not wait:
+            if e.code not in (403, 429, 500, 502, 503, 504) or not wait:
                 raise
             print(f"    GitHub responde {e.code}: reintento en {wait} s")
             time.sleep(wait)

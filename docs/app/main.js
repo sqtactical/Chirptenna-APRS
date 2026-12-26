@@ -6,7 +6,7 @@
 // KISS por Bluetooth LE (el servicio de aprs.fi) o TNC2 en texto por el Nordic UART.
 'use strict';
 
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -527,6 +527,7 @@ const dev = {
 
   onDisconnected() {
     clearInterval(this.pollT);
+    cfg.beaconDone(false);
     ui.devLine();
   },
 
@@ -542,12 +543,34 @@ const dev = {
       case 'rx': onRx(m.pkt, m.rssi, m.snr); break;
       case 'tx': onTx(m.pkt, m.kind); break;
       case 'log': raw.add('log', m.msg); break;
-      case 'ok': if (m.msg !== 'raw' && m.msg !== 'mensaje' && m.msg !== 'message') toast('✔ ' + T(m.msg || 'hecho')); break;
+      case 'ok':
+        if (m.msg === 'baliza' || m.msg === 'beacon') cfg.beaconDone(true);
+        if (m.msg !== 'raw' && m.msg !== 'mensaje' && m.msg !== 'message') toast('✔ ' + T(m.msg || 'hecho')); break;
       case 'error':
+        if (m.msg === 'baliza' || m.msg === 'beacon') {
+          cfg.beaconDone(false);
+          toast(T('Baliza no enviada: {0}', this.whyNoBeacon()), true);
+          break;
+        }
         toast('✖ ' + T(m.msg || 'error'), true);
         if (m.msg === 'mensaje' || m.msg === 'message' || m.msg === 'raw') chat.failLast();
         break;
     }
+  },
+
+  // El equipo solo dice que no ha podido mandarla: el motivo se saca de su último estado
+  whyNoBeacon() {
+    const s = this.status, g = s?.gps, fixed = this.config?.digi?.lat || this.config?.digi?.lon;
+    if (s?.tx === false) return T('el equipo está en solo escucha (sin indicativo o con la transmisión apagada)');
+    if (s?.bandOk === false) return T('la frecuencia configurada no es de la banda de su radio');
+    if (s?.battery?.low) return T('el equipo tiene la batería baja y no transmite');
+    if (g && !g.fix && !(s.mode === 'digi' && fixed)) {
+      if (s.mode === 'digi') return T('el digi no tiene posición: ponla en su configuración');
+      if (!g.on) return T('el GPS del equipo está apagado');
+      if (!g.present) return T('el equipo no recibe nada de su GPS. Mira en su web «Baudios GPS»: 115200 en el Heltec Wireless Tracker, 38400 en el T-LoRa Pager');
+      return T('el GPS del equipo aún no tiene posición ({0} satélites). Sácalo a cielo abierto', g.sats ?? 0);
+    }
+    return T('el equipo no ha podido transmitir');
   },
 
   // Nuestra posición (GPS del equipo) también va al mapa, con su cola
@@ -1621,6 +1644,18 @@ const cfg = {
     }
   },
 
+  // Respuesta del equipo a «Baliza ahora»
+  beaconDone(ok) {
+    clearTimeout(this._bw);
+    clearTimeout(this._bt);
+    this._bw = 0;
+    const h = $('#btnHBeacon'), reset = () => { h.classList.remove('sent'); $('span', h).textContent = T('Baliza'); };
+    if (!ok) return reset();
+    h.classList.add('sent');
+    $('span', h).textContent = T('Enviada');
+    this._bt = setTimeout(reset, 2500);
+  },
+
   init() {
     const ssid = this.input('ssid');
     const help = { 5: T('otras redes'), 7: T('portátil'), 9: T('coche'), 10: T('internet/digi'), 13: T('meteo'), 14: T('camión') };
@@ -1635,13 +1670,18 @@ const cfg = {
     // Con otros firmwares los botones siguen pulsables para explicar por qué no hacen nada.
     // El de la cabecera (siempre a mano) y el grande de Config hacen lo mismo.
     const beacon = async () => {
-      if (link.chirp()) link.send({ cmd: 'beacon' });
-      else if (!(await tnc.beacon())) return;  // otro firmware: la monta la app
-      const h = $('#btnHBeacon');
-      h.classList.add('sent');
-      $('span', h).textContent = T('Enviada');
-      clearTimeout(this._bt);
-      this._bt = setTimeout(() => { h.classList.remove('sent'); $('span', h).textContent = T('Baliza'); }, 2500);
+      if (!link.chirp()) {  // otro firmware: la monta la app
+        if (await tnc.beacon()) this.beaconDone(true);
+        return;
+      }
+      // «Enviada» solo cuando el equipo lo confirma: a SF12 tarda unos segundos
+      if (this._bw) return;
+      this._bw = setTimeout(() => { this.beaconDone(false); toast(T('Baliza no enviada: {0}', T('el equipo no contesta')), true); }, 15000);
+      $('span', $('#btnHBeacon')).textContent = T('Enviando…');
+      if (!(await link.send({ cmd: 'beacon' })) && this._bw) {
+        this.beaconDone(false);
+        toast(T('Baliza no enviada'), true);
+      }
     };
     $('#btnBeacon').addEventListener('click', beacon);
     $('#btnHBeacon').addEventListener('click', beacon);
