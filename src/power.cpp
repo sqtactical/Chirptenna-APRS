@@ -102,11 +102,23 @@ void lowBatterySleep() {
   Ble::stop();
   // Puerto del GPS (Serial1): abierto no deja parar el reloj de alta velocidad. No con
   // Serial1.end(), que espera sin límite a unos eventos que no llegan si no se había abierto
+#if defined(CHIRP_NRF54)
+  NVIC_DisableIRQ(SERIAL20_IRQn);  // consola (chip USB)
+  NVIC_DisableIRQ(SERIAL22_IRQn);  // GPS
+  NRF_UARTE_Type* const uarts[] = {NRF_UARTE20, NRF_UARTE22};
+  for (auto* u : uarts) {
+    u->TASKS_DMA.RX.STOP = 1;
+    u->TASKS_DMA.TX.STOP = 1;
+  }
+  delay(10);
+  for (auto* u : uarts) u->ENABLE = UARTE_ENABLE_ENABLE_Disabled;
+#else
   NVIC_DisableIRQ(UARTE0_UART0_IRQn);
   NRF_UARTE0->TASKS_STOPRX = 1;
   NRF_UARTE0->TASKS_STOPTX = 1;
   delay(10);
   NRF_UARTE0->ENABLE = UARTE_ENABLE_ENABLE_Disabled;
+#endif
   Wire.end();
   SPI.end();
   if (WAKE_PIN >= 0) pinMode(WAKE_PIN, WAKE_LOW ? INPUT_PULLUP : INPUT_PULLDOWN);

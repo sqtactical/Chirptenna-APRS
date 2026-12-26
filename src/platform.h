@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Lo que cambia entre nRF52840 y ESP32: identificador del chip, reinicio, bootloader y
+// Lo que cambia entre nRF52840, nRF54L15 y ESP32: identificador del chip, reinicio, bootloader y
 // borrado de la memoria. El resto del firmware es común.
 #pragma once
 #include <Arduino.h>
@@ -10,8 +10,13 @@
 #define CHIRP_ARCH "esp32"
 #define CHIRP_ISR IRAM_ATTR  // las interrupciones del ESP32 deben estar en IRAM
 #else
-#define CHIRP_NRF52 1
+#define CHIRP_NRF52 1  // también en el nRF54: mismo núcleo de Adafruit y casi todo el código
+#if defined(ARDUINO_ARCH_NRF54)
+#define CHIRP_NRF54 1
+#define CHIRP_ARCH "nrf54"
+#else
 #define CHIRP_ARCH "nrf52"
+#endif
 #define CHIRP_ISR
 #endif
 

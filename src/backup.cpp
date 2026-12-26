@@ -47,11 +47,19 @@ void erase() {
   p.end();
 }
 #else
+#if defined(CHIRP_NRF54)
+// La página que sobra entre LittleFS (7 páginas) y los ajustes del cargador, que reserva 8 para
+// datos y no las toca al actualizar. En el nRF54L15, la 0x14E000
+extern "C" uint32_t __flash_arduino_start[], __flash_arduino_end[];
+#define PAGE ((uint32_t)__flash_arduino_start + 0x7000)
+static bool room() { return PAGE + 0x1000 <= (uint32_t)__flash_arduino_end; }
+#else
 // Última página de la zona del programa, justo debajo de LittleFS (0xED000). El firmware no
 // llega ni a la mitad, y al actualizar solo se borran las páginas que ocupa el nuevo.
 static const uint32_t PAGE = 0xEC000;
 extern "C" uint32_t __etext[];  // fin del código: si algún día llegase aquí, no hay copia
 static bool room() { return (uint32_t)__etext + 0x8000 < PAGE; }
+#endif
 static bool load(uint8_t* buf, size_t& n) {
   if (!room()) return false;
   flash_nrf5x_read(buf, PAGE, 4096);

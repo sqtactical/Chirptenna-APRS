@@ -3,7 +3,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "lang.h"
 #include "platform.h"
-#if defined(CHIRP_NRF52)
+#if defined(CHIRP_NRF52) && !defined(CHIRP_NRF54)
 #include <Adafruit_TinyUSB.h>
 #endif
 #include <Arduino.h>

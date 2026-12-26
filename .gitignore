@@ -1,6 +1,9 @@
 .pio/
 .vscode/
 # Generados por tools/fetch_meshtastic_variant.py
-variants/
-boards/
+variants/*
+boards/*
+# ...menos las PM-nRF54L15, que no están en Meshtastic
+!variants/promicro_nrf54l15/
+!boards/promicro_nrf54l15.json
 docs/firmware/

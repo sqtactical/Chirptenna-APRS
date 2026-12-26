@@ -146,7 +146,20 @@
 #define GPS_BAUDRATE 9600
 #endif
 
+// Puerto serie del GPS. En el nRF54L15 el Serial1 es la consola (no tiene USB)
+#ifndef GPS_SERIAL_PORT
+#define GPS_SERIAL_PORT Serial1
+#endif
+
 // ---------- Batería (mismos nombres que Meshtastic) ----------
+#if defined(CHIRP_NRF54)  // su ADC mide hasta 3,6 V: el modo «3.0» del núcleo no llega exacto
+#ifndef AREF_VOLTAGE
+#define AREF_VOLTAGE 3.6
+#endif
+#ifndef VBAT_AR_INTERNAL
+#define VBAT_AR_INTERNAL AR_INTERNAL
+#endif
+#endif
 #ifndef BATTERY_SENSE_RESOLUTION_BITS
 #define BATTERY_SENSE_RESOLUTION_BITS 12
 #endif

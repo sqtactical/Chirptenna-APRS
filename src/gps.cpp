@@ -70,8 +70,8 @@ void begin() {
 #if defined(CHIRP_ESP32)
   Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 #else
-  Serial1.setPins(GPS_RX_PIN, GPS_TX_PIN);
-  Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE);
+  GPS_SERIAL_PORT.setPins(GPS_RX_PIN, GPS_TX_PIN);
+  GPS_SERIAL_PORT.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE);
 #endif
   setPower(cfg.gps.mode != 0);
 #else
@@ -81,8 +81,8 @@ void begin() {
 
 void poll() {
 #if defined(GPS_RX_PIN)
-  while (Serial1.available()) {
-    char c = Serial1.read();
+  while (GPS_SERIAL_PORT.available()) {
+    char c = GPS_SERIAL_PORT.read();
     if (gps.encode(c)) seenNmea = true;
   }
 #endif
