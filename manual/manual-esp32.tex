@@ -280,6 +280,10 @@ Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés}; en la w
 \web{Idioma del equipo}. Los ficheros \texttt{.factory.bin} están también en las \emph{releases} de
 GitHub.
 
+Si hay una versión de prueba más nueva, debajo del idioma sale \web{Versión del firmware}: deja
+\emph{Estable}, o elige \emph{Beta} para probar antes lo nuevo, sabiendo que puede tener fallos. Se
+instala igual y conserva la configuración; para volver, elige \emph{Estable} e instala otra vez.
+
 Las placas de \textbf{ESP32 original} (Heltec V1, V2 y V2.1; T-LoRa y T3 hasta la V2.1; T-Beam v0.7 y
 v1.x; Nano G1, Station G1 y RAK11200) tienen también \textbf{Bluetooth clásico}. Las ESP32-S3 solo
 tienen Bluetooth LE.
@@ -330,6 +334,14 @@ no se conserva; para volver, flashea Meshtastic con su propio instalador web.
 poner \emph{Conectado}, y la web lee la configuración del equipo.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web/web-config}\end{center}
+
+\begin{consejo}
+\textbf{Desde el móvil}, por Bluetooth. En Android abre la web con \textbf{Chrome} (no desde el navegador
+de WhatsApp o Telegram), enciende el Bluetooth y la ubicación, y dale a Chrome los permisos que pida. En
+iPhone y iPad ni Safari ni Chrome pueden: usa \textbf{Bluefy}, gratis en la App Store. No hace falta
+emparejar el equipo antes. Solo admite \textbf{una conexión}: si está conectado a la app o a otro móvil,
+no aparece en la lista.
+\end{consejo}
 
 \dice{portada}{Abajo a la derecha de la web vive \textbf{Cricky}, el grillo asistente. Cuando
 cambias algo te cuenta en una frase qué hace y si te conviene; si lo pinchas, te da un consejo de la
@@ -403,6 +415,10 @@ Siempre encendido & Para placas o módulos sin forma de apagarlo. \textbf{Solo s
 Sin GPS & Para digis fijos o placas sin GPS. \\ \bottomrule
 \end{tabularx}
 \end{center}
+
+\web{Baudios GPS} (modo avanzado) es la velocidad a la que habla el GPS: 9600 en casi todos. Si a esa
+velocidad no entiende nada, el equipo prueba solo la de tu placa: 115200 en los Heltec Wireless Tracker y
+38400 en el T-LoRa Pager. Con el firmware 0.2.7 o anterior hay que ponerla a mano y reiniciar.
 
 \textbf{Telemetría} (solo en modo digi, desmarcada de fábrica): cada \web{Telemetría cada} (30~min de
 fábrica, 10~min como mínimo) el digi manda un paquete de telemetría APRS estándar con la tensión de la
@@ -1375,9 +1391,9 @@ lleva amplificador».
 Qué pasa & Prueba esto \\ \midrule
 La web no ve la placa al instalar & Cable de datos, no de carga. Mantén BOOT (PRG) al enchufar. Controlador CP210x o CH340 en Windows. \\
 La web no encuentra el puerto & Chrome o Edge en escritorio. Cierra otros programas que usen el puerto (Arduino, Meshtastic…). \\
-Bluetooth no aparece & Chrome (en iPhone no hay Web Bluetooth). Comprueba que Bluetooth está On en el menú y reinicia. \\
+Bluetooth no aparece & Desconéctalo de la app o de otro móvil: solo admite una conexión. Usa Chrome (en iPhone, Bluefy), con el Bluetooth y la ubicación encendidos. Comprueba que Bluetooth está On en el menú y reinicia. \\
 La pantalla pone \texttt{RX} y no transmite & Falta indicativo válido, o el modo es Solo escucha. \\
-\emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. \\
+\emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. En un Wireless Tracker o un T-LoRa Pager con la 0.2.7 o anterior, actualiza o cambia \web{Baudios GPS}. \\
 \emph{Sin posición o TX} al pulsar 2 veces & No hay posición (GPS ni fija) o estás en solo escucha. \\
 No me ve nadie en aprs.fi & Hace falta un iGate cerca que te oiga. Comprueba frecuencia y preset con los de tu zona. \\
 LLCC68 no transmite con el preset europeo & El LLCC68 no admite SF12 a 125 kHz. Usa un SX1262. \\
@@ -1537,7 +1553,8 @@ ESP32 0.2.7 & diciembre 2026 & Al guardar la configuración por USB ya no se pue
   con USB nativo, el equipo contesta siempre a la web por USB. \\
 ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte
-  de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. \\ \bottomrule
+  de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
+  T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

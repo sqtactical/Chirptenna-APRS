@@ -68,6 +68,10 @@ Cada placa tiene el firmware en \textbf{español} y en \textbf{inglés}; en la w
 \web{Idioma del equipo}. Los ficheros \texttt{.factory.bin} están también en las \emph{releases} de
 GitHub.
 
+Si hay una versión de prueba más nueva, debajo del idioma sale \web{Versión del firmware}: deja
+\emph{Estable}, o elige \emph{Beta} para probar antes lo nuevo, sabiendo que puede tener fallos. Se
+instala igual y conserva la configuración; para volver, elige \emph{Estable} e instala otra vez.
+
 Las placas de \textbf{ESP32 original} (Heltec V1, V2 y V2.1; T-LoRa y T3 hasta la V2.1; T-Beam v0.7 y
 v1.x; Nano G1, Station G1 y RAK11200) tienen también \textbf{Bluetooth clásico}. Las ESP32-S3 solo
 tienen Bluetooth LE.
@@ -316,6 +320,11 @@ No la ve: BOOT al enchufar."""),
      """  \\item Bibliotecas: RadioLib (MIT), U8g2 (BSD-2), TinyGPSPlus (LGPL-2.1), ArduinoJson (MIT),
         NimBLE-Arduino (Apache-2.0), XPowersLib (MIT) y ESP Web Tools (Apache-2.0) en la web."""),
 ]
+# GPS a otra velocidad: solo hay placas ESP32 así
+ES_REP.extend([('\\web{Baudios GPS} (modo avanzado) es la velocidad a la que habla el GPS: 9600 en casi todos. Si tu módulo\nusa otra, ponla ahí y reinicia el equipo.',
+  '\\web{Baudios GPS} (modo avanzado) es la velocidad a la que habla el GPS: 9600 en casi todos. Si a esa\nvelocidad no entiende nada, el equipo prueba solo la de tu placa: 115200 en los Heltec Wireless Tracker y\n38400 en el T-LoRa Pager. Con el firmware 0.2.7 o anterior hay que ponerla a mano y reiniciar.'),
+  ('\\emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. \\\\',
+  '\\emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. En un Wireless Tracker o un T-LoRa Pager con la 0.2.7 o anterior, actualiza o cambia \\web{Baudios GPS}. \\\\')])
 ES_REP.append(("""\\begin{nota}
 Este es el manual de las placas \\textbf{nRF52840}. Las placas \\textbf{ESP32} tienen el suyo
 (\\texttt{manual-esp32.pdf}), porque además llevan WiFi e iGate.
@@ -403,7 +412,8 @@ ESP32 0.2.7 & diciembre 2026 & Al guardar la configuración por USB ya no se pue
   con USB nativo, el equipo contesta siempre a la web por USB. \\
 ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte
-  de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. \\ \bottomrule"""
+  de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
+  T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. \\ \bottomrule"""
 
 # ================================================================== English
 EN = {}
@@ -420,6 +430,10 @@ pinout}: pick the same name as in Meshtastic.
 @@PLACAS@@
 Each board has the firmware in \textbf{Spanish} and \textbf{English}; on the web page you choose with
 \web{Device language}. The \texttt{.factory.bin} files are also in the GitHub \emph{releases}.
+
+If there is a newer test version, \web{Firmware version} appears below the language: leave
+\emph{Stable}, or choose \emph{Beta} to try what's new early, knowing it may have bugs. It installs the
+same way and keeps your settings; to go back, choose \emph{Stable} and install again.
 
 \textbf{Original ESP32} boards (Heltec V1, V2 and V2.1; T-LoRa and T3 up to V2.1; T-Beam v0.7 and
 v1.x; Nano G1, Station G1 and RAK11200) also have \textbf{classic Bluetooth}. ESP32-S3 boards only
@@ -664,6 +678,10 @@ Not detected: BOOT while plugging in.\\\\"""),
      """  \\item Libraries: RadioLib (MIT), U8g2 (BSD-2), TinyGPSPlus (LGPL-2.1), ArduinoJson (MIT),
         NimBLE-Arduino (Apache-2.0), XPowersLib (MIT) and ESP Web Tools (Apache-2.0) on the web page."""),
 ]
+EN_REP.extend([('\\web{GPS baud rate} (advanced mode) is the speed the GPS talks at: 9600 on almost all of them. If your\nmodule uses another one, set it there and restart the device.',
+  "\\web{GPS baud rate} (advanced mode) is the speed the GPS talks at: 9600 on almost all of them. If the\ndevice can't make sense of anything at that speed, it tries your board's own by itself: 115200 on the Heltec\nWireless Trackers and 38400 on the T-LoRa Pager. With firmware 0.2.7 or earlier, set it by hand and restart."),
+  ('\\emph{Waiting for GPS} all the time & Clear sky, away from buildings. The first fix can take several minutes. \\\\',
+  '\\emph{Waiting for GPS} all the time & Clear sky, away from buildings. The first fix can take several minutes. On a Wireless Tracker or T-LoRa Pager with 0.2.7 or earlier, update or change \\web{GPS baud rate}. \\\\')])
 EN_REP.append(("""\\begin{nota}
 This is the manual for \\textbf{nRF52840} boards. \\textbf{ESP32} boards have their own
 (\\texttt{manual-esp32-en.pdf}), because they also have WiFi and an iGate.
@@ -750,7 +768,8 @@ ESP32 0.2.7 & December 2026 & Saving the settings over USB can no longer lose pa
   native USB, the device always answers the web page over USB. \\
 ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
-  while saving. SOS turns on the GPS if it was in power saving. \\ \bottomrule"""
+  while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
+  T-LoRa Pager works out of the box: its speed is detected. \\ \bottomrule"""
 
 
 def generar(origen, destino, lang, txt, reps, hist):

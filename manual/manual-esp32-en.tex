@@ -276,6 +276,10 @@ nugget\_s3\_lora / seeed\_xiao\_s3 & Nugget S3 LoRa and Seeed XIAO ESP32-S3 \\
 Each board has the firmware in \textbf{Spanish} and \textbf{English}; on the web page you choose with
 \web{Device language}. The \texttt{.factory.bin} files are also in the GitHub \emph{releases}.
 
+If there is a newer test version, \web{Firmware version} appears below the language: leave
+\emph{Stable}, or choose \emph{Beta} to try what's new early, knowing it may have bugs. It installs the
+same way and keeps your settings; to go back, choose \emph{Stable} and install again.
+
 \textbf{Original ESP32} boards (Heltec V1, V2 and V2.1; T-LoRa and T3 up to V2.1; T-Beam v0.7 and
 v1.x; Nano G1, Station G1 and RAK11200) also have \textbf{classic Bluetooth}. ESP32-S3 boards only
 have Bluetooth LE.
@@ -326,6 +330,14 @@ kept; to go back, flash Meshtastic with its own web installer.
 change to \emph{Connected}, and the web page reads the device's settings.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web-en/web-config}\end{center}
+
+\begin{consejo}
+\textbf{From a phone}, over Bluetooth. On Android open the web page in \textbf{Chrome} (not in the browser
+inside WhatsApp or Telegram), turn on Bluetooth and location, and give Chrome the permissions it asks for.
+On iPhone and iPad neither Safari nor Chrome can do it: use \textbf{Bluefy}, free on the App Store. There
+is no need to pair the device first. It accepts only \textbf{one connection}: if it is connected to the app
+or to another phone, it doesn't show up in the list.
+\end{consejo}
 
 \dice{portada}{At the bottom right of the web page lives \textbf{Cricky}, the cricket assistant. When
 you change something it tells you in one sentence what it does and whether it suits you; if you click
@@ -399,6 +411,10 @@ Always on & For boards or modules that can't switch it off. \textbf{Only selecta
 No GPS & For fixed digis or boards without GPS. \\ \bottomrule
 \end{tabularx}
 \end{center}
+
+\web{GPS baud rate} (advanced mode) is the speed the GPS talks at: 9600 on almost all of them. If the
+device can't make sense of anything at that speed, it tries your board's own by itself: 115200 on the Heltec
+Wireless Trackers and 38400 on the T-LoRa Pager. With firmware 0.2.7 or earlier, set it by hand and restart.
 
 \textbf{Telemetry} (Digi mode only, off by default): every \web{Telemetry every} (30~min by default,
 10~min at least) the digi sends a standard APRS telemetry packet with the battery voltage, the
@@ -1379,9 +1395,9 @@ amplifier'' box ticked.
 What happens & Try this \\ \midrule
 The web page can't see the board when installing & Data cable, not a charging one. Hold BOOT (PRG) while plugging in. CP210x or CH340 driver on Windows. \\
 The web page can't find the port & Chrome or Edge on desktop. Close other programs using the port (Arduino, Meshtastic…). \\
-Bluetooth doesn't appear & Chrome (there's no Web Bluetooth on iPhone). Check Bluetooth is On in the menu and restart. \\
+Bluetooth doesn't appear & Disconnect it from the app or another phone: it accepts only one connection. Use Chrome (Bluefy on iPhone), with Bluetooth and location on. Check Bluetooth is On in the menu and restart. \\
 The display shows \texttt{RX} and it doesn't transmit & No valid callsign, or the mode is Listen only. \\
-\emph{Waiting for GPS} all the time & Clear sky, away from buildings. The first fix can take several minutes. \\
+\emph{Waiting for GPS} all the time & Clear sky, away from buildings. The first fix can take several minutes. On a Wireless Tracker or T-LoRa Pager with 0.2.7 or earlier, update or change \web{GPS baud rate}. \\
 \emph{No position or TX} after 2 presses & No position (GPS or fixed) or you're in listen only. \\
 Nobody sees me on aprs.fi & You need an iGate nearby that hears you. Check frequency and preset against your area's. \\
 LLCC68 doesn't transmit with the European preset & The LLCC68 doesn't support SF12 at 125 kHz. Use an SX1262. \\
@@ -1542,7 +1558,8 @@ ESP32 0.2.7 & December 2026 & Saving the settings over USB can no longer lose pa
   native USB, the device always answers the web page over USB. \\
 ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
-  while saving. SOS turns on the GPS if it was in power saving. \\ \bottomrule
+  while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
+  T-LoRa Pager works out of the box: its speed is detected. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

@@ -270,6 +270,10 @@ mensajes): el inglés acaba en \texttt{-en.uf2}. En la web lo eliges con el desp
 actualizar no te lo cambia. Para pasar a otro idioma, cámbialo ahí y actualiza: la configuración se
 conserva.
 
+Si hay una versión de prueba más nueva, debajo del idioma sale \web{Versión del firmware}: deja
+\emph{Estable}, o elige \emph{Beta} para probar antes lo nuevo, sabiendo que puede tener fallos. Se
+instala igual y conserva la configuración; para volver, elige \emph{Estable} e instala otra vez.
+
 \subsection{Primera instalación (por .uf2)}
 \begin{center}\includegraphics[width=0.88\linewidth]{web/web-flash}\end{center}
 \begin{enumerate}
@@ -319,6 +323,14 @@ flashear su \texttt{.uf2} de la misma forma.
 poner \emph{Conectado}, y la web lee la configuración del equipo.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web/web-config}\end{center}
+
+\begin{consejo}
+\textbf{Desde el móvil}, por Bluetooth. En Android abre la web con \textbf{Chrome} (no desde el navegador
+de WhatsApp o Telegram), enciende el Bluetooth y la ubicación, y dale a Chrome los permisos que pida. En
+iPhone y iPad ni Safari ni Chrome pueden: usa \textbf{Bluefy}, gratis en la App Store. No hace falta
+emparejar el equipo antes. Solo admite \textbf{una conexión}: si está conectado a la app o a otro móvil,
+no aparece en la lista.
+\end{consejo}
 
 \dice{portada}{Abajo a la derecha de la web vive \textbf{Cricky}, el grillo asistente. Cuando
 cambias algo te cuenta en una frase qué hace y si te conviene; si lo pinchas, te da un consejo de la
@@ -392,6 +404,9 @@ Siempre encendido & Para placas o módulos sin forma de apagarlo. \textbf{Solo s
 Sin GPS & Para digis fijos o placas sin GPS. \\ \bottomrule
 \end{tabularx}
 \end{center}
+
+\web{Baudios GPS} (modo avanzado) es la velocidad a la que habla el GPS: 9600 en casi todos. Si tu módulo
+usa otra, ponla ahí y reinicia el equipo.
 
 \textbf{Telemetría} (solo en modo digi, desmarcada de fábrica): cada \web{Telemetría cada} (30~min de
 fábrica, 10~min como mínimo) el digi manda un paquete de telemetría APRS estándar con la tensión de la
@@ -1185,7 +1200,7 @@ lleva amplificador».
 Qué pasa & Prueba esto \\ \midrule
 No aparece la unidad USB & Cable de datos, no de carga. Las dos pulsaciones de RESET, rápidas. Otro puerto USB. \\
 La web no encuentra el puerto & Chrome o Edge en escritorio. Cierra otros programas que usen el puerto (Arduino, Meshtastic…). \\
-Bluetooth no aparece & Chrome (en iPhone no hay Web Bluetooth). Comprueba que Bluetooth está On en el menú y reinicia. \\
+Bluetooth no aparece & Desconéctalo de la app o de otro móvil: solo admite una conexión. Usa Chrome (en iPhone, Bluefy), con el Bluetooth y la ubicación encendidos. Comprueba que Bluetooth está On en el menú y reinicia. \\
 La pantalla pone \texttt{RX} y no transmite & Falta indicativo válido, o el modo es Solo escucha. \\
 \emph{Esperando GPS} todo el rato & Cielo despejado, lejos de edificios. La primera posición puede tardar varios minutos. \\
 \emph{Sin posición o TX} al pulsar 2 veces & No hay posición (GPS ni fija) o estás en solo escucha. \\
