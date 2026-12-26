@@ -111,7 +111,7 @@ const bleHelp = {
         ...(MOVIL ? [T('Enciende el Bluetooth y la ubicación del móvil, y da a Chrome los permisos de «Dispositivos cercanos» y «Ubicación» (Ajustes → Aplicaciones → Chrome → Permisos).')]
           : [T('Comprueba que el Bluetooth del ordenador está encendido.')]),
         T('Comprueba que el equipo está encendido, cerca y con el Bluetooth activado en su configuración.'),
-        T('Se llama «Chirptenna APRS-» y cuatro letras o números. Tócalo en la lista y pulsa «Vincular». No hace falta emparejarlo antes en los ajustes del móvil.')],
+        T('Se llama como tu indicativo («EA1ABC-7 Chirptenna») o, con el firmware 0.2.7 o anterior o sin indicativo, «Chirptenna APRS-XXXX». Tócalo en la lista y pulsa «Vincular». No hace falta emparejarlo antes en los ajustes del móvil.')],
     }[why];
     $('#bleTitle').textContent = why === 'list' ? T('¿No aparece tu equipo?') : why === 'off' ? T('El Bluetooth está apagado') : T('Este navegador no puede usar el Bluetooth');
     $('#bleTips').replaceChildren(...tips.map((t) => Object.assign(document.createElement('li'), { textContent: t })));

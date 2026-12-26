@@ -183,7 +183,7 @@ window.CHIRP_I18N.en = {
   "Enciende el Bluetooth y la ubicación del móvil, y da a Chrome los permisos de «Dispositivos cercanos» y «Ubicación» (Ajustes → Aplicaciones → Chrome → Permisos).": "Turn on the phone's Bluetooth and location, and give Chrome the “Nearby devices” and “Location” permissions (Settings → Apps → Chrome → Permissions).",
   "Comprueba que el Bluetooth del ordenador está encendido.": "Check that the computer's Bluetooth is on.",
   "Comprueba que el equipo está encendido, cerca y con el Bluetooth activado en su configuración.": "Check that the device is on, nearby and has Bluetooth enabled in its settings.",
-  "Se llama «Chirptenna APRS-» y cuatro letras o números. Tócalo en la lista y pulsa «Vincular». No hace falta emparejarlo antes en los ajustes del móvil.": "Its name is “Chirptenna APRS-” plus four letters or digits. Tap it in the list and press “Pair”. There is no need to pair it first in the phone's settings.",
+  "Se llama como tu indicativo («EA1ABC-7 Chirptenna») o, con el firmware 0.2.7 o anterior o sin indicativo, «Chirptenna APRS-XXXX». Tócalo en la lista y pulsa «Vincular». No hace falta emparejarlo antes en los ajustes del móvil.": "It is named after your callsign (“EA1ABC-7 Chirptenna”) or, with firmware 0.2.7 or earlier or no callsign, “Chirptenna APRS-XXXX”. Tap it in the list and press “Pair”. There is no need to pair it first in the phone's settings.",
   "¿No aparece tu equipo?": "Your device is not listed?",
   "Versión del firmware": "Firmware version",
   "Estable {0} (recomendada)": "Stable {0} (recommended)",
