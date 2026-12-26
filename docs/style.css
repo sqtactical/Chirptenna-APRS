@@ -201,3 +201,5 @@ footer a { color: inherit; }
   .board-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .board-card svg { height: 74px; }
 }
+.ble-tips { margin: 0 0 1rem; padding-left: 1.2rem; }
+.ble-tips li { margin: .5rem 0; line-height: 1.45; }

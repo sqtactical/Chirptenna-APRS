@@ -92,6 +92,34 @@ const NUS = {
   tx: '6e400003-b5a3-f393-e0a9-e50e24dcca9e', // notificaciones
 };
 
+const KISS_SVC = '00000001-ba2a-46c9-ae49-01b0961f68bb';  // el que anuncia el equipo con el TNC KISS
+// iPhone y iPad (los iPad se presentan como Mac, pero con pantalla táctil)
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const MOVIL = IOS || /Android/i.test(navigator.userAgent);
+
+// Por qué no se puede conectar por Bluetooth, o por qué el equipo no sale en la lista
+const bleHelp = {
+  show(why) {
+    const tips = {
+      ios: [T('En iPhone y iPad ni Safari ni Chrome pueden usar el Bluetooth desde una web.'),
+        T('Abre esta página con Bluefy, un navegador gratuito de la App Store que sí puede.')],
+      no: [T('Abre esta página en Chrome. Si has llegado desde WhatsApp, Telegram o Facebook, usa su menú ⋮ → «Abrir en Chrome».'),
+        T('Firefox no puede usar el Bluetooth. En Brave viene desactivado.')],
+      off: [T('Enciende el Bluetooth y prueba otra vez.')],
+      list: [
+        T('Si el equipo está conectado a la app o a otro móvil, desconéctalo allí: solo admite una conexión y mientras tanto no aparece.'),
+        ...(MOVIL ? [T('Enciende el Bluetooth y la ubicación del móvil, y da a Chrome los permisos de «Dispositivos cercanos» y «Ubicación» (Ajustes → Aplicaciones → Chrome → Permisos).')]
+          : [T('Comprueba que el Bluetooth del ordenador está encendido.')]),
+        T('Comprueba que el equipo está encendido, cerca y con el Bluetooth activado en su configuración.'),
+        T('Se llama «Chirptenna APRS-» y cuatro letras o números. Tócalo en la lista y pulsa «Vincular». No hace falta emparejarlo antes en los ajustes del móvil.')],
+    }[why];
+    $('#bleTitle').textContent = why === 'list' ? T('¿No aparece tu equipo?') : why === 'off' ? T('El Bluetooth está apagado') : T('Este navegador no puede usar el Bluetooth');
+    $('#bleTips').replaceChildren(...tips.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+    $('#bleRetry').hidden = why === 'ios' || why === 'no';
+    if (!$('#bleDlg').open) $('#bleDlg').showModal();
+  },
+};
+
 // ------------------------------------------------------------------ transporte
 class SerialTransport {
   async open(onLine) {
@@ -132,7 +160,9 @@ class SerialTransport {
 class BleTransport {
   async open(onLine) {
     this.dev = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'Chirptenna' }], optionalServices: [NUS.service],
+      // Por nombre o por servicio: el nombre va en un segundo paquete, que a veces no llega
+      filters: [{ namePrefix: 'Chirptenna' }, { services: [KISS_SVC] }, { services: [NUS.service] }],
+      optionalServices: [NUS.service],
     });
     this.dev.addEventListener('gattserverdisconnected', () => app.onDisconnected());
     const gatt = await this.dev.gatt.connect();
@@ -200,7 +230,7 @@ const app = {
 
   async connect(kind, host, key) {
     if (kind === 'serial' && !('serial' in navigator)) return alert(T('Tu navegador no soporta Web Serial. Usa Chrome o Edge en escritorio.'));
-    if (kind === 'ble' && !('bluetooth' in navigator)) return alert(T('Tu navegador no soporta Web Bluetooth. Usa Chrome (también en Android).'));
+    if (kind === 'ble' && !navigator.bluetooth) return bleHelp.show(IOS ? 'ios' : 'no');
     try {
       this.t = kind === 'serial' ? new SerialTransport() : kind === 'wifi' ? new WifiTransport() : new BleTransport();
       await this.t.open((l) => this.onLine(l), host, key);
@@ -210,6 +240,11 @@ const app = {
       this.vigila(this.t, kind);
     } catch (e) {
       this.t = null;
+      // NotFoundError: ha cerrado la lista sin elegir, o el navegador no ha podido ni buscar
+      if (kind === 'ble' && e.name === 'NotFoundError') {
+        const on = await navigator.bluetooth.getAvailability?.().catch(() => true);
+        return bleHelp.show(on === false ? 'off' : 'list');
+      }
       if (e.name !== 'NotFoundError') alert(T('No se pudo conectar: {0}', e.message));
     }
   },
@@ -549,7 +584,8 @@ function toast(msg, bad) {
 }
 
 // ------------------------------------------------------------------ instalar
-let manifest = null;
+let manifest = null;           // el de la versión elegida
+let fwBase = 'firmware/';      // y la carpeta de sus ficheros
 
 // Cada placa: [nombre, pantalla, GPS integrado]. Pantalla: o = OLED, e = e-ink, c = a color,
 // k = a color con teclado, '' = sin pantalla. El manifest solo trae el nombre del firmware.
@@ -676,6 +712,26 @@ function selectedFirmware() {
   return b.langs ? b.langs[lang] || null : lang === 'es' ? b : null;
 }
 
+// Estable o beta: solo se ofrece si hay una beta más nueva. No se recuerda: al volver a entrar
+// sale otra vez la estable
+async function initBeta(upd) {
+  if (!manifest.beta) return;
+  const sel = $('#fwVer'), all = { stable: [manifest, 'firmware/'] };
+  try {
+    all.beta = [await (await fetch('firmware/beta/manifest.json', { cache: 'no-store' })).json(), 'firmware/beta/'];
+  } catch { return; }
+  sel.options[0].textContent = T('Estable {0} (recomendada)', manifest.version);
+  sel.options[1].textContent = T('Beta {0} (de prueba)', all.beta[0].version);
+  sel.value = 'stable';
+  sel.addEventListener('change', () => {
+    [manifest, fwBase] = all[sel.value];
+    $('#betaNote').hidden = sel.value !== 'beta';
+    upd();
+    renderBoardGrid();
+  });
+  $('#fwVerLabel').hidden = false;
+}
+
 async function loadBoards() {
   const sel = $('#boardSelect');
   $('#fwLang').value = I18N.lang === 'en' ? 'en' : 'es';
@@ -695,7 +751,7 @@ async function loadBoards() {
       $('#espCard').hidden = !esp;
       if (esp) return espSetup(b, f);
       if (f) {
-        $('#dlLink').href = 'firmware/' + f.file;
+        $('#dlLink').href = fwBase + f.file;
         $('#dlLink').textContent = T('Descargar {0} (v{1})', f.file, manifest.version);
       } else {
         $('#dlLink').removeAttribute('href');
@@ -710,6 +766,7 @@ async function loadBoards() {
     $('#fwLang').addEventListener('change', upd);
     upd();
     initBoardGrid();
+    initBeta(upd);
   } catch {
     sel.innerHTML = `<option>${T('No hay firmware publicado todavía')}</option>`;
     $('#dlLink').removeAttribute('href');
@@ -731,12 +788,12 @@ function espSetup(b, f) {
     $('#espInstall').removeAttribute('manifest');
     return;
   }
-  dl.href = 'firmware/' + f.factory;
+  dl.href = fwBase + f.factory;
   dl.textContent = T('Descargar {0} (v{1})', f.factory, manifest.version);
   const m = {
     name: 'Chirptenna LoRa APRS', version: manifest.version, new_install_prompt_erase: true,
     builds: [{ chipFamily: ESP_CHIP[b.arch] || 'ESP32',
-      parts: [{ path: new URL('firmware/' + f.factory, location.href).href, offset: 0 }] }],
+      parts: [{ path: new URL(fwBase + f.factory, location.href).href, offset: 0 }] }],
   };
   if (espManifestUrl) URL.revokeObjectURL(espManifestUrl);
   espManifestUrl = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/json' }));
@@ -776,7 +833,7 @@ const updater = {
     try {
       this.setMsg(0, T('Descargando firmware…'));
       const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
-        new Uint8Array(await (await fetch('firmware/' + f, { cache: 'no-store' })).arrayBuffer())));
+        new Uint8Array(await (await fetch(fwBase + f, { cache: 'no-store' })).arrayBuffer())));
       this.firmware = { bin, dat };
       if (clean) {
         backup.save(app.config, app.hello?.board);
@@ -856,6 +913,14 @@ $$('.tabs button').forEach((b) => b.addEventListener('click', () => {
 }));
 $('#btnSerial').onclick = () => app.connect('serial');
 $('#btnBle').onclick = () => app.connect('ble');
+$('#bleRetry').onclick = () => { $('#bleDlg').close(); app.connect('ble'); };
+$('#bleClose').onclick = () => $('#bleDlg').close();
+// En el móvil el USB no sirve para esto: el botón destacado y primero es el del Bluetooth
+if (MOVIL) {
+  $('#btnSerial').classList.remove('primary');
+  $('#btnBle').classList.add('primary');
+  $('#btnWifi').after($('#btnSerial'));
+}
 // WiFi: IP (o nombre .local) y clave de la API; se recuerdan en este navegador
 const WIFI_KEY = 'chirp.wifi';
 $('#btnWifi').onclick = () => {

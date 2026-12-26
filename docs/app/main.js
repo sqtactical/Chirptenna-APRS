@@ -307,6 +307,8 @@ const link = {
   async connect() {
     this.useVia();
     if (!this.t.available()) {
+      if (this.t === webBle && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)))
+        return toast(T('En iPhone y iPad ni Safari ni Chrome pueden usar el Bluetooth desde una web.') + ' ' + T('Abre esta app con Bluefy, un navegador gratuito de la App Store.'), true);
       return toast(this.t === tcpSock
         ? T('El TNC por TCP solo funciona en la app para Android.')
         : this.t === wifiWs
@@ -317,7 +319,8 @@ const link = {
     try {
       this.dev = await this.t.pick();
     } catch (e) {
-      if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast(T('No se pudo conectar: {0}', errTxt(e)), true);
+      if (e.name === 'NotFoundError' && this.t === webBle) toast(T('¿No aparece el equipo? Desconéctalo de la web o de otro móvil (solo admite una conexión), enciende el Bluetooth y la ubicación, y revisa los permisos de Chrome'), true);  // lista vacía o cerrada
+      else if (e.name !== 'NotFoundError' && !/cancel/i.test(e.message || '')) toast(T('No se pudo conectar: {0}', errTxt(e)), true);
       return;
     }
     if (NATIVE && this.t === nativeBle) { store.prefs.lastDev = this.dev; store.save(); }

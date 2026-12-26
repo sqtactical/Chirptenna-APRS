@@ -114,6 +114,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { path: fw, pattern: fw-*, merge-multiple: true }
       - name: Montar web + manifest
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
           mkdir -p docs/firmware
           cp fw/* docs/firmware/
@@ -122,34 +123,7 @@ jobs:
           cp manual/manual-esp32.pdf docs/manual-esp32.pdf
           cp manual/manual-esp32-en.pdf docs/manual-esp32-en.pdf
           VERSION=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
-          python3 - "$VERSION" <<'EOF'
-          import json, os, sys
-          d = "docs/firmware"
-          # Una entrada por placa; file/bin/dat son los de español (webs antiguas en caché) y
-          # langs tiene los de cada idioma (chirptenna-aprs-<placa>.uf2 y …-<placa>-en.uf2)
-          # ESP32: "arch" (esp32, esp32s3) y "factory" (imagen completa para grabar desde la web)
-          arch = {b["name"]: b.get("arch", "nrf52840") for b in json.load(open("tools/boards.json"))}
-          boards = {}
-          for f in sorted(x for x in os.listdir(d) if x.endswith((".uf2", ".factory.bin"))):
-              stem = f[:-4] if f.endswith(".uf2") else f[:-len(".factory.bin")]
-              name = stem[len("chirptenna-aprs-"):]
-              lang = "es"
-              if name.endswith("-en"):
-                  name, lang = name[:-3], "en"
-              if f.endswith(".uf2"):
-                  e = {"file": f}
-                  if os.path.exists(f"{d}/{stem}.bin") and os.path.exists(f"{d}/{stem}.dat"):
-                      e["bin"], e["dat"] = stem + ".bin", stem + ".dat"
-              else:
-                  e = {"factory": f}
-              b = boards.setdefault(name, {"name": name, "arch": arch.get(name, "nrf52840"), "langs": {}})
-              b["langs"][lang] = e
-              if lang == "es":
-                  b.update(e)
-          boards = list(boards.values())
-          json.dump({"version": sys.argv[1], "boards": boards},
-                    open(f"{d}/manifest.json", "w"), indent=2)
-          EOF
+          python3 tools/web_firmware.py docs/firmware "$VERSION"  # y la última beta, si es más nueva
       - uses: actions/configure-pages@v6
       # Un nombre por intento: al relanzar el job no se juntan dos «github-pages» en la misma ejecución
       - uses: actions/upload-pages-artifact@v5
