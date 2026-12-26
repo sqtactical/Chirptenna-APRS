@@ -20,40 +20,76 @@ Status st;
 
 namespace App {
 
-// ------------------------------------------------------------ cola de digi
-struct Pending { String tnc2; uint32_t due; bool used; };
-static Pending queue[4];
+// ------------------------------------------------------------ cola de envío
+// Lo que repite el digi (tras su retardo) y lo propio que encontró el canal ocupado
+struct Pending { String tnc2; const char* kind; TxWait::Kind wait; uint32_t born, due; bool used; };
+static Pending queue[8];
 
 // GPS apagado a mano (3 pulsaciones): no se guarda; al reiniciar vuelve a lo configurado
 static bool gpsUserOff = false;
 static bool sosActive();  // cuenta atrás o repeticiones pendientes
 
-static void enqueue(const String& tnc2, uint32_t delayMs) {
-  for (auto& q : queue)
-    if (!q.used) { q = {tnc2, millis() + delayMs, true}; return; }
+static bool enqueue(const String& tnc2, const char* kind, TxWait::Kind wait, uint32_t delayMs) {
+  Pending* slot = nullptr;
+  for (auto& q : queue) {
+    if (q.used && q.tnc2 == tnc2) return true;  // ya está esperando (p.ej. un mensaje que se repite)
+    if (!q.used && !slot) slot = &q;
+  }
+  // Llena: el SOS le quita el sitio a otro que no lo sea
+  if (!slot && wait == TxWait::Kind::Sos)
+    for (auto& q : queue)
+      if (q.wait != TxWait::Kind::Sos) { slot = &q; break; }
+  if (!slot) return false;
+  uint32_t now = millis();
+  *slot = {tnc2, kind, wait, now, now + delayMs, true};
+  return true;
 }
 
-// sos = true: el SOS puede salir aunque el equipo esté en solo escucha (ver sosAllowed)
-static bool transmit(const String& tnc2, const char* kind, bool sos = false) {
+// ¿Puede salir ahora? El SOS, aunque el equipo esté en solo escucha (ver sosAllowed) o con la
+// batería baja; el último aviso de batería (Last), también con la batería baja.
+static bool txAllowed(TxWait::Kind wait) {
   // bandOk: p.ej. 2,4 GHz configurado en un SX1262 -> sólo escucha en su banda
-  if ((!sos && !ConfigStore::canTransmit()) || !Radio::ready() || !Radio::bandOk()) return false;
-  if (!sos && st.lowBat) return false;  // batería baja: solo el SOS
-  Aprs::Packet p;
-  if (Aprs::parse(tnc2, p)) Digi::remember(Aprs::dupeHash(p));
+  if (!Radio::ready() || !Radio::bandOk()) return false;
+  if (wait == TxWait::Kind::Sos) return true;
+  return ConfigStore::canTransmit() && (!st.lowBat || wait == TxWait::Kind::Last);
+}
+
+static Radio::Tx sendNow(const String& tnc2, const char* kind, TxWait::Act act) {
+  if (act != TxWait::Act::Now && Radio::receiving()) return Radio::Tx::Busy;
 #ifdef PIN_LED1
   digitalWrite(PIN_LED1, LED_STATE_ON);
 #endif
-  bool ok = Radio::send(tnc2);
+  Radio::Tx r = Radio::send(tnc2, act);
 #ifdef PIN_LED1
   digitalWrite(PIN_LED1, !LED_STATE_ON);
 #endif
-  if (ok) {
+  if (r == Radio::Tx::Busy) return r;
+  Aprs::Packet p;
+  if (Aprs::parse(tnc2, p)) Digi::remember(Aprs::dupeHash(p));
+  if (r == Radio::Tx::Sent) {
     st.tx++;
     st.lastTx = tnc2;
     Comms::emitTx(tnc2, kind);
     Net::ownTx(tnc2);  // iGate: lo nuestro también a APRS-IS
   }
-  return ok;
+  return r;
+}
+
+// Envía ya o, con el canal ocupado, lo deja en la cola (true también: saldrá en cuanto pueda, y
+// entonces se avisa con el evento «tx»)
+static bool transmit(const String& tnc2, const char* kind, TxWait::Kind wait = TxWait::Kind::Own) {
+  if (!txAllowed(wait)) return false;
+  Radio::Tx r = sendNow(tnc2, kind, TxWait::Act::Listen);
+  if (r != Radio::Tx::Busy) return r == Radio::Tx::Sent;
+  if (!enqueue(tnc2, kind, wait, Radio::backoffMs(wait == TxWait::Kind::Sos))) return false;
+  Comms::log(TR("Canal ocupado: sale en cuanto quede libre", "Channel busy: it goes out as soon as it clears"));
+  return true;
+}
+
+bool txWaiting() {
+  for (auto& q : queue)
+    if (q.used && q.wait != TxWait::Kind::Digi) return true;
+  return false;
 }
 
 // ------------------------------------------------------------ posición del digi por GPS
@@ -614,24 +650,45 @@ static void handleRx() {
     // SOS: siempre una vez, y sin el retardo base (sólo un poco de azar para no pisarse con
     // otros digis que lo oyeron a la vez)
     if (Digi::processSos(p, ConfigStore::myCall(), out))
-      enqueue(Aprs::toTnc2(out), random(cfg.digi.delayMs / 2 + 1));
+      enqueue(Aprs::toTnc2(out), "digi", TxWait::Kind::Sos, random(cfg.digi.delayMs / 2 + 1));
   } else if (Digi::process(p, ConfigStore::myCall(), out)) {
-    enqueue(Aprs::toTnc2(out), cfg.digi.delayMs + random(cfg.digi.delayMs / 2 + 1));
+    enqueue(Aprs::toTnc2(out), "digi", TxWait::Kind::Digi, cfg.digi.delayMs + random(cfg.digi.delayMs / 2 + 1));
   }
 }
 
 static void handleQueue() {
-  for (auto& q : queue) {
-    if (q.used && (int32_t)(millis() - q.due) >= 0) {
-      if (transmit(q.tnc2, "digi")) {
-        st.digi++;
-        st.lastDigiMs = millis();
-        int gt = q.tnc2.indexOf('>');
-        strlcpy(st.lastDigi, q.tnc2.substring(0, gt > 0 ? gt : 0).c_str(), sizeof(st.lastDigi));
-      }
-      q.used = false;
-    }
+  // Uno por vuelta, para leer lo recibido entre envío y envío: primero los SOS y luego el que
+  // más lleva esperando
+  Pending* q = nullptr;
+  uint32_t now = millis();
+  for (auto& x : queue) {
+    if (!x.used || (int32_t)(now - x.due) < 0) continue;
+    bool xs = x.wait == TxWait::Kind::Sos, qs = q && q->wait == TxWait::Kind::Sos;
+    if (!q || (xs && !qs) || (xs == qs && (int32_t)(q->born - x.born) > 0)) q = &x;
   }
+  if (!q) return;
+  // Un paquete ajeno solo espera lo que dura la ventana de duplicados: más tarde, los demás
+  // digis lo tomarían por nuevo y lo volverían a repetir
+  uint32_t digiMax = (cfg.digi.dupeSec < 10 ? 10 : cfg.digi.dupeSec) * 1000UL;
+  TxWait::Act act = TxWait::act(q->wait, now - q->born, digiMax);
+  bool digi = !strcmp(q->kind, "digi");
+  if (act == TxWait::Act::Drop || !txAllowed(q->wait) || (digi && !ConfigStore::canTransmit())) {
+    if (act == TxWait::Act::Drop) Comms::log(TR("Canal ocupado: paquete sin repetir", "Channel busy: packet not repeated"));
+    q->used = false;
+    return;
+  }
+  Radio::Tx r = sendNow(q->tnc2, q->kind, act);
+  if (r == Radio::Tx::Busy) {
+    q->due = millis() + Radio::backoffMs(q->wait == TxWait::Kind::Sos);
+    return;
+  }
+  if (r == Radio::Tx::Sent && digi) {
+    st.digi++;
+    st.lastDigiMs = millis();
+    int gt = q->tnc2.indexOf('>');
+    strlcpy(st.lastDigi, q->tnc2.substring(0, gt > 0 ? gt : 0).c_str(), sizeof(st.lastDigi));
+  }
+  q->used = false;
 }
 
 // ------------------------------------------------------------ modos
@@ -765,6 +822,8 @@ static void outAck(const String& from, const String& id, bool rej) {
   // tnc2 se guarda tras el último envío: un acuse tardío también se enseña
   if (!om.tnc2.length() || !from.equalsIgnoreCase(om.to) || id != om.id) return;
   om.left = 0;
+  for (auto& q : queue)
+    if (q.used && q.tnc2 == om.tnc2) q.used = false;  // una repetición que esperaba: ya no hace falta
   om.tnc2 = "";
   if (st.sentN && from.equalsIgnoreCase(st.sent[0].to)) st.sent[0].state = rej ? OUT_REJECTED : OUT_ACKED;
   Display::flash(rej ? TR("RECHAZADO", "REJECTED") : TR("RECIBIDO", "RECEIVED"), from, 3000);
@@ -912,13 +971,13 @@ static void sosSend() {
   if (!Gps::hasFix() && cfg.mode != OpMode::Digi && age < 60UL * 60 * 1000) {
     char b[24];
     snprintf(b, sizeof(b), TR(" pos hace %u min", " pos %u min ago"), (unsigned)(age / 60000));
-    ok = transmit(micEEmergency(Gps::lat(), Gps::lon(), 0, 0) + b, "sos", true);
+    ok = transmit(micEEmergency(Gps::lat(), Gps::lon(), 0, 0) + b, "sos", TxWait::Kind::Sos);
   } else if (myPosition(lat, lon, alt)) {
     float spd = Gps::hasFix() ? Gps::speedKmh() : 0, crs = Gps::hasFix() ? Gps::course() : 0;
-    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", true);
+    ok = transmit(micEEmergency(lat, lon, spd, crs), "sos", TxWait::Kind::Sos);
   } else {
     ok = transmit(sosCall() + ">" CHIRP_TOCALL "," SOS_PATH TR(":>EMERGENCY SOS sin posicion", ":>EMERGENCY SOS no position") +
-                  (Aprs::callsignValid(cfg.callsign) ? "" : TR(" sin indicativo", " no callsign")), "sos", true);
+                  (Aprs::callsignValid(cfg.callsign) ? "" : TR(" sin indicativo", " no callsign")), "sos", TxWait::Kind::Sos);
   }
   Display::sosResult(ok);
   if (!--sosLeftToSend) applyGpsPolicy();  // si estaba apagado, vuelve a como estaba
@@ -1119,7 +1178,7 @@ static void batteryGuard() {
     snprintf(b, sizeof(b), TR(">Bateria baja %.2fV: sin TX", ">Low battery %.2fV: TX off"), v);
     String to = ConfigStore::myCall() + ">" CHIRP_TOCALL;
     if (cfg.mode != OpMode::Digi && cfg.path[0]) to += String(",") + cfg.path;
-    transmit(to + ":" + b, "status");
+    transmit(to + ":" + b, "status", TxWait::Kind::Last);
     st.lowBat = true;
     applyPowerPolicy();
     snprintf(b, sizeof(b), TR("Bateria baja (%.2f V): sin TX hasta %.2f V", "Low battery (%.2f V): no TX until %.2f V"), v, cfg.battery.resumeV);

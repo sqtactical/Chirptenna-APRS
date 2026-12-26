@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #pragma once
 #include <Arduino.h>
+#include "channel.h"
 
 namespace Radio {
 // Bandas que puede usar el chip detectado
@@ -18,8 +19,12 @@ uint8_t bands();             // BAND_SUB | BAND_2G4
 // escucha en su banda por defecto y no transmite nunca.
 bool bandOk();
 
-// Transmite (con escucha previa / CAD) y vuelve a RX. Bloqueante.
-bool send(const String& payload);
+// Transmite y vuelve a RX (bloqueante mientras sale). Con el canal ocupado no transmite ni
+// corta lo que esté entrando: devuelve Busy y hay que volver a intentarlo tras backoffMs().
+enum class Tx : uint8_t { Sent, Busy, Error };
+Tx send(const String& payload, TxWait::Act act = TxWait::Act::Listen);
+bool receiving();            // entrando un paquete ahora mismo, o ya recibido y sin leer
+uint32_t backoffMs(bool urgent = false);  // espera al azar, según lo que dura un símbolo
 // true si hay paquete; lo copia en `out` (sin tocar el prefijo)
 bool receive(String& out, float& rssi, float& snr);
 int8_t maxPower();           // de la banda en uso (con el tope del PA del SX1280 si aplica)

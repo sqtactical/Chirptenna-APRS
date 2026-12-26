@@ -418,10 +418,57 @@ static bool trySX1280() {
 }
 #endif
 
+static RxWatch watch;
+static const RadioLibIrqFlags_t IRQ_STAGES =
+    (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED) | (1UL << RADIOLIB_IRQ_HEADER_VALID) | (1UL << RADIOLIB_IRQ_HEADER_ERR);
+
 static void startRx() {
   if (!phy) return;
   irqFlag = false;
-  phy->startReceive();
+  watch.reset();
+  // Como startReceive() sin argumentos, pero apuntando además el preámbulo (ver receiving()).
+  // El pin de interrupción sigue saltando solo con el paquete completo.
+  const RadioLibIrqFlags_t flags = RADIOLIB_IRQ_RX_DEFAULT_FLAGS | (1UL << RADIOLIB_IRQ_PREAMBLE_DETECTED);
+  switch (kind) {
+    case Kind::SX126x: phy->startReceive(RADIOLIB_SX126X_RX_TIMEOUT_INF, flags); break;
+    case Kind::LR11x0: phy->startReceive(RADIOLIB_LR11X0_RX_TIMEOUT_INF, flags); break;
+    case Kind::LR2021: phy->startReceive(RADIOLIB_LR2021_RX_TIMEOUT_INF, flags); break;
+    case Kind::SX128x: phy->startReceive(RADIOLIB_SX128X_RX_TIMEOUT_INF, flags); break;
+    default: phy->startReceive(); break;  // el SX127x no tiene aviso de preámbulo en LoRa
+  }
+}
+
+static float symbolMs() { return (float)(1UL << cfg.radio.sf) / cfg.radio.bw; }
+
+uint32_t backoffMs(bool urgent) {
+  return 10 + (uint32_t)((urgent ? 5 + random(15) : 10 + random(50)) * symbolMs());
+}
+
+bool receiving() {
+  if (!phy) return false;
+  if (irqFlag) return true;  // completo y sin leer: transmitir ahora lo borraría
+  uint8_t s = RxWatch::IDLE;
+#if defined(USE_RF95)
+  if (kind == Kind::SX127x) {
+    // Estado del receptor en este instante: bit 3 cabecera válida, bit 1 enganchado a una señal
+    uint8_t m = sx127x->getModemStatus();
+    s = (m & 0x08) ? RxWatch::HEADER : (m & 0x02) ? RxWatch::PREAMBLE : RxWatch::IDLE;
+  } else
+#endif
+  {
+    uint32_t f = phy->getIrqFlags();
+    auto has = [&](RadioLibIrqType_t t) { return (f & phy->getIrqMapped(1UL << t)) != 0; };
+    if (has(RADIOLIB_IRQ_RX_DONE)) return true;
+    if (has(RADIOLIB_IRQ_HEADER_ERR)) phy->clearIrq(IRQ_STAGES);  // cabecera rota: no llegará
+    else if (has(RADIOLIB_IRQ_HEADER_VALID)) s = RxWatch::HEADER;
+    else if (has(RADIOLIB_IRQ_PREAMBLE_DETECTED)) s = RxWatch::PREAMBLE;
+  }
+  // Del preámbulo a la cabecera: lo que queda de preámbulo, los 8 símbolos de la cabecera y margen
+  uint32_t preMs = 20 + (uint32_t)((cfg.radio.preamble + 20) * symbolMs());
+  bool rx = watch.step(s, millis(), preMs, 50 + Airtime::loraMs(255));
+  // Aviso caducado: se borra para poder ver el siguiente (en el SX127x se borra solo)
+  if (watch.stale && kind != Kind::SX127x) phy->clearIrq(IRQ_STAGES);
+  return rx;
 }
 
 bool begin() {
@@ -619,23 +666,37 @@ void sleep() {
 #endif
 }
 
-bool send(const String& payload) {
-  if (!phy || !bandIsOk) return false;  // nunca en una banda distinta de la configurada
-  String frame = String(LORA_APRS_PREFIX) + payload;
-  // Escucha antes de hablar: hasta ~3 s esperando canal libre
-  for (int i = 0; i < 10; ++i) {
-    if (phy->scanChannel() == RADIOLIB_CHANNEL_FREE) break;
-    delay(150 + random(150));
+Tx send(const String& payload, TxWait::Act act) {
+  if (!phy || !bandIsOk) return Tx::Error;  // nunca en una banda distinta de la configurada
+  // Escucha antes de hablar. Primero sin tocar la radio, porque la escucha (CAD) corta lo que
+  // se esté recibiendo; solo si no entra nada se hace, para oír lo que acaba de empezar.
+  if (act != TxWait::Act::Now && receiving()) return Tx::Busy;
+  if (act == TxWait::Act::Listen) {
+    int cad = phy->scanChannel();
+    if (cad == RADIOLIB_LORA_DETECTED || cad == RADIOLIB_PREAMBLE_DETECTED) {
+      startRx();  // a recibirlo
+      return Tx::Busy;
+    }
   }
+  String frame = String(LORA_APRS_PREFIX) + payload;
   uint32_t t0 = millis();
   int st = phy->transmit((uint8_t*)frame.c_str(), frame.length());
   if (st == RADIOLIB_ERR_NONE) Airtime::addTx(millis() - t0);  // transmit() espera al final del envío
   startRx();
-  return st == RADIOLIB_ERR_NONE;
+  return st == RADIOLIB_ERR_NONE ? Tx::Sent : Tx::Error;
 }
 
 bool receive(String& out, float& rssi, float& snr) {
-  if (!phy || !irqFlag) return false;
+  if (!phy) return false;
+  if (!irqFlag) {
+    // Se mira a menudo, aunque no haya nada que enviar, para saber cuándo empezó cada aviso
+    static uint32_t last = 0;
+    if (millis() - last >= 20) {
+      last = millis();
+      receiving();
+    }
+    return false;
+  }
   irqFlag = false;
   size_t len = phy->getPacketLength();
   if (len == 0 || len > 255) {

@@ -963,6 +963,10 @@ diferencia. Andando, bici y coche se separan con las mismas velocidades que el s
 digi \emph{fill-in}: repite \texttt{WIDE1-1}, que es lo que piden los trackers. Descarta duplicados para
 no saturar el canal. Necesita una posición: la del GPS, o latitud y longitud puestas a mano.}
 
+Antes de transmitir, en cualquier modo, el equipo escucha: si está entrando un paquete, lo recibe entero
+y envía lo suyo después. Mientras espera, la pantalla dice \emph{Canal ocupado: espera} si has pedido tú
+la baliza. Lo que un digi no consigue repetir a tiempo, porque el canal sigue ocupado, se descarta.
+
 \begin{consejo}
 Un digi rinde más con la antena en alto y despejada que con más potencia. Un tejado con una vertical
 sencilla gana a 22~dBm en una ventana.
@@ -1362,7 +1366,8 @@ Versión & Fecha & Cambios \\ \midrule
 0.2.7 & diciembre 2026 & La configuración se guarda bien aunque todos los textos sean muy largos. \\
 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte de
-  corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El nombre Bluetooth lleva el indicativo. \\ \bottomrule
+  corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El nombre Bluetooth lleva el indicativo.
+  Si está entrando un paquete, espera a que acabe antes de transmitir. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

@@ -794,11 +794,18 @@ static void replySelect() {
   flash(ok ? TR("ENVIADO", "SENT") : TR("SIN ENVIAR", "NOT SENT"), ok ? String(replyTo) : TR("Solo RX, batería o radio", "RX only, battery or radio"));
 }
 
+static void flashBeacon() {
+  bool ok = App::beaconNow();
+  flash(TR("BALIZA", "BEACON"), !ok ? TR("Sin posición o TX", "No position or TX")
+                                : App::txWaiting() ? TR("Canal ocupado: espera", "Channel busy: waiting")
+                                                   : TR("Enviada", "Sent"));
+}
+
 static void menuSelect() {
   switch (menuSel) {
     case M_BEACON:
       inMenu = false;
-      flash(TR("BALIZA", "BEACON"), App::beaconNow() ? TR("Enviada", "Sent") : TR("Sin posición o TX", "No position or TX"));
+      flashBeacon();
       break;
     case M_REPLY:
       if (st.msgN) openReply(st.msgs[0].from);
@@ -2157,7 +2164,7 @@ void onShortPress() {
 
 void onDoublePress() {
   if (consumeWake() || inMenu) return;
-  flash(TR("BALIZA", "BEACON"), App::beaconNow() ? TR("Enviada", "Sent") : TR("Sin posición o TX", "No position or TX"));
+  flashBeacon();
 }
 
 void onLongPress() {

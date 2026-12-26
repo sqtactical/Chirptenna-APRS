@@ -413,7 +413,8 @@ ESP32 0.2.7 & diciembre 2026 & Al guardar la configuración por USB ya no se pue
 ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte
   de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
-  T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo. \\ \bottomrule"""
+  T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo.
+  Si está entrando un paquete, espera a que acabe antes de transmitir. \\ \bottomrule"""
 
 # ================================================================== English
 EN = {}
@@ -769,7 +770,8 @@ ESP32 0.2.7 & December 2026 & Saving the settings over USB can no longer lose pa
 ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
-  T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign. \\ \bottomrule"""
+  T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
+  If a packet is coming in, it waits for it to end before transmitting. \\ \bottomrule"""
 
 
 def generar(origen, destino, lang, txt, reps, hist):

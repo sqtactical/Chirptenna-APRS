@@ -969,6 +969,10 @@ from 7~km/h and car from 30). All of it can be changed in \emph{Advanced mode}.
 so as not to flood the channel. It needs a position: the GPS one, or latitude and longitude entered
 by hand.}
 
+Before transmitting, in any mode, the device listens: if a packet is coming in, it receives it in full
+and sends its own afterwards. While it waits, the display says \emph{Channel busy: waiting} if you asked
+for the beacon yourself. Whatever a digi can't repeat in time because the channel stays busy is dropped.
+
 \begin{consejo}
 A digi gains more from a high, clear antenna than from more power. A simple vertical on a roof beats
 22~dBm in a window.
@@ -1372,7 +1376,8 @@ Version & Date & Changes \\ \midrule
 0.2.7 & December 2026 & Settings are saved correctly even when every text is very long. \\
 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with the
   second everything sleeps until it recovers. Second copy of the settings, in case the power fails while
-  saving. SOS turns on the GPS if it was in power saving. The Bluetooth name shows the callsign. \\ \bottomrule
+  saving. SOS turns on the GPS if it was in power saving. The Bluetooth name shows the callsign.
+  If a packet is coming in, it waits for it to end before transmitting. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

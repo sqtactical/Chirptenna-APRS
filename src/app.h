@@ -13,6 +13,7 @@ void cycleMode();                              // Tracker -> Digi -> Tracker+Dig
 bool beaconNow();
 bool sendMessage(const String& to, const String& text);
 bool sendRaw(const String& tnc2);
+bool txWaiting();        // algo propio espera a que el canal quede libre
 void onConfigChanged(bool radioChanged);
 void toggleGps();        // 3 pulsaciones: GPS on/off (solo si está activado en la config)
 void sosArm();           // 5 pulsaciones: cuenta atrás de 5 s y baliza de emergencia Mic-E
