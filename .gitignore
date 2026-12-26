@@ -5,5 +5,7 @@ variants/*
 boards/*
 # ...menos las PM-nRF54L15, que no están en Meshtastic
 !variants/promicro_nrf54l15/
+!variants/promicro_nrf54lm20a/
 !boards/promicro_nrf54l15.json
+!boards/promicro_nrf54lm20a.json
 docs/firmware/

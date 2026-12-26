@@ -9,7 +9,7 @@
 | Rev C.2, C.2-NC y MaxMicro C.2 (STM32C071) | `promicro_nrf54l15_stm32c071` |
 | Rev G, con LR2021 | `promicro_nrf54l15_e80` |
 
-Las rev E y F (nRF54LM20A) no están: su soporte de Arduino sigue en ramas de terceros.
+Las rev E y F (nRF54LM20A) están en [`promicro_nrf54lm20a`](../promicro_nrf54lm20a/README.md).
 
 ## Compilar y grabar
 
@@ -25,7 +25,7 @@ también la configuración. El botón de actualizar de la web todavía no conoce
 
 - No tiene USB: la web se conecta por el puerto serie del chip USB, a 115200, o por Bluetooth.
 - El GPS va por la UARTE22 (`SerialGPS`), porque `Serial1` es la consola.
-- La copia de la configuración está en la página `0x14E000`, que el cargador reserva y nadie usa.
+- La configuración se guarda en un fichero nuevo que luego sustituye al viejo de una vez. La copia está en la página `0x14E000`, que el cargador reserva y nadie usa.
 - No sabe si hay USB conectado, así que con batería baja se duerme aunque lo esté.
 - El LR2021 usa la tabla de potencia de RadioLib, no la de `pa_table.h` de Meshtastic.
 

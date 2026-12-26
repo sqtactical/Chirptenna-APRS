@@ -146,7 +146,7 @@
 #define GPS_BAUDRATE 9600
 #endif
 
-// Puerto serie del GPS. En el nRF54L15 el Serial1 es la consola (no tiene USB)
+// Puerto serie del GPS. En el nRF54L15 (sin USB) el Serial1 es la consola
 #ifndef GPS_SERIAL_PORT
 #define GPS_SERIAL_PORT Serial1
 #endif

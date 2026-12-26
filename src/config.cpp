@@ -69,6 +69,19 @@ void fsFormat() {
 }
 #else
 bool fsBegin() { return InternalFS.begin(); }
+#if defined(CHIRP_NRF54)
+// Su núcleo trae LittleFS v2, que renombra de una vez: si se corta la corriente queda entero el
+// fichero viejo o el nuevo
+bool fsWrite(const char* name, const String& data) {
+  String tmp = String(name) + ".new";
+  InternalFS.remove(tmp.c_str());
+  File f(InternalFS);
+  if (!f.open(tmp.c_str(), FILE_O_WRITE)) return false;
+  bool ok = f.write((const uint8_t*)data.c_str(), data.length()) == data.length();
+  f.close();
+  return ok && InternalFS.rename(tmp.c_str(), name);
+}
+#else
 bool fsWrite(const char* name, const String& data) {
   InternalFS.remove(name);
   File f(InternalFS);
@@ -77,6 +90,7 @@ bool fsWrite(const char* name, const String& data) {
   f.close();
   return true;
 }
+#endif
 bool fsRead(const char* name, String& data) {
   File f(InternalFS);
   if (!f.open(name, FILE_O_READ)) return false;

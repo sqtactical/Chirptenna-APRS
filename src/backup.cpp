@@ -47,7 +47,12 @@ void erase() {
   p.end();
 }
 #else
-#if defined(CHIRP_NRF54)
+#if defined(CHIRP_NRF54_USB)
+// nRF54LM20A: LittleFS ocupa las 8 páginas reservadas y no hay sitio para la copia. Basta con
+// cómo escribe fsWrite() en los nRF54
+static const uint32_t PAGE = 0;
+static bool room() { return false; }
+#elif defined(CHIRP_NRF54)
 // La página que sobra entre LittleFS (7 páginas) y los ajustes del cargador, que reserva 8 para
 // datos y no las toca al actualizar. En el nRF54L15, la 0x14E000
 extern "C" uint32_t __flash_arduino_start[], __flash_arduino_end[];

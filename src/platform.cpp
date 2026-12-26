@@ -86,7 +86,7 @@ void powerOff(int pin, bool activeLow) {
 
 }  // namespace Platform
 
-#else  // nRF52840 y nRF54L15
+#else  // nRF52840 y nRF54L
 
 namespace Platform {
 
@@ -116,7 +116,7 @@ void reboot() {
 }
 
 void enterBootloader(bool serial) {
-#if defined(CHIRP_NRF54)
+#if defined(CHIRP_NRF54) && !defined(CHIRP_NRF54_USB)
   (void)serial;
   enterSerialDfu();  // el nRF54L15 no tiene USB: el bootloader solo va por el puerto serie
 #else
@@ -144,7 +144,10 @@ Wake wakeCause() {
 
 bool canWakeByPin(int pin) { return pin >= 0; }
 
-#if defined(CHIRP_NRF54)
+#if defined(CHIRP_NRF54_USB)
+// Estado del VREGUSB, que Nordic no documenta: bit 2 = hay VBUS. Lo leen así TinyUSB y Zephyr
+bool usbPowered() { return *(volatile uint32_t const*)((uintptr_t)NRF_VREGUSB + 0x400) & (1UL << 2); }
+#elif defined(CHIRP_NRF54)
 bool usbPowered() { return false; }  // sin USB propio: no puede saberlo
 #else
 bool usbPowered() { return NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk; }

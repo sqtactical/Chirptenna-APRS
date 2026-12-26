@@ -15,7 +15,7 @@ permisivas (MIT, BSD) o LGPL.
 |---|---|---|---|
 | [Meshtastic](https://github.com/meshtastic/firmware) | GPL-3.0 | `variant.h`, `variant.cpp` y `rfswitch.h` de cada placa, **sin modificar** (se descargan al compilar, de un commit fijo); definiciones de placa `boards/*.json` | `tools/fetch_meshtastic_variant.py` → `variants/`, `boards/` (no se guardan en el repo) |
 | Meshtastic | GPL-3.0 | Lógica de lectura de batería y curva OCV LiPo por defecto; nombres de las macros de placa (`PIN_GPS_EN`, `BATTERY_PIN`, `ADC_MULTIPLIER`, `USE_SX1262`…) | `src/battery.cpp`, `src/board.h` |
-| Meshtastic, [PM-nRF54L15](https://github.com/sqtactical/PM-nRF54L15) | GPL-3.0; MIT el cargador | Variante de las PM-nRF54L15 y su [cargador de arranque](https://github.com/meshtastic/nRF54_Bootloader) compilado (experimental) | `variants/promicro_nrf54l15/`, `boards/promicro_nrf54l15.json` |
+| Meshtastic, [PM-nRF54L15](https://github.com/sqtactical/PM-nRF54L15) | GPL-3.0; MIT el cargador | Variante de las PM-nRF54L15 y su [cargador de arranque](https://github.com/meshtastic/nRF54_Bootloader) compilado (experimental) | `variants/promicro_nrf54l15/`, `variants/promicro_nrf54lm20a/`, `boards/promicro_nrf54*.json` |
 | [Jentastic](https://github.com/derpyspike/jentastic) | AGPL-3.0 | Variantes de las placas con LR2021 (`rak3401_lr2021`, `nrf52_promicro_diy_nicerf_lr2021`), sin modificar | `variants/` (descargadas al compilar) |
 | Jentastic | AGPL-3.0 | Script del parche DIO7 de RadioLib para el PA de 2,4 GHz del NiceRF LR2021, **copiado sin cambios** | `tools/apply_radiolib_dio7_paen.py` |
 | Jentastic | AGPL-3.0 | Secuencia de arranque del LR2021 (IRQ por DIO, TCXO con reintento, XOSC en standby, tabla RF, ganancia RX), conmutadores de banda del LR11x0, ajustes del SX1280 (RXEN/TXEN, CRC) y potencias máximas por banda, **adaptados** de `src/mesh/LR20x0Interface.cpp`, `LR11x0Interface.cpp` y `SX128xInterface.cpp` | `src/radio.cpp`, `src/board.h` |
@@ -51,7 +51,7 @@ APRS) vienen de especificaciones públicas:
 | [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (Benoît Blanchon) | MIT |
 | Adafruit Unified Sensor, BME280, BMP280 y BME680 | BSD |
 | [Adafruit nRF52 Arduino](https://github.com/adafruit/Adafruit_nRF52_Arduino) (núcleo, Bluefruit, LittleFS, TinyUSB) | LGPL-2.1 / BSD / MIT según el componente |
-| [nRF54 Arduino](https://github.com/meshtastic/nRF54_Arduino) de Meshtastic, adaptado del de Adafruit (solo nRF54L15) | LGPL-2.1 / BSD / MIT según el componente |
+| [nRF54 Arduino](https://github.com/meshtastic/nRF54_Arduino) de Meshtastic, adaptado del de Adafruit (nRF54L15; para el nRF54LM20A, la rama de [cvaldess](https://github.com/cvaldess/nRF54_Arduino)) | LGPL-2.1 / BSD / MIT según el componente |
 | [uf2conv](https://github.com/microsoft/uf2) (Microsoft), solo en la CI para generar los `.uf2` | MIT |
 
 ## Firmwares precompilados
