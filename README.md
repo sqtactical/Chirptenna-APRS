@@ -21,7 +21,7 @@
 
 # Chirptenna LoRa APRS
 
-Firmware LoRa APRS para placas **nRF52840** y **ESP32 / ESP32-S3**, con el **mismo pinout que Meshtastic**: si tu
+Firmware LoRa APRS para **43 placas** con **nRF52840**, **ESP32** o **ESP32-S3**, con el **mismo pinout que Meshtastic**: si tu
 placa funciona con Meshtastic, lo normal es que sirva. Se instala y se configura desde una web, sin instalar programas, y tiene su propia
 app para Android.
 
@@ -29,7 +29,7 @@ app para Android.
 - 💬 **Mensajes con acuse**, desde la app, la web o el teclado del T-Deck y el Pager, y respuestas rápidas con el botón.
 - 🆘 **SOS con cinco pulsaciones**: baliza de emergencia que los digis Chirptenna repiten y que hace sonar las apps que la oyen.
 - 🌐 **iGate en las ESP32**, a la vez que hace de tracker o de digi, con TNC por WiFi y API HTTP.
-- 📱 **TNC KISS** por Bluetooth y USB para aprs.fi, PocketPacket y APRSdroid.
+- 📱 **TNC KISS** por Bluetooth, USB y WiFi (ESP32) para aprs.fi, PocketPacket y APRSdroid.
 - 🔋 **Pensado para dejarlo solo**: GPS en ahorro, protección de batería para equipos solares, telemetría y sensores meteo.
 - 🔒 **Sin indicativo no transmite**: de fábrica solo escucha.
 
@@ -84,6 +84,13 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 2. **Pon tu indicativo** en *Configurar*, elige el modo y guarda.
 3. **Conecta la app** y sal a la calle.
 
+> [!TIP]
+> Cuando hay una **beta** más nueva que la versión estable, el instalador la ofrece en *Versión del firmware*. La
+> configuración se conserva y puedes volver a la estable cuando quieras.
+>
+> Para configurar por Bluetooth desde el navegador, el equipo no puede estar conectado a la vez a la app: solo admite una
+> conexión. En iPhone, Safari no tiene Bluetooth web; usa el navegador [Bluefy](https://apps.apple.com/app/id1492822055).
+
 > [!IMPORTANT]
 > Para transmitir en APRS hace falta licencia de radioaficionado. Sin indicativo válido el equipo solo escucha; lo único que
 > puede salir es el SOS, y se puede desactivar.
@@ -119,7 +126,7 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 | Cambio de modo | Web, comando `mode`, menú de la pantalla o **4 pulsaciones** del botón (Tracker → Digi → Tracker+Digi → Solo RX) |
 | GPS | TinyGPSPlus por `Serial1`, control del MOSFET/pin de alimentación (`PIN_GPS_EN`, `GPS_EN_ACTIVE`, `PIN_GPS_STANDBY`). Cuatro modos: encendido (apagable con 3 pulsaciones o el menú), ahorro (solo para cada baliza), **siempre encendido** (solo desde la web, para placas o módulos sin forma de apagarlo) y sin GPS. Las placas sin `PIN_GPS_EN` ni `PIN_GPS_STANDBY` lo tratan siempre como «siempre encendido» |
 | Batería | Mismas macros que Meshtastic (`BATTERY_PIN`, `ADC_MULTIPLIER`, `AREF_VOLTAGE`, `ADC_CTRL`) y curva OCV LiPo. Multiplicador ajustable, con botón «Calibrar» en la web: le das lo que marca un polímetro y calcula el valor. **Protección de batería baja** opcional con histéresis (de fábrica: deja de transmitir por debajo de 3,2 V y vuelve por encima de 3,4 V, para equipos solares); sigue escuchando y el SOS sale igual |
-| TNC KISS por BLE | Servicio BLE-KISS estándar (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, APRSdroid de NA7Q… usan el equipo como módem (ver [Apps compatibles](#apps-compatibles)). Lo que envía la app respeta el bloqueo de TX y la protección de batería. El APRSdroid oficial no sirve por Bluetooth (solo Bluetooth clásico): usa el KISS por USB |
+| TNC KISS por BLE | Servicio BLE-KISS estándar (UUID `00000001-ba2a-46c9-ae49-01b0961f68bb`): aprs.fi (iOS/Android), PocketPacket, APRSdroid de NA7Q… usan el equipo como módem (ver [Apps compatibles](#apps-compatibles)). Lo que envía la app respeta el bloqueo de TX y la protección de batería. El APRSdroid oficial solo habla Bluetooth clásico: sirve con las placas de ESP32 original; con las demás, usa el KISS por USB |
 | TNC KISS por USB | Para el APRSdroid oficial o aprs.fi de Android con cable OTG (protocolo KISS, conexión USB). Opción `usb.kiss`: el USB arranca en KISS; una línea JSON (la web) lo devuelve a JSON hasta reiniciar y un FEND (`0xC0`) lo pasa a KISS. En KISS no sale JSON por USB |
 | Sensores I2C | BME280, BMP280, BME680 (autodetección en 0x76 y 0x77). Telemetría en el comentario o baliza meteo (`_`) en modo digi |
 | Telemetría del digi | Opcional (`digi.telem`, cada 30 min de fábrica, mínimo 10): `T#` estándar con batería, temperatura (sensor o chip), paquetes oídos y repetidos y uso del canal, más `PARM`/`UNIT`/`EQNS`/`BITS` al empezar y cada 6. aprs.fi lo dibuja en gráficas |
@@ -131,7 +138,7 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 | Teclado (T-Deck y Pager) | Mensajes escritos desde el equipo: la página de mensajes es una conversación, con el estado de cada mensaje propio (enviando, recibido, rechazado, sin acuse). B: baliza, M: mensajes, Intro: menú; bola o rueda para pasar de página (`src/keys.cpp`) |
 | Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |
 | Extras | Mensajes APRS desde la web, monitor de paquetes en vivo, exportar e importar la configuración |
-| ESP32 (en desarrollo) | Placas comerciales de Meshtastic con OLED, e-ink o pantalla a color: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, Heltec Wireless Paper (e-ink), Heltec Wireless Tracker V1.1 y V2, Vision Master T190, LilyGO T-Deck y T-LoRa Pager (a color), ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
+| Placas ESP32 | Placas comerciales de Meshtastic con OLED, e-ink o pantalla a color: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, Heltec Wireless Paper (e-ink), Heltec Wireless Tracker V1.1 y V2, Vision Master T190, LilyGO T-Deck y T-LoRa Pager (a color), ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
 | Bluetooth clásico (ESP32 original) | En las placas de ESP32 original (no S3), además del Bluetooth LE, TNC KISS por Bluetooth clásico (SPP): el APRSdroid oficial y casi cualquier app de Android. Usa Bluedroid (entorno `esp32_classic_base`); las S3 siguen con NimBLE |
 | iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
 | Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave opcional `X-API-Key`): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
@@ -142,12 +149,12 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 
 | Sistema | App | Conexión | Notas |
 |---|---|---|---|
-| Android (Chrome) | [App de Chirptenna](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth | La nuestra, una web instalable (PWA): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Usa el protocolo JSON del equipo, no KISS. Ábrela en Chrome y «Añadir a pantalla de inicio», o instala el APK (ver más abajo), que sigue escuchando con la pantalla apagada. En desarrollo |
+| Android | [App de Chirptenna](https://sqtactical.github.io/Chirptenna-APRS/app/) | Bluetooth; WiFi con el APK | La nuestra, una web instalable (PWA): chat con acuses, canal General (boletines), mapa con colas, estaciones oídas, paquetes en crudo, aviso de SOS con sirena y configuración rápida. Usa el protocolo JSON del equipo, no KISS. Ábrela en Chrome y «Añadir a pantalla de inicio», o instala el APK (ver más abajo), que sigue escuchando con la pantalla apagada. En español y en inglés |
 | iPhone / iPad | [aprs.fi](https://apps.apple.com/app/id922155038) | Bluetooth | La más probada con TNC BLE-KISS |
 | iPhone / iPad | [PocketPacket](https://apps.apple.com/app/id336500866) | Bluetooth | De pago |
 | Android | [aprs.fi](https://play.google.com/store/apps/details?id=fi.aprs.android) | Bluetooth o USB (OTG) | Android 11 o posterior, con Google Play |
 | Android | [APRSdroid de NA7Q](https://github.com/na7q/aprsdroid) | Bluetooth | Versión modificada de APRSdroid con Bluetooth LE (APK en su repositorio; desinstala antes el oficial). En desarrollo |
-| Android | [APRSdroid oficial](https://play.google.com/store/apps/details?id=org.aprsdroid.app) | Solo USB (OTG) | Por Bluetooth solo habla Bluetooth clásico, que estas placas no tienen. Protocolo KISS, conexión USB |
+| Android | [APRSdroid oficial](https://play.google.com/store/apps/details?id=org.aprsdroid.app) | USB (OTG); Bluetooth en las ESP32 originales | Solo habla Bluetooth clásico, que tienen las placas de ESP32 original (T-Beam, Heltec V1 y V2, T3…) y no las nRF52840 ni las ESP32-S3. Por USB: protocolo KISS, conexión USB |
 
 El Bluetooth es el servicio estándar BLE-KISS, el mismo que usan los trackers nRF52840 de CA2RXU, así que cualquier app que funcione con ellos debería funcionar con Chirptenna. En el equipo, deja marcada «TNC KISS por Bluetooth» (viene así de fábrica); para USB, marca «TNC KISS por USB».
 
@@ -359,11 +366,18 @@ Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
   con módulos sin amplificador (p. ej. E28-2G4M12S, hasta 13 dBm).
 - **Potencia**: admite dBm negativos hasta el mínimo de cada chip (SX126x −9, LR1121 −17 / −18 a
   2,4 GHz, LR2021 −9 / −19, SX1280 −18; SX127x desde +2 por la salida PA_BOOST).
-- **Tocall**: se usa `APZCHT` (experimental). Para una versión pública, pide uno propio en
-  [aprsorg/aprs-deviceid](https://github.com/aprsorg/aprs-deviceid).
+- **Tocall**: se usa `APZCHT` (experimental) mientras se asigna uno propio, ya
+  [solicitado en aprs-deviceid](https://github.com/aprsorg/aprs-deviceid/issues/457).
+- **nRF54L15 y nRF54LM20A** ([PM-nRF54L15](https://github.com/sqtactical/PM-nRF54L15)): soporte experimental en la rama
+  [`nrf54`](https://github.com/sqtactical/Chirptenna-APRS/tree/nrf54). Compila, pero no se ha probado en placa ni está
+  en el instalador.
 - **XIAO nRF52840**: de momento no compila. Su variante necesita el linker script y las cabeceras
   de SoftDevice S140 v7 que Meshtastic lleva en `src/platform/nrf52/`.
 - Pantallas a color: aún no se han probado en placa. Si la imagen sale girada o desplazada, o con el rojo y el azul cambiados, se ajusta por placa en `src/gfx_tft.cpp`.
+
+## Agradecimientos
+
+A **EA5WA** y **EA5KGJ**, por ayudar a probar Chirptenna APRS.
 
 ## Licencia
 
