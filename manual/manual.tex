@@ -319,7 +319,7 @@ flashear su \texttt{.uf2} de la misma forma.
 \capitulo{Primera configuración}{CONFIGURAR}
 
 \dice{portatil}{Conecta la placa por USB, abre la web y pulsa \boton{Conectar USB} (o
-\boton{Conectar Bluetooth}: el equipo se anuncia como \emph{Chirptenna…}). Arriba a la derecha pasará a
+\boton{Conectar Bluetooth}: el equipo se anuncia como \emph{Chirptenna APRS-XXXX} y, cuando ya tiene indicativo, como \emph{EA1ABC-7 Chirptenna}). Arriba a la derecha pasará a
 poner \emph{Conectado}, y la web lee la configuración del equipo.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web/web-config}\end{center}
@@ -342,7 +342,8 @@ cambia (y se acuerda para la próxima vez). Por defecto sale en el idioma del na
 
 \subsection{Tu estación}
 \begin{itemize}
-  \item \textbf{Indicativo}: el tuyo, sin SSID (por ejemplo \texttt{EA1ABC}). Sin él, solo escucha.
+  \item \textbf{Indicativo}: el tuyo, sin SSID (por ejemplo \texttt{EA1ABC}). Sin él, solo escucha. Con el SSID
+        forma también el nombre Bluetooth del equipo, que cambia al reiniciarlo.
   \item \textbf{SSID}: el número tras el guion, que dice qué tipo de estación es. La lista lleva una
         pista: \texttt{-7} portátil, \texttt{-9} coche, \texttt{-10} digi, \texttt{-13} meteo…
   \item \textbf{¿Qué quieres que haga?}: Tracker, Digipeater, Tracker + Digi o Solo escucha
@@ -436,7 +437,7 @@ limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ej
 \textbf{TNC KISS por Bluetooth} (marcado de fábrica): el equipo hace de módem para apps del móvil que
 siguen el estándar \emph{BLE-KISS}, como \textbf{aprs.fi} (iPhone y Android), PocketPacket o el APRSdroid de NA7Q.
 La app ve el mapa con lo que oye el equipo y envía por su radio tus balizas y mensajes. En la app,
-busca un TNC Bluetooth y elige el \emph{Chirptenna…}. Se aplica al reiniciar el equipo.
+busca un TNC Bluetooth y elige el de tu indicativo (\emph{EA1ABC-7 Chirptenna}). Se aplica al reiniciar el equipo.
 
 \begin{nota}
 \textbf{El APRSdroid oficial no sirve por Bluetooth}: solo habla con TNC por Bluetooth clásico, y
@@ -1134,7 +1135,7 @@ La app está en español y en inglés, y cambia a menudo. Si encuentras un fallo
         permite instalar desde esa fuente. Hace falta Android 8 o posterior con Bluetooth LE.
   \item Al abrirla, da permiso para \textbf{dispositivos cercanos} y \textbf{notificaciones}. Sin
         notificaciones no hay aviso de SOS con el móvil bloqueado.
-  \item Pulsa \boton{Conectar} (arriba a la derecha) y elige tu \emph{Chirptenna APRS-XXXX}. Desde
+  \item Pulsa \boton{Conectar} (arriba a la derecha) y elige el equipo con tu indicativo (\emph{EA1ABC-7 Chirptenna}). Desde
         entonces se conecta sola. No hace falta tener marcada \web{TNC KISS por Bluetooth}.
 \end{enumerate}
 Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.
@@ -1361,7 +1362,7 @@ Versión & Fecha & Cambios \\ \midrule
 0.2.7 & diciembre 2026 & La configuración se guarda bien aunque todos los textos sean muy largos. \\
 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte de
-  corriente al guardar. El SOS enciende el GPS si estaba en ahorro. \\ \bottomrule
+  corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El nombre Bluetooth lleva el indicativo. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

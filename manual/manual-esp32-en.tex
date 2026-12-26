@@ -326,7 +326,7 @@ kept; to go back, flash Meshtastic with its own web installer.
 \capitulo{First configuration}{CONFIGURE}
 
 \dice{portatil}{Connect the board over USB, open the web page and press \boton{Connect USB} (or
-\boton{Connect Bluetooth}: the device advertises itself as \emph{Chirptenna…}). The top right will
+\boton{Connect Bluetooth}: the device advertises itself as \emph{Chirptenna APRS-XXXX} and, once it has a callsign, as \emph{EA1ABC-7 Chirptenna}). The top right will
 change to \emph{Connected}, and the web page reads the device's settings.}
 
 \begin{center}\includegraphics[width=0.6\linewidth]{web-en/web-config}\end{center}
@@ -349,7 +349,8 @@ button, switches it (and remembers it for next time). By default it uses the bro
 
 \subsection{Your station}
 \begin{itemize}
-  \item \textbf{Callsign}: yours, without SSID (for example \texttt{EA1ABC}). Without it, it only listens.
+  \item \textbf{Callsign}: yours, without SSID (for example \texttt{EA1ABC}). Without it, it only listens. With
+        the SSID it also makes up the device's Bluetooth name, which changes when you restart it.
   \item \textbf{SSID}: the number after the dash, which says what kind of station it is. The list
         includes a hint: \texttt{-7} handheld, \texttt{-9} car, \texttt{-10} digi, \texttt{-13} weather…
   \item \textbf{What should it do?}: Tracker, Digipeater, Tracker + Digi or Listen only
@@ -443,7 +444,7 @@ by itself. Untick it \emph{only} if your module has no amplifier (for example E2
 \textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
 follow the \emph{BLE-KISS} standard, such as \textbf{aprs.fi} (iPhone and Android), PocketPacket or
 NA7Q's APRSdroid. The app shows the map with what the device hears and sends your beacons and messages
-through its radio. In the app, look for a Bluetooth TNC and choose the \emph{Chirptenna…} one. Takes
+through its radio. In the app, look for a Bluetooth TNC and choose the one with your callsign (\emph{EA1ABC-7 Chirptenna}). Takes
 effect after restarting the device.
 
 \begin{nota}
@@ -464,11 +465,11 @@ but until then it doesn't get what the device hears.
 \subsubsection*{Classic Bluetooth (original ESP32)}
 On original ESP32 boards, with \web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over
 \textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name
-\emph{Chirptenna…}. That's how the \textbf{official APRSdroid} and almost any Android APRS app work:
+\emph{EA1ABC-7 Chirptenna}. That's how the \textbf{official APRSdroid} and almost any Android APRS app work:
 \begin{enumerate}
-  \item On the phone, \emph{Settings → Bluetooth}: pair the \emph{Chirptenna…} (no PIN).
+  \item On the phone, \emph{Settings → Bluetooth}: pair the \emph{EA1ABC-7 Chirptenna} (no PIN).
   \item In APRSdroid, \emph{Preferences → Connection}: \emph{KISS} protocol, \emph{Bluetooth SPP}
-        connection, and pick the \emph{Chirptenna…}.
+        connection, and pick the \emph{EA1ABC-7 Chirptenna}.
 \end{enumerate}
 Bluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.
 What the app sends follows the same rules as with BLE-KISS.
@@ -1328,7 +1329,7 @@ The app is in English and Spanish, and changes often. If you find a bug, open an
         Play): allow installing from that source. It needs Android 8 or later with Bluetooth LE.
   \item When you open it, allow \textbf{nearby devices} and \textbf{notifications}. Without
         notifications there's no SOS alert with the phone locked.
-  \item Tap \boton{Connect} (top right) and pick your \emph{Chirptenna APRS-XXXX}. From then on it
+  \item Tap \boton{Connect} (top right) and pick the device with your callsign (\emph{EA1ABC-7 Chirptenna}). From then on it
         connects by itself. \web{KISS TNC over Bluetooth} does not need to be ticked.
 \end{enumerate}
 With these boards it also connects \textbf{over WiFi}: section "The Android app over WiFi" in chapter~\ref{sec:red}.
@@ -1559,7 +1560,7 @@ ESP32 0.2.7 & December 2026 & Saving the settings over USB can no longer lose pa
 ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
-  T-LoRa Pager works out of the box: its speed is detected. \\ \bottomrule
+  T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

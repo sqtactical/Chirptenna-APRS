@@ -285,8 +285,11 @@ bool bleConnected() { return cfg.ble.enabled && Ble::connected(); }
 void begin() {
   usbKiss = cfg.usb.kiss;
   if (!cfg.ble.enabled) return;
-  char name[28];
-  snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X", (unsigned)(Platform::chipId() & 0xFFFF));
+  // Nombre Bluetooth: el indicativo, para distinguir los equipos en la lista («EA1ABC-7
+  // Chirptenna»); sin indicativo, el número del chip. Caben 29 letras en el anuncio.
+  char name[30];
+  if (Aprs::callsignValid(cfg.callsign)) snprintf(name, sizeof(name), "%s Chirptenna", ConfigStore::myCall().c_str());
+  else snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X", (unsigned)(Platform::chipId() & 0xFFFF));
   Ble::begin(name, kissOn());
 }
 
