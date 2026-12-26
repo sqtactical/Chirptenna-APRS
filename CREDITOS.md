@@ -58,6 +58,10 @@ Los `.uf2` de [`firmware/`](firmware/) y de las *releases* se compilan a partir 
 de las versiones fijadas de arriba, así que su código fuente completo es el de este repositorio más el
 de esas bibliotecas y variantes (como exigen la GPL y la AGPL).
 
+## Pruebas
+
+Gracias a **EA5WA** y **EA5KGJ** por ayudar a probar Chirptenna APRS.
+
 ## Logo y nombre
 
 El grillo y la marca «Chirptenna» son de la familia de proyectos Chirptenna (sqtactical).
