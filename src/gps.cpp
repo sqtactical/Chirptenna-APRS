@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "board.h"
+#include "comms.h"
 #include "config.h"
+#include "lang.h"
 #include "peripherals.h"
 #include "pmu.h"
 #include <TinyGPSPlus.h>
@@ -17,6 +19,13 @@ namespace Gps {
 static TinyGPSPlus gps;
 static bool on = false;
 static bool seenNmea = false;
+
+// La velocidad de la configuración viene a 9600, pero hay placas con el GPS a otra (Heltec
+// Wireless Tracker, 115200; T-LoRa Pager, 38400). Mientras no llegue nada legible se alterna
+// entre la configurada y la de la placa.
+static const uint32_t BAUD_TRY_MS = 3000;
+static uint32_t baudNow = 0, baudSince = 0;
+static uint32_t cfgBaud() { return cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE; }
 
 #if defined(USE_XL9555) && defined(EXPANDS_GPS_EN)
 // T-LoRa Pager: el GPS se alimenta desde una salida del expansor XL9555 (I2C 0x20), que
@@ -38,6 +47,7 @@ static void expanderGps(bool p) {
 #endif
 
 void setPower(bool p) {
+  if (p && !on) baudSince = millis();
   on = p;
   Pmu::setGps(p);  // T-Beam: el GPS cuelga de un raíl del AXP
 #if defined(USE_XL9555) && defined(EXPANDS_GPS_EN)
@@ -67,11 +77,12 @@ void begin() {
   digitalWrite(PIN_GPS_RESET, !GPS_RESET_MODE);
 #endif
 #if defined(GPS_RX_PIN)
+  baudNow = cfgBaud();
 #if defined(CHIRP_ESP32)
-  Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
+  Serial1.begin(baudNow, SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
 #else
   Serial1.setPins(GPS_RX_PIN, GPS_TX_PIN);
-  Serial1.begin(cfg.gps.baud ? cfg.gps.baud : GPS_BAUDRATE);
+  Serial1.begin(baudNow);
 #endif
   setPower(cfg.gps.mode != 0);
 #else
@@ -83,8 +94,22 @@ void poll() {
 #if defined(GPS_RX_PIN)
   while (Serial1.available()) {
     char c = Serial1.read();
-    if (gps.encode(c)) seenNmea = true;
+    if (gps.encode(c) && !seenNmea) {  // frase NMEA entera y con su suma bien
+      seenNmea = true;
+      if (baudNow != cfgBaud()) Comms::log(String(TR("GPS detectado a ", "GPS detected at ")) + baudNow + TR(" baudios", " baud"));
+    }
   }
+  if (seenNmea || !on || millis() - baudSince < BAUD_TRY_MS) return;
+  baudSince = millis();
+  uint32_t next = baudNow == cfgBaud() ? GPS_BAUDRATE : cfgBaud();
+  if (next == baudNow) return;
+  baudNow = next;
+#if defined(CHIRP_ESP32)
+  Serial1.updateBaudRate(baudNow);
+#else
+  Serial1.end();
+  Serial1.begin(baudNow);
+#endif
 #endif
 }
 
