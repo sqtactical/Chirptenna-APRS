@@ -110,7 +110,8 @@
       <br>· <b>Direct:</b> signal bars with RSSI and SNR. The colour shows how much margin is left to decode it: good, fair, weak or marginal. If the device does not report the signal, it says <em>Direct</em>.
       <br>· <b>Through digis:</b> one dot per hop and the WIDE used: <em>W1-1</em>, <em>W2-1</em> (one WIDE2 hop), <em>W2-2</em> (two)… If the path does not make clear which one it was, only the number of hops. RSSI is not shown because it would be the last digi's.
       <br>· <b>Internet:</b> an iGate passed it on from APRS-IS.
-      <br>If it arrives both direct and repeated within a minute, it counts as direct.</td></tr>
+      <br>If it arrives both direct and repeated within a minute, it counts as direct.
+      <br>The <b>digi that repeats something to you</b> also gets its own row, as direct: the signal is its own. It says <em>repeats…</em> and, in brackets, how many times. It does not show up if it does not put its callsign in the path.</td></tr>
   <tr><td>Raw</td><td>The packets as they are, with filters and pause. <span class="chip rx">RX</span> is what was received, in blue, with the signal (dBm and SNR); <span class="chip tx">TX</span> is what was transmitted, in gold, with who sent it: the device, a message of yours, the app… <em>Log</em> shows notices from the app and the device.</td></tr>
   <tr><td>Config</td><td>The device's status (battery, GPS, channel, packets…), <span class="ui">Beacon now</span>, the quick settings (callsign, mode, comment, symbol, frequency, path, power…), the connection and the app's own settings: notifications, siren, reconnection, language, exporting or deleting data, and this guide. <em>More settings</em> opens the device's configuration web page.</td></tr>
 </table>

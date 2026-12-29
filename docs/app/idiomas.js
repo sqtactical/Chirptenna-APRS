@@ -111,6 +111,7 @@ window.CHIRP_I18N.en = {
   "Últimos": "Latest",
   "Todavía no has oído ninguna estación.": "You have not heard any stations yet.",
   "{0} paq.": "{0} pkts",
+  "repite a {0}": "repeats {0}",
   "Registro": "Log",
   "Filtrar": "Filter",
   "Filtrar paquetes": "Filter packets",
