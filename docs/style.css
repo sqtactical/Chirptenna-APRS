@@ -78,10 +78,12 @@ main { max-width: 980px; margin: 0 auto; padding: 0 20px 40px; }
 .grid .full { grid-column: 1 / -1; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
-input, select, button, .button { font: inherit; }
-input:not([type=checkbox]):not([type=radio]):not([type=range]), select {
+input, select, textarea, button, .button { font: inherit; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea {
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--ink); }
-input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+textarea { resize: vertical; text-transform: uppercase; }
+textarea::placeholder { text-transform: none; }
 
 button, .button { cursor: pointer; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--ink); text-decoration: none; display: inline-block; }

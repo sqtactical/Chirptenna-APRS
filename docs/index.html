@@ -290,6 +290,9 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         <label class="check"><input type="checkbox" name="digi.wideN"> Repetir WIDEn-N</label>
         <label>Máx. saltos n<input name="digi.maxHops" type="number" min="1" max="7"></label>
         <p class="hint wide">Los SOS se repiten siempre una vez, aunque el path venga agotado.</p>
+        <label class="full" id="digiBlock">Lista negra: no repetir a estas estaciones
+          <textarea name="digi.block" rows="3" spellcheck="false" autocapitalize="characters" placeholder="EA1ABC, EB2XYZ-7"></textarea></label>
+        <p class="hint full" id="digiBlockHint">Hasta 64 indicativos, separados por comas. Sin SSID vale para todos los del indicativo. Sus SOS sí se repiten.</p>
       </div>
       <div class="grid adv">
         <label>Ventana duplicados (s)<input name="digi.dupeSec" type="number"></label>
