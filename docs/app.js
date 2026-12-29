@@ -454,6 +454,7 @@ const form = {
       }
     };
     walk(c, '');
+    this.set('digi.block', (c.digi.block || '').split(',').join(', '));
     const mode = c.tx ? c.mode : 'rx';
     $(`[name="opmode"][value="${mode}"]`).checked = true;
     $('#trkSymbol').value = c.tracker.table + c.tracker.symbol;
@@ -495,6 +496,9 @@ const form = {
     // los firmwares anteriores a la 0.2.8 no tienen los dos escalones
     if (app.config?.battery?.steps === undefined) $('#lowSteps').hidden = true;
     for (const el of $$('[data-steps2]')) el.hidden = this.input('battery.steps').value !== '2';
+    // ni la lista negra del digi
+    const noBlock = !!app.config?.digi && app.config.digi.block === undefined;
+    $('#digiBlock').hidden = $('#digiBlockHint').hidden = noBlock;
   },
 
   collect() {
@@ -530,6 +534,12 @@ const form = {
     const c = this.collect();
     if (this.mode() === 'digi' && !c.digi.useGps && !c.digi.lat && !c.digi.lon)
       return alert(T('Un digipeater fijo necesita latitud y longitud (o activa «Posición del GPS»).'));
+    // lo mismo que acepta el equipo (blocklist.h): lo demás lo tiraría sin decir nada
+    const calls = (c.digi.block || '').toUpperCase().split(/[\s,;]+/).filter(Boolean);
+    const bad = calls.find((x) => x.length < 3 || x.length > 9 || !/^[A-Z0-9]+(-[A-Z0-9]+)?$/.test(x));
+    if (bad) return alert(T('En la lista negra, «{0}» no es un indicativo.', bad));
+    if (new Set(calls).size > 64) return alert(T('En la lista negra caben 64 estaciones como mucho.'));
+    c.digi.block = calls.join(',');
     if (c.battery.lowCut && !(c.battery.resumeV >= c.battery.lowV + 0.0999))
       return alert(T('El umbral para volver a transmitir tiene que ser al menos 0,1 V más alto que el de cortar.'));
     // con margen: 3.4 - 0.1 no da exactamente 3.3
