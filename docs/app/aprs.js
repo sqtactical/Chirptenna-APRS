@@ -187,16 +187,19 @@ const Aprs = (() => {
   // Por dónde ha llegado: { is, hops, digis, wide }. hops: digis que lo han repetido (0 = directo);
   // wide: los WIDE gastados ('W1-1', 'W2-2', 'W1-1 W2-1'), o '' si el camino no lo deja claro.
   // Todo lo que hay hasta el último '*' está usado (en TNC2 solo lo lleva el último salto).
+  // last: indicativo del digi que ha transmitido la copia oída, o '' si el camino no lo dice.
+  // Con pinta de indicativo: fuera alias como RELAY, TRACE o NOGATE
+  const CALL = /^[A-Z0-9]{1,3}\d[A-Z]{1,4}(-[A-Z0-9]{1,2})?$/i;
   function route(p) {
-    const r = { is: p.path.some((x) => /^qA/.test(x)), hops: 0, digis: [], wide: '' };
+    const r = { is: p.path.some((x) => /^qA/.test(x)), hops: 0, digis: [], wide: '', last: '' };
     const last = p.path.reduce((l, x, i) => (x.endsWith('*') ? i : l), -1);
     const wide = [];
     let sin = 0;  // digis todavía sin saber qué WIDE gastaron
     for (const x of p.path.slice(0, last + 1)) {
       const h = x.replace(/\*$/, ''), m = /^WIDE(\d)(?:-\d)?$/i.exec(h);
-      if (!m) { r.digis.push(h); r.hops++; sin++; continue; }
+      if (!m) { r.digis.push(h); r.hops++; sin++; r.last = CALL.test(h) ? h : ''; continue; }
       // WIDEn gastado del todo: es de los digis de delante. Sin ninguno, hubo uno que no se apuntó
-      if (!sin) { r.hops++; continue; }
+      if (!sin) { r.hops++; r.last = ''; continue; }
       const k = Math.min(sin, +m[1]);
       wide.push([m[1], k]);
       sin -= k;

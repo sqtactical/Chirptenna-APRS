@@ -6,7 +6,7 @@
 // KISS por Bluetooth LE (el servicio de aprs.fi) o TNC2 en texto por el Nordic UART.
 'use strict';
 
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.5.3';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -651,13 +651,15 @@ function onRx(pkt, rssi, snr) {
   // Con nuestro TOCALL es el eco de la baliza que montó la app: no es el GPS del equipo
   if (own && p.lat != null) tnc.ownPos(p.lat, p.lon, p.speed, p.table, p.sym, p.dest === TOCALL);
   if (own && p.lat != null && p.dest !== TOCALL) auto.mark(p);
+  const r = Aprs.route(p), via = Aprs.via(p);
+  const t = now();
+  // Lo repetido (también nuestras balizas) lo ha transmitido el último digi: se le oye a él
+  if (!r.is && r.last && r.last.toUpperCase() !== me && r.last !== (p.object || p.src)) onDigi(r.last, p.object || p.src, rssi, snr, t);
   if (mine) return;  // nuestra propia baliza (o repetida por un digi)
   const call = p.object || p.src;
   const s = station(call);
-  const t = now();
   // La misma baliza llega directa y repetida por los digis: durante un minuto vale el camino más
   // corto, con su señal (la de una copia repetida es la del último digi, no la de la estación)
-  const r = Aprs.route(p), via = Aprs.via(p);
   s.n++;
   s.last = t;
   const pasos = r.is ? Infinity : r.hops;
@@ -674,6 +676,18 @@ function onRx(pkt, rssi, snr) {
   if (p.type === 'status') s.status = p.comment;
   if (p.wx) s.wx = p.wx;
   if (p.emergency) { s.emergency = t; sos.onPacket(p, s, rssi, snr); }
+  map.update(s);
+  heard.dirty();
+  if (map.sel === call) map.sheet(call);
+  store.save();
+}
+
+// El digi como fila propia de «Oídos»: oído directo, con la señal de lo que ha repetido.
+// Lo que repite se cuenta aparte de lo que emite él (n)
+function onDigi(call, of, rssi, snr, t) {
+  const s = station(call);
+  s.rep = { n: (s.rep?.n || 0) + 1, of };
+  Object.assign(s, { last: t, via: '', hops: 0, wide: '', rssi, snr, viaT: t });
   map.update(s);
   heard.dirty();
   if (map.sel === call) map.sheet(call);
@@ -1354,6 +1368,7 @@ function distTxt(s) {
 // Cómo se oye una estación, en un solo hueco: la señal si llega directa; si no, los saltos.
 // Saltos de una estación guardada (las de antes de la 0.5.1 no los llevan: se cuentan los digis)
 const hopsOf = (s) => (s.via === 'IS' ? Infinity : s.via ? s.hops || s.via.split(',').length : 0);
+const repTxt = (s) => (s.rep ? T('repite a {0}', s.rep.of) + (s.rep.n > 1 ? ` (${s.rep.n})` : '') : '');
 const hopsTxt = (n) => (n === 1 ? T('1 salto') : T('{0} saltos', n));
 // Nivel de 0 a 3 por lo que le sobra al SNR sobre el mínimo que decodifica el SF (−20 dB en SF12)
 const SIG_LEVEL = [T('Al límite'), T('Floja'), T('Regular'), T('Buena')];
@@ -1381,6 +1396,7 @@ function howHeard(s) {
 const moving = (s) => (s.speed > 2) || s.track.length > 2;
 
 // ------------------------------------------------------------------ mapa
+const MY_TRAIL = '#c4007a';
 const map = {
   m: null, markers: {}, trails: {}, meDot: null, sel: null,
 
@@ -1443,10 +1459,17 @@ const map = {
     }
     const age = store.prefs.age * 1000;
     const pts = s.track.filter((p) => !age || now() - p[2] < age).map((p) => [p[0], p[1]]);
-    const tl = this.trails[s.call];
+    let tl = this.trails[s.call];
     if (store.prefs.trails && pts.length > 1) {
-      if (tl) tl.setLatLngs(pts);
-      else this.trails[s.call] = L.polyline(pts, { color: s.me ? '#e0b84f' : color(s.call).replace('40%', '55%'), weight: 4, opacity: .85, lineJoin: 'round' }).addTo(this.m);
+      if (tl) tl.eachLayer((l) => l.setLatLngs(pts));
+      else {
+        const line = (o) => L.polyline(pts, { lineJoin: 'round', interactive: false, ...o });
+        tl = this.trails[s.call] = L.featureGroup([
+          line({ color: '#fff', weight: s.me ? 9 : 7, opacity: .9 }),
+          line({ color: s.me ? MY_TRAIL : color(s.call).replace('40%', '45%'), weight: s.me ? 5 : 4 }),
+        ]).addTo(this.m);
+        this.trails[dev.myCall()]?.bringToFront();
+      }
     } else if (tl) { tl.remove(); delete this.trails[s.call]; }
   },
 
@@ -1458,7 +1481,7 @@ const map = {
     $('#sheetAvatar').innerHTML = avatar(call, 'sm');
     $('#sheetCall').textContent = s.me ? `${T('Yo')} · ${call}` : call;
     $('#sheetHow').innerHTML = s.me ? '' : howHeard(s);
-    $('#sheetSub').textContent = [s.object ? T('objeto de {0}', s.by) : '', hace(s.last), s.me ? '' : viaTxt(s.via)].filter(Boolean).join(' · ');
+    $('#sheetSub').textContent = [s.object ? T('objeto de {0}', s.by) : '', hace(s.last), s.me ? '' : viaTxt(s.via), repTxt(s)].filter(Boolean).join(' · ');
     const note = [s.comment, s.status && s.status !== s.comment ? s.status : ''].filter(Boolean).join(' · ');
     let wx = '';
     if (s.wx) {
@@ -1555,7 +1578,7 @@ const heard = {
         <span class="txt">
           <span class="ln"><b>${esc(s.call)}${isSos ? '<span class="tag">SOS</span>' : ''}</b><b class="t">${ago(s.last)}</b></span>
           <span class="ln"><span>${esc(info)}</span><span class="sub">${distTxt(s) || '—'}</span></span>
-          <span class="ln sub"><span>${[T('{0} paq.', s.n), s.via && s.via !== 'IS' && s.via !== 'digi' ? esc(s.via) : s.lat != null ? Aprs.locator(s.lat, s.lon) : ''].filter(Boolean).join(' · ')}</span>${howHeard(s)}</span>
+          <span class="ln sub"><span>${[s.n ? T('{0} paq.', s.n) : '', esc(repTxt(s)), s.via && s.via !== 'IS' && s.via !== 'digi' ? esc(s.via) : s.lat != null && !s.rep ? Aprs.locator(s.lat, s.lon) : ''].filter(Boolean).join(' · ')}</span>${howHeard(s)}</span>
         </span>
       </button>`;
     }).join('');
