@@ -3,6 +3,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "blocklist.h"
 #include "lang.h"
 
 enum class OpMode : uint8_t { Tracker = 0, Digi = 1, TrackerDigi = 2 };
@@ -83,6 +84,7 @@ struct Config {
     // oídos y repetidos, uso del canal. aprs.fi la dibuja en gráficas.
     bool telem = false;
     uint16_t telemInterval = 1800;  // s (mínimo 600)
+    char block[BlockList::SIZE] = "";  // lista negra: no se repiten (blocklist.h)
   } digi;
 
   struct {

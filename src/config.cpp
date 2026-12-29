@@ -183,6 +183,7 @@ void toJson(JsonObject o, bool secrets) {
   d["wx"] = cfg.digi.wx;
   d["telem"] = cfg.digi.telem;
   d["telemInterval"] = cfg.digi.telemInterval;
+  d["block"] = cfg.digi.block;
 
   JsonObject g = o["gps"].to<JsonObject>();
   g["mode"] = cfg.gps.mode;
@@ -311,6 +312,7 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.digi.dupeSec, d["dupeSec"]);
     setNum(cfg.digi.delayMs, d["delayMs"]);
     setStr(cfg.digi.alias, sizeof(cfg.digi.alias), d["alias"], true);
+    if (d["block"].is<const char*>()) BlockList::clean(d["block"].as<const char*>(), cfg.digi.block);
     setNum(cfg.digi.wx, d["wx"]);
     setNum(cfg.digi.telem, d["telem"]);
     setNum(cfg.digi.telemInterval, d["telemInterval"]);

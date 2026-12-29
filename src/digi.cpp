@@ -34,8 +34,15 @@ static int split(const String& path, String* hops) {
   return n;
 }
 
+// En la lista negra: el que envía o, en lo que un iGate pasa de APRS-IS («}ORIGEN>...»), el de dentro
+static bool blocked(const Aprs::Packet& p) {
+  if (BlockList::has(cfg.digi.block, p.src.c_str())) return true;
+  int gt = p.info.indexOf('>');
+  return p.info.startsWith("}") && gt > 1 && BlockList::has(cfg.digi.block, p.info.substring(1, gt).c_str());
+}
+
 bool process(const Aprs::Packet& in, const String& myCall, Aprs::Packet& out) {
-  if (in.src.equalsIgnoreCase(myCall)) return false;
+  if (in.src.equalsIgnoreCase(myCall) || blocked(in)) return false;
 
   String hops[MAX_HOPS];
   int n = split(in.path, hops);
