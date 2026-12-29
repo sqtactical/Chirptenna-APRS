@@ -1159,6 +1159,10 @@ Before transmitting, in any mode, the device listens: if a packet is coming in, 
 and sends its own afterwards. While it waits, the display says \emph{Channel busy: waiting} if you asked
 for the beacon yourself. Whatever a digi can't repeat in time because the channel stays busy is dropped.
 
+\textbf{Blacklist.} If a station is a nuisance or badly set up, the digi can refuse to repeat it. On the
+web page, type its callsigns in \web{Blacklist}, separated by commas (it holds 64). \texttt{EA1ABC} covers
+all of its SSIDs and \texttt{EA1ABC-7} only that one. You still hear it, and its SOS is repeated.
+
 \begin{consejo}
 A digi gains more from a high, clear antenna than from more power. A simple vertical on a roof beats
 22~dBm in a window.
