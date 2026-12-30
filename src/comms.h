@@ -11,6 +11,13 @@
 //      {"cmd":"mode","mode":"digi"|"tracker"|"tracker_digi","tx":true}
 //      {"cmd":"beacon"} | {"cmd":"msg","to":"EA1ABC-7","text":"hola"} | {"cmd":"raw","tnc2":"..."}
 //      {"cmd":"reboot"} | {"cmd":"dfu"} | {"cmd":"factory"}
+//   Seguridad (nunca sale la clave privada ni el PIN):
+//      {"cmd":"sec"} | {"cmd":"pin","pin":"482915"} | {"cmd":"pincode","screen":true} | {"cmd":"unpair"}
+//      {"cmd":"remote","on":true} | {"cmd":"peer","op":"add"|"del","role":"admin"|"node","call":"...","pub":"..."}
+//      {"cmd":"newkeys"}
+//   Administrar otro equipo por radio:
+//      {"cmd":"adm","op":"open","to":"EA1ABC-10","path":"WIDE1-1"} | {"cmd":"adm","op":"order","text":"status"}
+//      {"cmd":"adm","op":"close"|"state"} | {"cmd":"adm","op":"tune","radio":"433.9 125 12 5"}
 //   <- {"evt":"hello"|"config"|"status"|"rx"|"tx"|"log"|"ok"|"error", ...}
 namespace Comms {
 void begin();
@@ -24,7 +31,9 @@ void kissFrameIn(const uint8_t* f, size_t len, const char* via);
 void log(const String& msg);
 // Una línea JSON que llega por otra vía (WebSocket en net.cpp)
 void jsonLine(const String& line);
+void emit(JsonDocument& d);  // a todas las conexiones
 bool bleConnected();
+void pairingOpen();          // 3 min aceptando móviles nuevos por Bluetooth
 // TNC KISS por BLE y USB: cada paquete oído va también a la app (si hay una suscrita, o
 // si el USB está en KISS). En KISS el USB no habla JSON: una línea JSON lo devuelve a JSON.
 void kissRxPacket(const Aprs::Packet& p);

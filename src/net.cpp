@@ -4,6 +4,7 @@
 #include "platform.h"
 #if defined(CHIRP_ESP32)
 #include "net.h"
+#include "vault.h"
 #include "app.h"
 #include "comms.h"
 #include "config.h"
@@ -300,6 +301,23 @@ static void wsDrop(WsClient& k, const char* why) {
 }
 
 // Petición HTTP de entrada: comprueba la clave y contesta el saludo
+static bool keyGood(const String& k) {
+  static uint8_t fails = 0;
+  static uint32_t lockedAt = 0;
+  if (fails >= 5) {
+    if (millis() - lockedAt < 60000) return false;
+    fails = 0;
+  }
+  char pin[8];
+  snprintf(pin, sizeof(pin), "%06lu", (unsigned long)Vault::data().pin);
+  if (k == (cfg.net.apiKey[0] ? cfg.net.apiKey : pin)) {
+    fails = 0;
+    return true;
+  }
+  if (k.length() && ++fails >= 5) lockedAt = millis();  // sin clave no es un intento
+  return false;
+}
+
 static void wsHandshake(WsClient& k) {
   int eol = k.req.indexOf("\r\n");
   String first = k.req.substring(0, eol);
@@ -311,13 +329,13 @@ static void wsHandshake(WsClient& k) {
     key = k.req.substring(p + 18, e);
     key.trim();
   }
-  bool keyOk = !cfg.net.apiKey[0];
+  bool keyOk = false;
   int q = first.indexOf("key=");
-  if (!keyOk && q >= 0) {
+  if (q >= 0) {
     int e = first.indexOf(' ', q);
     int a = first.indexOf('&', q);
     if (a >= 0 && a < e) e = a;
-    keyOk = first.substring(q + 4, e) == cfg.net.apiKey;
+    keyOk = keyGood(first.substring(q + 4, e));
   }
   if (!first.startsWith("GET ") || !key.length() || !keyOk) {
     k.c.print(keyOk ? "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n" : "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
@@ -480,9 +498,8 @@ static bool allowed() {
     replyErr(403, TR("API HTTP desactivada", "HTTP API disabled"));
     return false;
   }
-  if (!cfg.net.apiKey[0]) return true;
   String k = http.hasHeader("X-API-Key") ? http.header("X-API-Key") : http.arg("key");
-  if (k == cfg.net.apiKey) return true;
+  if (keyGood(k)) return true;
   replyErr(401, TR("clave incorrecta", "wrong key"));
   return false;
 }

@@ -13,6 +13,9 @@ void cycleMode();                              // Tracker -> Digi -> Tracker+Dig
 bool beaconNow();
 bool sendMessage(const String& to, const String& text);
 bool sendRaw(const String& tnc2);
+// Mensaje sin número ni reintentos (administración y preguntas), por el camino que se diga
+bool sendService(const char* to, const char* text, const char* path, const char* kind);
+bool canReply();         // puede transmitir ahora (indicativo, TX, batería y radio)
 bool txWaiting();        // algo propio espera a que el canal quede libre
 void onConfigChanged(bool radioChanged);
 void toggleGps();        // 3 pulsaciones: GPS on/off (solo si está activado en la config)

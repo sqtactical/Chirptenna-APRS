@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "lang.h"
 #include "comms.h"
+#include "admin.h"
 #include "app.h"
 #include "aprs.h"
 #include "board.h"
@@ -15,6 +16,8 @@
 #include "ble_link.h"
 #include "net.h"
 #include "platform.h"
+#include "vault.h"
+#include "crypto.h"
 #include <ArduinoJson.h>
 #if defined(CHIRP_ESP32) && ARDUINO_USB_CDC_ON_BOOT && !ARDUINO_USB_MODE
 #include "esp32-hal-tinyusb.h"
@@ -169,6 +172,163 @@ void emitStatus() {
   send(d);
 }
 
+void emit(JsonDocument& d) { send(d); }
+
+// ---------------------------------------------------------------- emparejar por Bluetooth
+// Móviles nuevos, solo un rato tras encender o tocar el botón. Con PIN fijo, además, tres
+// intentos: el método de Bluetooth va descubriendo trozos del PIN en cada fallo.
+static const uint32_t PAIR_MS = 180000;
+static bool pairIsOpen = false;
+static uint32_t pairAt = 0;
+static uint8_t pairFails = 0;
+
+static bool screenCode() { return Vault::data().codeMode && Display::present(); }
+
+static void pairingSet(bool open) {
+  uint32_t r;
+  Vault::random((uint8_t*)&r, sizeof(r));
+  pairIsOpen = open;
+  Ble::window(open, open ? Vault::data().pin : r);
+}
+
+void pairingOpen() {
+  if (!cfg.ble.enabled) return;
+  pairAt = millis();
+  pairFails = 0;
+  if (!pairIsOpen) pairingSet(true);
+}
+
+static void pairingPoll() {
+  if (pairIsOpen && (millis() - pairAt >= PAIR_MS || pairFails >= 3)) pairingSet(false);
+  Ble::poll();
+  uint32_t code = 0;
+  switch (Ble::pairEvent(code)) {
+    case Ble::PairEvent::Code:
+      if (!pairIsOpen) {
+        Display::flash("BLUETOOTH", TR("Pulsa el botón y repite", "Press the button, retry"), 5000);
+      } else if (screenCode()) {
+        char b[8];
+        snprintf(b, sizeof(b), "%03lu %03lu", (unsigned long)(code / 1000), (unsigned long)(code % 1000));
+        Display::flash(TR("CÓDIGO BLUETOOTH", "BLUETOOTH CODE"), b, 45000);
+      }
+      break;
+    case Ble::PairEvent::Done:
+      if (screenCode()) Display::flash("BLUETOOTH", TR("Conectado", "Connected"), 1500);
+      break;
+    case Ble::PairEvent::Failed:
+      if (pairFails < 255) pairFails++;
+      log(TR("Bluetooth: emparejamiento fallido", "Bluetooth: pairing failed"));
+      break;
+    default: break;
+  }
+}
+
+// ---------------------------------------------------------------- seguridad
+static void peersJson(JsonArray a, const VaultData::Peer* l, uint8_t n) {
+  for (uint8_t i = 0; i < n; ++i) {
+    char fp[15];
+    Vault::fingerprint(l[i].pub, fp);
+    JsonObject o = a.add<JsonObject>();
+    o["call"] = l[i].call;
+    o["fp"] = fp;
+  }
+}
+
+static void sendSec() {
+  JsonDocument d;
+  d["evt"] = "sec";
+  const VaultData& v = Vault::data();
+  d["pinDefault"] = Vault::pinDefault();
+  d["screen"] = Display::present();
+  d["code"] = screenCode();
+  d["pairing"] = pairIsOpen ? (PAIR_MS - (millis() - pairAt)) / 1000 : 0;
+  d["damaged"] = Vault::damaged();
+  d["remote"] = v.remote != 0;
+  if (!Vault::damaged()) {
+    char b[Crypto::b64Len(32) + 1], fp[15];
+    Crypto::b64Encode(Vault::publicKey(), 32, b);
+    Vault::fingerprint(Vault::publicKey(), fp);
+    d["pub"] = b;
+    d["fp"] = fp;
+  }
+  peersJson(d["admins"].to<JsonArray>(), v.admins, v.adminN);
+  peersJson(d["nodes"].to<JsonArray>(), v.nodes, v.nodeN);
+  d["maxAdmins"] = VaultData::ADMINS;
+  d["maxNodes"] = VaultData::NODES;
+  send(d);
+}
+
+enum class Via : uint8_t { Usb, Ble, Net };
+
+static bool secCommand(const char* cmd, JsonDocument& in, Via via) {
+  auto bad = [](const char* m) { reply("error", m); return true; };
+  if (!strcmp(cmd, "sec")) {
+    sendSec();
+    return true;
+  }
+  bool pin = !strcmp(cmd, "pin"), code = !strcmp(cmd, "pincode"), un = !strcmp(cmd, "unpair"),
+       remote = !strcmp(cmd, "remote"), peer = !strcmp(cmd, "peer"), keys = !strcmp(cmd, "newkeys");
+  if (!pin && !code && !un && !remote && !peer && !keys) return false;
+  // Quién manda en el equipo se decide teniéndolo delante
+  if (via == Via::Net) return bad(TR("solo por USB o Bluetooth", "only over USB or Bluetooth"));
+  if (Vault::damaged() && !keys && !un) return bad(TR("claves danadas: crea otras primero", "keys damaged: create new ones first"));
+  const char* fail = TR("no se ha podido guardar", "could not save");
+  if (pin) {
+    const char* p = in["pin"] | "";
+    if (strlen(p) != 6 || strspn(p, "0123456789") != 6) return bad(TR("el PIN son 6 cifras", "the PIN is 6 digits"));
+    uint32_t v = strtoul(p, nullptr, 10);
+    if (v == Vault::PIN_DEFAULT) return bad(TR("ese es el de fabrica", "that is the factory one"));
+    if (!Vault::setPin(v)) return bad(fail);
+    if (cfg.ble.enabled) pairingSet(pairIsOpen);
+  } else if (code) {
+    if ((in["screen"] | false) && !Display::present()) return bad(TR("sin pantalla", "no display"));
+    if (!Vault::setCodeMode(in["screen"] | false)) return bad(fail);
+    reply("ok", TR("vale al reiniciar", "applies after restart"));
+  } else if (un) {
+    if (cfg.ble.enabled) Ble::forget();
+  } else if (remote) {
+    bool on = in["on"] | false;
+    if (on && Vault::pinDefault()) return bad(TR("cambia antes el PIN de fabrica", "change the factory PIN first"));
+    if (!Vault::setRemote(on)) return bad(fail);
+  } else if (keys) {
+    if (!Vault::newKeys()) return bad(fail);
+  } else {
+    bool admin = !strcmp(in["role"] | "", "admin");
+    String call = in["call"] | "";
+    call.trim();
+    call.toUpperCase();
+    if (!strcmp(in["op"] | "", "del")) {
+      if (!Vault::delPeer(admin, call.c_str())) return bad(TR("no estaba", "not there"));
+    } else {
+      const char* p = in["pub"] | "";
+      uint8_t k[32];
+      int dash = call.indexOf('-');
+      String base = dash < 0 ? call : call.substring(0, dash);
+      if (!Aprs::callsignValid(base.c_str()) || call.length() > 9) return bad(TR("indicativo no valido", "invalid callsign"));
+      if (!Crypto::b64Decode(p, strlen(p), k, 32)) return bad(TR("clave no valida", "invalid key"));
+      if (!memcmp(k, Vault::publicKey(), 32)) return bad(TR("esa es la clave de este equipo", "that is this device's own key"));
+      if (!Vault::addPeer(admin, call.c_str(), k)) return bad(TR("lista llena, o no se ha guardado", "list full, or not saved"));
+    }
+  }
+  sendSec();
+  return true;
+}
+
+static void admCommand(JsonDocument& in) {
+  const char *op = in["op"] | "", *why = nullptr;
+  bool ok = true;
+  if (!strcmp(op, "open")) ok = Admin::open(in["to"] | "", in["path"] | (const char*)cfg.path, why);
+  else if (!strcmp(op, "order")) ok = Admin::order(in["text"] | "", why);
+  else if (!strcmp(op, "close")) Admin::close();
+  else if (!strcmp(op, "tune")) ok = Admin::tune(in["radio"] | "", why);
+  JsonDocument d;
+  d["evt"] = "adm";
+  d["what"] = ok ? "state" : "error";
+  if (!ok && why) d["text"] = why;
+  Admin::stateJson(d.as<JsonObject>());
+  send(d);
+}
+
 static void sendConfig() {
   JsonDocument d;
   d["evt"] = "config";
@@ -176,7 +336,7 @@ static void sendConfig() {
   send(d);
 }
 
-static void handle(const String& line) {
+static void handle(const String& line, Via via) {
   JsonDocument in;
   if (deserializeJson(in, line)) {
     reply("error", TR("JSON no valido", "invalid JSON"));
@@ -184,7 +344,10 @@ static void handle(const String& line) {
   }
   const char* cmd = in["cmd"] | "";
 
-  if (!strcmp(cmd, "hello")) {
+  if (secCommand(cmd, in, via)) return;
+  if (!strcmp(cmd, "adm")) {
+    admCommand(in);
+  } else if (!strcmp(cmd, "hello")) {
     JsonDocument d;
     d["evt"] = "hello";
     d["fw"] = "chirptenna-aprs";
@@ -197,6 +360,7 @@ static void handle(const String& line) {
 #if defined(CHIRP_BT_CLASSIC)
   d["btClassic"] = true;  // ESP32 original: KISS también por Bluetooth clásico (SPP)
 #endif
+    d["admin"] = 1;  // PIN, claves y administración por radio (firmware 0.3.0)
     d["gpsSwitch"] = Gps::canSwitch();  // si no, la web sólo ofrece «siempre encendido» o sin GPS
     d["radio"] = Radio::chipName();
     d["maxPower"] = Radio::maxPower();
@@ -215,6 +379,7 @@ static void handle(const String& line) {
   } else if (!strcmp(cmd, "get")) {
     sendConfig();
   } else if (!strcmp(cmd, "set")) {
+    Admin::trialCancel();  // cambio a mano: manda sobre lo que esté a prueba por radio
     bool radioChanged = ConfigStore::fromJson(in["config"].as<JsonObjectConst>());
     ConfigStore::save();
     App::onConfigChanged(radioChanged);
@@ -268,12 +433,12 @@ static void handle(const String& line) {
   }
 }
 
-void jsonLine(const String& line) { handle(line); }
+void jsonLine(const String& line) { handle(line, Via::Net); }
 
-static void feed(String& buf, int c) {
+static void feed(String& buf, int c, Via via) {
   if (c == '\n' || c == '\r') {
     buf.trim();
-    if (buf.length()) handle(buf);
+    if (buf.length()) handle(buf, via);
     buf = "";
   } else if (buf.length() < MAX_LINE) {
     buf += (char)c;
@@ -290,7 +455,8 @@ void begin() {
   char name[30];
   if (Aprs::callsignValid(cfg.callsign)) snprintf(name, sizeof(name), "%s Chirptenna", ConfigStore::myCall().c_str());
   else snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X", (unsigned)(Platform::chipId() & 0xFFFF));
-  Ble::begin(name, kissOn());
+  Ble::begin(name, kissOn(), screenCode());
+  pairingOpen();
 }
 
 // Byte del USB: a la trama KISS si estamos dentro de una (empieza con FEND); si no, a la
@@ -321,13 +487,15 @@ static void usbByte(uint8_t c) {
   // Fuera de trama: JSON. La primera línea que empiece por '{' devuelve el puerto a JSON.
   if (usbKiss && !usbLine.length() && c != '{') return;  // basura entre tramas
   if ((c == '\n' || c == '\r') && usbKiss && usbLine.startsWith("{")) usbKiss = false;
-  feed(usbLine, c);
+  feed(usbLine, c, Via::Usb);
 }
 
 void poll() {
   while (Serial.available()) usbByte(Serial.read());
-  if (cfg.ble.enabled)
-    for (int c; (c = Ble::uartRead()) >= 0;) feed(bleLine, c);
+  if (cfg.ble.enabled) {
+    pairingPoll();
+    for (int c; (c = Ble::uartRead()) >= 0;) feed(bleLine, c, Via::Ble);
+  }
   if (kissOn()) kissPoll();
 }
 

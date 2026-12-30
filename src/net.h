@@ -8,7 +8,8 @@
 //   GET  /api/status                       estado del equipo (como {"cmd":"status"})
 //   POST /api/msg   {"to":"EA1ABC-7","text":"hola"}   mensaje APRS por radio
 //   POST /api/raw   {"tnc2":"EA1ABC-7>APZCHT:>hola"}  paquete tal cual por radio
-// Si hay clave (net.apiKey), va en la cabecera X-API-Key o en ?key=.
+// La clave va en la cabecera X-API-Key o en ?key=. Es net.apiKey o, si está vacía, el PIN del
+// Bluetooth (de fábrica 123456). Cinco fallos seguidos y se rechaza todo durante un minuto.
 //
 // JSON por WebSocket (puerto 81, para la app por WiFi): el mismo protocolo de líneas JSON
 // que por USB y BLE, en ws://<ip>:81/ (con clave, ws://<ip>:81/?key=...). Va con la API HTTP:

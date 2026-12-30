@@ -25,6 +25,11 @@ static BLEServer* server = nullptr;
 static BLECharacteristic *nusTx = nullptr, *kissRx = nullptr;
 static BluetoothSerial spp;
 static bool kissOn = false, sppOn = false;
+static bool screenCode = false;
+static volatile bool isOpen = false;
+static volatile uint32_t code = 0, connectedAt = 0;
+static volatile bool evCode = false, evDone = false, evFail = false, authed = false;
+static uint8_t peer[6];
 static volatile uint16_t connId = 0;
 
 // Lo que escriben la web o la app llega en la tarea de Bluedroid: se guarda en un anillo y se
@@ -62,9 +67,56 @@ class WriteTo : public BLECharacteristicCallbacks {
 };
 
 class ServerCb : public BLEServerCallbacks {
-  void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* p) override { connId = p->connect.conn_id; }
-  void onDisconnect(BLEServer*) override { BLEDevice::startAdvertising(); }
+  void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* p) override {
+    connId = p->connect.conn_id;
+    memcpy(peer, p->connect.remote_bda, 6);
+    authed = false;
+    connectedAt = millis() | 1;
+  }
+  void onDisconnect(BLEServer*) override {
+    authed = false;
+    BLEDevice::startAdvertising();
+  }
 };
+
+class SecurityCb : public BLESecurityCallbacks {
+  uint32_t onPassKeyRequest() override { return esp_random() % 1000000; }  // no lee códigos
+  void onPassKeyNotify(uint32_t c) override {
+    code = c;
+    evCode = true;
+  }
+  bool onSecurityRequest() override { return true; }
+  bool onConfirmPIN(uint32_t) override { return false; }  // sin código no vale
+  void onAuthenticationComplete(esp_ble_auth_cmpl_t a) override {
+    // auth_mode: con código (MITM), no un emparejamiento «sin más»
+    authed = a.success && (a.auth_mode & ESP_LE_AUTH_REQ_MITM);
+    if (authed) {
+      evDone = true;
+    } else {
+      evFail = true;
+      esp_ble_gap_disconnect(a.bd_addr);
+    }
+  }
+};
+
+void window(bool open, uint32_t pin) {
+  isOpen = open;
+  if (screenCode) return;  // el código lo pone el chip, al azar
+  uint32_t p = pin % 1000000;
+  esp_ble_gap_set_security_param(ESP_BLE_SM_SET_STATIC_PASSKEY, &p, sizeof(p));
+}
+
+// Bluetooth clásico (SPP, solo KISS). El perfil de Arduino acepta también conexiones sin
+// emparejar: se cortan aquí. Emparejar es sin PIN, pero solo mientras se aceptan móviles nuevos.
+static void onSpp(esp_spp_cb_event_t ev, esp_spp_cb_param_t* p) {
+  if (ev != ESP_SPP_SRV_OPEN_EVT || p->srv_open.status != ESP_SPP_SUCCESS) return;
+  static esp_bd_addr_t list[16];
+  int n = 16;
+  bool known = false;
+  if (esp_bt_gap_get_bond_device_list(&n, list) == ESP_OK)
+    for (int i = 0; i < n; ++i) known |= !memcmp(list[i], p->srv_open.rem_bda, 6);
+  if (!known) esp_spp_disconnect(p->srv_open.handle);
+}
 
 static bool subscribed(BLECharacteristic* c) {
   if (!c) return false;
@@ -72,19 +124,32 @@ static bool subscribed(BLECharacteristic* c) {
   return d && d->getNotifications();
 }
 
-void begin(const char* name, bool kiss) {
+void begin(const char* name, bool kiss, bool onScreen) {
   kissOn = kiss;
+  screenCode = onScreen;
   BLEDevice::init(name);
   BLEDevice::setPower(ESP_PWR_LVL_P9);
   BLEDevice::setMTU(247);
+  BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT_MITM);  // pide emparejar nada más conectar
+  BLEDevice::setSecurityCallbacks(new SecurityCb());
+  static BLESecurity sec;
+  sec.setCapability(ESP_IO_CAP_OUT);
+  sec.setAuthenticationMode(ESP_LE_AUTH_REQ_SC_MITM_BOND);
+  sec.setInitEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
+  sec.setRespEncryptionKey(ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK);
+  window(false, esp_random());
   server = BLEDevice::createServer();
   server->setCallbacks(new ServerCb());
 
   BLEService* nus = server->createService(NUS_SVC);
   nusTx = nus->createCharacteristic(NUS_TX, BLECharacteristic::PROPERTY_NOTIFY);
-  nusTx->addDescriptor(new BLE2902());
+  nusTx->setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM);
+  auto* d1 = new BLE2902();
+  d1->setAccessPermissions(ESP_GATT_PERM_READ | ESP_GATT_PERM_WRITE_ENC_MITM);
+  nusTx->addDescriptor(d1);
   BLECharacteristic* rx =
       nus->createCharacteristic(NUS_RX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  rx->setAccessPermissions(ESP_GATT_PERM_WRITE_ENC_MITM);
   rx->setCallbacks(new WriteTo(uartIn));
   nus->start();
 
@@ -92,9 +157,13 @@ void begin(const char* name, bool kiss) {
     BLEService* ks = server->createService(KISS_SVC);
     BLECharacteristic* kt =
         ks->createCharacteristic(KISS_TX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+    kt->setAccessPermissions(ESP_GATT_PERM_WRITE_ENC_MITM);
     kt->setCallbacks(new WriteTo(kissIn));
     kissRx = ks->createCharacteristic(KISS_RX, BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
-    kissRx->addDescriptor(new BLE2902());
+    kissRx->setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM);
+    auto* d2 = new BLE2902();
+    d2->setAccessPermissions(ESP_GATT_PERM_READ | ESP_GATT_PERM_WRITE_ENC_MITM);
+    kissRx->addDescriptor(d2);
     ks->start();
   }
 
@@ -105,11 +174,40 @@ void begin(const char* name, bool kiss) {
   adv->setScanResponse(true);
   BLEDevice::startAdvertising();
 
-  // Bluetooth clásico (SPP) con el mismo nombre, solo para KISS. Se empareja sin PIN.
-  if (kiss) sppOn = spp.begin(name);
+  // Bluetooth clásico (SPP) con el mismo nombre, solo para KISS
+  if (kiss) {
+    spp.enableSSP();
+    spp.onConfirmRequest([](uint32_t) { spp.confirmReply(isOpen); });
+    spp.register_callback(onSpp);
+    sppOn = spp.begin(name);
+  }
 }
 
-static bool bleConnected() { return server && server->getConnectedCount() > 0; }
+static bool linked() { return server && server->getConnectedCount() > 0; }
+static bool bleConnected() { return linked() && authed; }
+void poll() {
+  if (linked() && !authed && millis() - connectedAt > 60000) {
+    connectedAt = millis();
+    esp_ble_gap_disconnect(peer);
+  }
+}
+void forget() {
+  if (linked()) esp_ble_gap_disconnect(peer);
+  static esp_ble_bond_dev_t le[16];
+  int n = 16;
+  if (esp_ble_get_bond_device_list(&n, le) == ESP_OK)
+    for (int i = 0; i < n; ++i) esp_ble_remove_bond_device(le[i].bd_addr);
+  static esp_bd_addr_t bt[16];
+  n = 16;
+  if (esp_bt_gap_get_bond_device_list(&n, bt) == ESP_OK)
+    for (int i = 0; i < n; ++i) esp_bt_gap_remove_bond_device(bt[i]);
+}
+PairEvent pairEvent(uint32_t& c) {
+  if (evFail) { evFail = false; return PairEvent::Failed; }
+  if (evDone) { evDone = false; return PairEvent::Done; }
+  if (evCode) { evCode = false; c = code; return PairEvent::Code; }
+  return PairEvent::None;
+}
 static bool sppConnected() { return sppOn && spp.hasClient(); }
 
 bool connected() { return bleConnected() || sppConnected(); }

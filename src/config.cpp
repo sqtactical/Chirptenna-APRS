@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "config.h"
+#include "admin.h"
 #include "aprs.h"
 #include "backup.h"
 #include "platform.h"
+#include "vault.h"
 
 // Memoria interna: InternalFS (LittleFS de Adafruit) en nRF52, LittleFS en ESP32
 #if defined(CHIRP_ESP32)
@@ -64,8 +66,24 @@ bool fsRead(const char* name, String& data) {
 }
 void fsFormat() {
   LittleFS.format();
-  nvs_flash_erase();
-  nvs_flash_init();
+  // Todo lo de la NVS menos las claves, que así tienen siempre una copia entera
+  static char spaces[24][NVS_KEY_NAME_MAX_SIZE];
+  int n = 0;
+  for (nvs_iterator_t it = nvs_entry_find("nvs", nullptr, NVS_TYPE_ANY); it;) {
+    nvs_entry_info_t e;
+    nvs_entry_info(it, &e);
+    bool seen = !strcmp(e.namespace_name, "chirpkeys");
+    for (int i = 0; i < n; ++i) seen |= !strcmp(e.namespace_name, spaces[i]);
+    if (!seen && n < 24) strlcpy(spaces[n++], e.namespace_name, NVS_KEY_NAME_MAX_SIZE);
+    it = nvs_entry_next(it);
+  }
+  for (int i = 0; i < n; ++i) {
+    nvs_handle_t h;
+    if (nvs_open(spaces[i], NVS_READWRITE, &h) != ESP_OK) continue;
+    nvs_erase_all(h);
+    nvs_commit(h);
+    nvs_close(h);
+  }
 }
 #else
 bool fsBegin() { return InternalFS.begin(); }
@@ -118,6 +136,7 @@ String myCall() {
 bool canTransmit() { return cfg.txEnabled && Aprs::callsignValid(cfg.callsign); }
 
 void toJson(JsonObject o, bool secrets) {
+  Admin::hold(true);  // un cambio a prueba por radio no se guarda ni se enseña como definitivo
   o["callsign"] = cfg.callsign;
   o["ssid"] = cfg.ssid;
   o["mode"] = modeName(cfg.mode);
@@ -184,6 +203,8 @@ void toJson(JsonObject o, bool secrets) {
   d["telem"] = cfg.digi.telem;
   d["telemInterval"] = cfg.digi.telemInterval;
   d["block"] = cfg.digi.block;
+  d["on"] = cfg.digi.on;
+  o["query"]["on"] = cfg.query.on;
 
   JsonObject g = o["gps"].to<JsonObject>();
   g["mode"] = cfg.gps.mode;
@@ -233,6 +254,7 @@ void toJson(JsonObject o, bool secrets) {
   n["kissTcp"] = cfg.net.kissTcp;
   n["http"] = cfg.net.http;
   n["apiKey"] = secrets || !cfg.net.apiKey[0] ? cfg.net.apiKey : MASK;
+  Admin::hold(false);
 }
 
 bool fromJson(JsonObjectConst o) {
@@ -314,6 +336,7 @@ bool fromJson(JsonObjectConst o) {
     setStr(cfg.digi.alias, sizeof(cfg.digi.alias), d["alias"], true);
     if (d["block"].is<const char*>()) BlockList::clean(d["block"].as<const char*>(), cfg.digi.block);
     setNum(cfg.digi.wx, d["wx"]);
+    setNum(cfg.digi.on, d["on"]);
     setNum(cfg.digi.telem, d["telem"]);
     setNum(cfg.digi.telemInterval, d["telemInterval"]);
     if (cfg.digi.telemInterval < 600) cfg.digi.telemInterval = 600;  // es un canal compartido
@@ -355,6 +378,7 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.ble.enabled, o["ble"]["enabled"]);
     setNum(cfg.ble.kiss, o["ble"]["kiss"]);
   }
+  if (!o["query"].isNull()) setNum(cfg.query.on, o["query"]["on"]);
   if (!o["sos"].isNull()) setNum(cfg.sos.noCall, o["sos"]["noCall"]);
   if (!o["msg"].isNull()) {
     setNum(cfg.msg.popup, o["msg"]["popup"]);
@@ -442,6 +466,7 @@ void factoryReset() {
 void eraseAll() {
   Backup::erase();
   fsFormat();
+  Vault::rewrite();
 }
 
 }  // namespace ConfigStore

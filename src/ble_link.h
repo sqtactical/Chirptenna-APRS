@@ -13,9 +13,19 @@ namespace Ble {
 #if defined(CHIRP_NRF52)
 void stop();  // corta la conexión y deja de anunciarse (para dormir)
 #endif
-// kiss: anuncia y atiende también el servicio BLE-KISS
-void begin(const char* name, bool kiss);
-bool connected();
+// kiss: anuncia y atiende también el servicio BLE-KISS. Nada se lee ni se escribe sin emparejar.
+// onScreen: un código distinto en cada emparejamiento, que se enseña en la pantalla; si no, pin
+// (lo que se diga en window()).
+void begin(const char* name, bool kiss, bool onScreen);
+// ¿Se aceptan móviles nuevos? Cerrado, pin debe ser uno al azar: el Bluetooth no deja negarse a
+// emparejar, pero nadie lo acertará. Los ya emparejados entran siempre.
+void window(bool open, uint32_t pin);
+void forget();              // olvida todos los móviles emparejados
+bool connected();           // conectado y emparejado
+void poll();                // corta a quien se conecta y no se empareja
+// Lo que ha pasado desde la última llamada (llega en la tarea del Bluetooth)
+enum class PairEvent : uint8_t { None, Code, Done, Failed };
+PairEvent pairEvent(uint32_t& code);
 // NUS (la web)
 bool uartReady();  // hay alguien suscrito
 void uartWrite(const uint8_t* data, size_t len);

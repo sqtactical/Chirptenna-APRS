@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 #include "lang.h"
+#include "admin.h"
 #include "app.h"
 #include "airtime.h"
 #include "aprs.h"
@@ -12,6 +13,7 @@
 #include "net.h"
 #include "platform.h"
 #include "power.h"
+#include "query.h"
 #include "peripherals.h"
 #include "radio.h"
 #include "state.h"
@@ -85,6 +87,19 @@ static bool transmit(const String& tnc2, const char* kind, TxWait::Kind wait = T
   Comms::log(TR("Canal ocupado: sale en cuanto quede libre", "Channel busy: it goes out as soon as it clears"));
   return true;
 }
+
+bool canReply() { return txAllowed(TxWait::Kind::Own); }
+
+bool sendService(const char* to, const char* text, const char* path, const char* kind) {
+  char addr[10];
+  snprintf(addr, sizeof(addr), "%-9s", to);
+  String p = ConfigStore::myCall() + ">" CHIRP_TOCALL;
+  if (path && *path) p += String(",") + path;
+  return transmit(p + "::" + addr + ":" + text, kind);
+}
+
+// Digi parado (por radio o en la configuración): ni repite ni baliza
+static bool digiStopped() { return cfg.mode != OpMode::Tracker && !cfg.digi.on; }
 
 bool txWaiting() {
   for (auto& q : queue)
@@ -390,7 +405,7 @@ static void trackerTick() {
 }
 
 int secondsToBeacon() {
-  if (!ConfigStore::canTransmit() || st.lowBat) return -1;
+  if (!ConfigStore::canTransmit() || st.lowBat || digiStopped()) return -1;
   uint32_t rate;
   if (cfg.mode == OpMode::Digi) {
     rate = cfg.digi.interval;
@@ -577,12 +592,21 @@ static void sosRxAck() {
 static void ledConfirm(uint8_t n);
 static void outAck(const String& from, const String& id, bool rej);
 
-static void checkMessage(const Aprs::Packet& p) {
+// rf: oído por radio (no por Internet); dupe: copia de otro ya oído
+static void checkMessage(const Aprs::Packet& p, bool rf = false, bool dupe = false) {
   if (!Aprs::callsignValid(cfg.callsign)) return;
   Aprs::Msg m;
   if (!Aprs::parseMessage(p, m)) return;
   String me = ConfigStore::myCall();
   if (!m.to.equalsIgnoreCase(me) || p.src.equalsIgnoreCase(me)) return;
+  // Administración y preguntas: dos caminos separados, y solo por radio. La administración lleva
+  // su propia cuenta de copias y reintentos
+  if (!m.ack && !m.rej && rf && Admin::onMessage(p.src, m.text, p.path, st.lastRssi, st.lastSnr)) return;
+  if (dupe) return;
+  if (!m.ack && !m.rej && rf && Query::onMessage(p.src, m.text, p.path, st.lastRssi, st.lastSnr)) {
+    if (m.id.length()) transmit(header() + Aprs::ackFor(p.src, m.id), "ack");
+    return;
+  }
   if (m.ack || m.rej) {
     Comms::log(String(m.ack ? TR("Acuse (ack) de ", "Ack from ") : TR("Rechazo (rej) de ", "Reject from ")) + p.src +
                " {" + m.id + "}");
@@ -642,8 +666,8 @@ static void handleRx() {
   if (digiOn && dupe) st.dupes++;
   Display::onRx(p.src, st.heard[0].distKm);
   checkSosRx(p, rssi);
-  if (!dupe) checkMessage(p);  // la copia repetida por un digi no cuenta (ni se acusa otra vez)
-  if (!digiOn || dupe || !ConfigStore::canTransmit() || st.lowBat) return;
+  checkMessage(p, true, dupe);  // la copia repetida por un digi no cuenta (ni se acusa otra vez)
+  if (!digiOn || digiStopped() || dupe || !ConfigStore::canTransmit() || st.lowBat) return;
 
   Aprs::Packet out;
   if (Aprs::isEmergency(p)) {
@@ -727,6 +751,7 @@ static void lowGpsTick() {
 }
 
 void setMode(OpMode m, bool persist) {
+  Admin::trialCancel();  // cambio a mano: manda sobre lo que esté a prueba por radio
   if (m != cfg.mode) digiPosReset();
   cfg.mode = m;
   st.lastBeaconMs = 0;
@@ -1062,6 +1087,7 @@ static void handleButton() {
   bool pressed = digitalRead(BUTTON_PIN) == (BUTTON_ACTIVE_LOW ? LOW : HIGH);
   uint32_t now = millis();
   if (pressed && !btnDown) {
+    Comms::pairingOpen();  // quien tiene el equipo en la mano puede emparejar un móvil
     btnDown = true;
     btnSince = now;
     longFired = false;
@@ -1215,7 +1241,8 @@ void loop() {
   symbolTick();
   outTick();
   lowGpsTick();
-  if (ConfigStore::canTransmit() && !st.lowBat) {
+  Admin::tick();
+  if (ConfigStore::canTransmit() && !st.lowBat && !digiStopped()) {
     if (cfg.mode == OpMode::Digi) {
       digiTick();
       if (cfg.digi.telem) telemTick();

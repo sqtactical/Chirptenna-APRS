@@ -9,6 +9,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "admin.h"
 #include "app.h"
 #include "aprs.h"
 #include "board.h"
@@ -21,6 +22,7 @@
 #include "peripherals.h"
 #include "power.h"
 #include "radio.h"
+#include "vault.h"
 
 static void powerUpPeripherals() {
 #if defined(PIN_POWER_EN)
@@ -90,6 +92,7 @@ void setup() {
   powerUpPeripherals();
 
   ConfigStore::begin();
+  Vault::begin();
 #if defined(CHIRP_ESP32) && defined(I2C_SDA)
   Wire.begin(I2C_SDA, I2C_SCL);  // en ESP32 los pines I2C los fija la variante
 #else
@@ -117,12 +120,16 @@ void setup() {
   }
   Comms::begin();
   Net::begin();  // WiFi e iGate (solo ESP32)
+  Vault::ready();
+  Admin::begin();
   App::begin();
   mark("BT/WiFi");
   Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + TR(" en ", " on ") + CHIRP_BOARD_NAME + ", radio " +
              Radio::chipName());
   if (ConfigStore::restored())
     Comms::log(TR("Configuracion danada: recuperada de la copia de seguridad", "Settings damaged: restored from the backup copy"));
+  if (Vault::damaged())
+    Comms::log(TR("Claves danadas: administracion por radio apagada", "Keys damaged: radio administration off"));
   if (Platform::wakeCause() == Platform::Wake::LowBatTimer)
     Comms::log(TR("Bateria recuperada: despierto otra vez", "Battery recovered: awake again"));
   Comms::log(String(TR("Arranque (ms): ", "Boot (ms): ")) + bootTimes);

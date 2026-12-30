@@ -53,29 +53,63 @@ class WriteTo : public NimBLECharacteristicCallbacks {
   Ring& ring;
 };
 
+static bool screenCode = false;
+static volatile bool isOpen = false;
+static volatile uint32_t pinNow = 0, code = 0, connectedAt = 0;
+static volatile bool evCode = false, evDone = false, evFail = false;
+
 class ServerCb : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer*, ble_gap_conn_desc* d) override {
+    connectedAt = millis() | 1;
+    NimBLEDevice::startSecurity(d->conn_handle);  // el móvil pregunta el PIN nada más conectar
+  }
   void onDisconnect(NimBLEServer*) override { NimBLEDevice::startAdvertising(); }
+  // El código que se enseña: el PIN o, con código en pantalla, otro al azar cada vez
+  uint32_t onPassKeyRequest() override {
+    code = screenCode ? esp_random() % 1000000 : pinNow;
+    evCode = true;
+    return code;
+  }
+  void onAuthenticationComplete(ble_gap_conn_desc* d) override {
+    if (d->sec_state.encrypted && d->sec_state.authenticated) {
+      evDone = true;
+    } else {
+      evFail = true;
+      server->disconnect(d->conn_handle);
+    }
+  }
 };
 
-void begin(const char* name, bool kiss) {
+void window(bool open, uint32_t pin) {
+  isOpen = open;
+  pinNow = pin % 1000000;
+}
+
+void begin(const char* name, bool kiss, bool onScreen) {
+  screenCode = onScreen;
+  window(false, esp_random());
   kissOn = kiss;
   NimBLEDevice::init(name);
   NimBLEDevice::setPower(ESP_PWR_LVL_P9);
   NimBLEDevice::setMTU(247);
+  NimBLEDevice::setSecurityAuth(true, true, true);  // recordar, con código, conexión segura (LESC)
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+  const uint32_t WR = NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN;
+  const uint32_t SEC = NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN;
   server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCb());
 
   NimBLEService* nus = server->createService(NUS_SVC);
-  nusTx = nus->createCharacteristic(NUS_TX, NIMBLE_PROPERTY::NOTIFY);
-  NimBLECharacteristic* rx = nus->createCharacteristic(NUS_RX, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+  nusTx = nus->createCharacteristic(NUS_TX, NIMBLE_PROPERTY::NOTIFY | SEC);
+  NimBLECharacteristic* rx = nus->createCharacteristic(NUS_RX, WR);
   rx->setCallbacks(new WriteTo(uartIn));
   nus->start();
 
   if (kiss) {
     NimBLEService* ks = server->createService(KISS_SVC);
-    NimBLECharacteristic* kt = ks->createCharacteristic(KISS_TX, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+    NimBLECharacteristic* kt = ks->createCharacteristic(KISS_TX, WR);
     kt->setCallbacks(new WriteTo(kissIn));
-    kissRx = ks->createCharacteristic(KISS_RX, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ);
+    kissRx = ks->createCharacteristic(KISS_RX, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ | SEC);
     ks->start();
   }
 
@@ -87,7 +121,28 @@ void begin(const char* name, bool kiss) {
   adv->start();
 }
 
-bool connected() { return server && server->getConnectedCount() > 0; }
+static bool linked() { return server && server->getConnectedCount() > 0; }
+bool connected() {
+  if (!linked()) return false;
+  NimBLEConnInfo i = server->getPeerInfo(0);
+  return i.isEncrypted() && i.isAuthenticated();
+}
+void poll() {
+  if (linked() && !connected() && millis() - connectedAt > 60000) {
+    connectedAt = millis();
+    server->disconnect(server->getPeerInfo(0).getConnHandle());
+  }
+}
+void forget() {
+  if (linked()) server->disconnect(server->getPeerInfo(0).getConnHandle());
+  NimBLEDevice::deleteAllBonds();
+}
+PairEvent pairEvent(uint32_t& c) {
+  if (evFail) { evFail = false; return PairEvent::Failed; }
+  if (evDone) { evDone = false; return PairEvent::Done; }
+  if (evCode) { evCode = false; c = code; return PairEvent::Code; }
+  return PairEvent::None;
+}
 
 // Trozos del tamaño del MTU negociado (menos la cabecera de 3 bytes)
 static void notifyChunks(NimBLECharacteristic* c, const uint8_t* data, size_t len) {

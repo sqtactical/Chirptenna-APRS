@@ -85,7 +85,10 @@ struct Config {
     bool telem = false;
     uint16_t telemInterval = 1800;  // s (mínimo 600)
     char block[BlockList::SIZE] = "";  // lista negra: no se repiten (blocklist.h)
+    // En marcha. Parado ni repite ni baliza, pero sigue contestando a la administración por radio
+    bool on = true;
   } digi;
+  struct { bool on = true; } query;  // contestar a ?APRSS, ?APRSD y ?PING? (query.h)
 
   struct {
     uint8_t mode = 1;          // 0=sin GPS 1=encendido (apagable) 2=ahorro 3=siempre encendido
@@ -171,8 +174,8 @@ bool save();           // fichero y, cuando está entero, la copia de seguridad 
 bool restored();       // al arrancar el fichero no valía y se ha usado la copia
 void factoryReset();
 // Borra toda la memoria interna (configuración y emparejamientos Bluetooth), como un
-// nrf52 erase pero sin tocar el firmware ni el bootloader. No vuelve a guardar nada.
-// En ESP32 borra también la NVS (emparejamientos de NimBLE).
+// nrf52 erase pero sin tocar el firmware ni el bootloader. Se conservan las claves y el PIN
+// (vault.h). En ESP32 borra también la NVS (emparejamientos de NimBLE), menos las claves.
 void eraseAll();
 // secrets = false: la contraseña del WiFi y la clave de la API salen como "********" (lo que
 // se manda a la web); al guardar van completas. Al recibir "********" no se cambian.
