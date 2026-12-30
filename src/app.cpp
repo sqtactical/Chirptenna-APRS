@@ -16,6 +16,7 @@
 #include "query.h"
 #include "peripherals.h"
 #include "radio.h"
+#include "radio_check.h"
 #include "state.h"
 
 Status st;
@@ -328,6 +329,7 @@ static uint32_t smartRate(float spd, bool moving) {
   if (!moving || spd < t.lowSpeed) return t.slowRate;
   if (spd > t.highSpeed) return t.fastRate;
   uint32_t r = (uint32_t)(t.fastRate * (float)t.highSpeed / spd);
+  if (r < RadioCheck::MIN_FAST) r = RadioCheck::MIN_FAST;
   return r < t.slowRate ? r : t.slowRate;
 }
 
@@ -374,7 +376,7 @@ static void trackerTick() {
   if (cfg.tracker.smart) {
     due = smartBeaconDue();
   } else {
-    uint32_t interval = cfg.tracker.interval * 1000UL;
+    uint32_t interval = max(cfg.tracker.interval, RadioCheck::MIN_TRACKER) * 1000UL;
     uint32_t elapsed = millis() - st.lastBeaconMs;
     bool timeDue = st.lastBeaconMs == 0 || elapsed >= interval;
     due = timeDue && Gps::hasFix();
@@ -394,6 +396,10 @@ static void trackerTick() {
       }
     }
   }
+  // Si la anterior no ha salido (la radio falla), no se insiste en cada vuelta
+  static uint32_t failedAt = 0;
+  if (failedAt && millis() - failedAt < 30000) return;
+  failedAt = 0;
   if (!due) return;
   // Aviso en pantalla mientras sale (a SF12 la transmisión dura un par de segundos)
   // En e-ink no: serían dos refrescos seguidos; allí se ve en «Última baliza»
@@ -401,7 +407,8 @@ static void trackerTick() {
     Display::flash(TR("BALIZA", "BEACON"), TR("Enviando posición", "Sending position"), 2500);
     Display::update();
   }
-  if (beaconNow() && gpsSaver()) Gps::setPower(false);
+  if (!beaconNow()) failedAt = millis() | 1;
+  else if (gpsSaver()) Gps::setPower(false);
 }
 
 int secondsToBeacon() {
@@ -426,7 +433,7 @@ int secondsToBeacon() {
 }
 
 static void digiTick() {
-  uint32_t interval = cfg.digi.interval * 1000UL;
+  uint32_t interval = max(cfg.digi.interval, RadioCheck::MIN_DIGI) * 1000UL;
   bool first = st.lastBeaconMs == 0 && millis() > 30000;
   if (first || (st.lastBeaconMs && millis() - st.lastBeaconMs >= interval)) {
     if (!beaconNow()) st.lastBeaconMs = millis();  // reintenta en el próximo intervalo
@@ -536,7 +543,6 @@ static void addHeard(const Aprs::Packet& p, float rssi, float snr) {
 // Path del SOS propio, sea cual sea el configurado: el máximo recomendado en APRS
 #define SOS_PATH "WIDE1-1,WIDE2-2"
 
-static String sosCall();
 static const uint32_t SOS_REALERT_MS = 10UL * 60 * 1000;  // el mismo, tras darlo por visto
 
 static void checkSosRx(const Aprs::Packet& p, float rssi) {
@@ -592,8 +598,30 @@ static void sosRxAck() {
 static void ledConfirm(uint8_t n);
 static void outAck(const String& from, const String& id, bool rej);
 
-// rf: oído por radio (no por Internet); dupe: copia de otro ya oído
-static void checkMessage(const Aprs::Packet& p, bool rf = false, bool dupe = false) {
+// De dónde viene: oído por radio; de Internet, pasado a radio por un iGate; o de nuestro APRS-IS
+enum class Src : uint8_t { Rf, Third, Is };
+
+// El acuse vuelve por donde llegó el mensaje. Lo de Internet, nunca por radio: cualquiera del mundo
+// podría tener al iGate transmitiendo. Y por radio, con un tope para todos juntos
+static void sendAck(const Aprs::Packet& p, const String& id, Src from) {
+  if (from == Src::Is) {
+    Net::sendIs(ConfigStore::myCall() + ">" CHIRP_TOCALL ",TCPIP*:" + Aprs::ackFor(p.src, id));
+    return;
+  }
+  static uint32_t at = 0;
+  static uint8_t n = 0;
+  if (!n || millis() - at >= 300000UL) {
+    at = millis();
+    n = 0;
+  }
+  if (n >= 10) return;
+  n++;
+  transmit(header() + Aprs::ackFor(p.src, id), "ack");
+}
+
+// dupe: copia de otro ya oído
+static void checkMessage(const Aprs::Packet& p, Src from, bool dupe = false) {
+  const bool rf = from == Src::Rf;
   if (!Aprs::callsignValid(cfg.callsign)) return;
   Aprs::Msg m;
   if (!Aprs::parseMessage(p, m)) return;
@@ -604,7 +632,7 @@ static void checkMessage(const Aprs::Packet& p, bool rf = false, bool dupe = fal
   if (!m.ack && !m.rej && rf && Admin::onMessage(p.src, m.text, p.path, st.lastRssi, st.lastSnr)) return;
   if (dupe) return;
   if (!m.ack && !m.rej && rf && Query::onMessage(p.src, m.text, p.path, st.lastRssi, st.lastSnr)) {
-    if (m.id.length()) transmit(header() + Aprs::ackFor(p.src, m.id), "ack");
+    if (m.id.length()) sendAck(p, m.id, from);
     return;
   }
   if (m.ack || m.rej) {
@@ -615,7 +643,7 @@ static void checkMessage(const Aprs::Packet& p, bool rf = false, bool dupe = fal
   }
   // Acuse siempre que lleve número, también si es una repetición (el que lo manda no nos
   // oyó el primer ack). transmit() ya respeta solo escucha y batería baja.
-  if (m.id.length()) transmit(header() + Aprs::ackFor(p.src, m.id), "ack");
+  if (m.id.length()) sendAck(p, m.id, from);
   // ¿Repetición de uno que ya tenemos?
   for (uint8_t i = 0; i < st.msgN; ++i) {
     const InMsg& o = st.msgs[i];
@@ -666,11 +694,15 @@ static void handleRx() {
   if (digiOn && dupe) st.dupes++;
   Display::onRx(p.src, st.heard[0].distKm);
   checkSosRx(p, rssi);
-  checkMessage(p, true, dupe);  // la copia repetida por un digi no cuenta (ni se acusa otra vez)
+  // La copia repetida por un digi no cuenta (ni se acusa otra vez). Lo que un iGate pasa de Internet
+  // va envuelto: se mira el de dentro, que nunca llega a la administración ni a las preguntas
+  Aprs::Packet inner;
+  if (Aprs::unwrap(p, inner)) checkMessage(inner, Src::Third, dupe);
+  else checkMessage(p, Src::Rf, dupe);
   if (!digiOn || digiStopped() || dupe || !ConfigStore::canTransmit() || st.lowBat) return;
 
   Aprs::Packet out;
-  if (Aprs::isEmergency(p)) {
+  if (Aprs::isEmergency(p) && Digi::sosFresh(p.src)) {
     // SOS: siempre una vez, y sin el retardo base (sólo un poco de azar para no pisarse con
     // otros digis que lo oyeron a la vez)
     if (Digi::processSos(p, ConfigStore::myCall(), out))
@@ -763,6 +795,7 @@ void setMode(OpMode m, bool persist) {
 }
 
 void cycleMode() {
+  Admin::trialCancel();  // antes de mirar cfg.mode: podría ser el de prueba
   if (!ConfigStore::canTransmit()) {
     if (!Aprs::callsignValid(cfg.callsign)) {
       Display::flash(TR("MODO", "MODE"), TR("Sin indicativo: ponlo en la web", "No callsign: set it in the web"));
@@ -782,18 +815,20 @@ void cycleMode() {
   }
 }
 
-void onConfigChanged(bool radioChanged) {
-  if (radioChanged) Radio::reconfigure();
+bool onConfigChanged(bool radioChanged) {
+  bool ok = !radioChanged || !Radio::ready() || Radio::reconfigure();
   applyPowerPolicy();
   st.lastBeaconMs = 0;
+  return ok;
 }
 
 // ------------------------------------------------------------ mensajes enviados
-// Como hacen las apps: se repite hasta que llega el acuse, con esperas crecientes (30, 60 y
-// 120 s; 4 envíos en total, y 4 min más antes de avisar de que no llegó). Sólo se sigue uno:
+// Como hacen las apps: se repite hasta que llega el acuse, con esperas crecientes (45, 90 y
+// 180 s; 4 envíos en total, y 6 min más antes de avisar de que no llegó). La primera, más larga que
+// la ventana de duplicados de los digis (30 s), o no repetirían el reintento. Sólo se sigue uno:
 // uno nuevo sustituye al anterior.
 static const uint8_t OUT_SENDS = 4;
-static const uint32_t OUT_FIRST_GAP_MS = 30000;
+static const uint32_t OUT_FIRST_GAP_MS = 45000;
 static struct {
   String to, tnc2;
   char id[6] = "";
@@ -808,7 +843,7 @@ bool sendMessage(const String& to, const String& text) {
   dest.toUpperCase();
   String t = text;
   t.trim();
-  if (!dest.length() || !t.length()) return false;
+  if (!dest.length() || dest.length() > 9 || !t.length() || !Aprs::oneLine(dest) || !Aprs::oneLine(t)) return false;
   uint16_t n = id;
   id = id >= 999 ? 1 : id + 1;
   String pkt = header() + Aprs::message(dest, t, n);
@@ -856,21 +891,18 @@ static void outAck(const String& from, const String& id, bool rej) {
 
 bool sendRaw(const String& tnc2) {
   Aprs::Packet p;
-  if (!Aprs::parse(tnc2, p)) return false;
+  if (!Aprs::parse(tnc2, p) || !Aprs::oneLine(p.info)) return false;
+  // Venga por donde venga (KISS, JSON, API), solo con nuestro indicativo y cualquier SSID: el equipo
+  // no transmite en nombre de otro
+  int dash = p.src.indexOf('-');
+  if (!(dash < 0 ? p.src : p.src.substring(0, dash)).equalsIgnoreCase(cfg.callsign)) return false;
   return transmit(Aprs::toTnc2(p), "raw");
 }
 
 bool position(double& lat, double& lon, float& altM) { return myPosition(lat, lon, altM); }
 
-// Mensaje para nosotros llegado por APRS-IS: igual que por radio (el acuse sale por radio y
-// el iGate lo sube también a APRS-IS, así llega a quien lo mandó). Si no podemos transmitir
-// (solo RX o batería baja), el acuse va directo a APRS-IS.
-void onIsPacket(const Aprs::Packet& p) {
-  checkMessage(p);
-  Aprs::Msg m;
-  if ((!ConfigStore::canTransmit() || st.lowBat) && Aprs::parseMessage(p, m) && !m.ack && !m.rej && m.id.length())
-    Net::sendIs(ConfigStore::myCall() + ">" CHIRP_TOCALL ",TCPIP*:" + Aprs::ackFor(p.src, m.id));
-}
+// Mensaje para nosotros llegado por APRS-IS: igual que por radio, con el acuse por APRS-IS
+void onIsPacket(const Aprs::Packet& p) { checkMessage(p, Src::Is); }
 
 // ------------------------------------------------------------ GPS manual
 void toggleGps() {
@@ -949,7 +981,7 @@ static uint32_t sosNextAt = 0;
 // Con indicativo, el SOS sale con él aunque el equipo esté en solo escucha. Sin indicativo,
 // sólo si sos.noCall (de fábrica sí): origen "SOS" + 3 cifras hex del chip, p.ej. SOS3F2. No
 // vale NOCALL: los servidores APRS-IS (aprsc) y muchos iGates lo descartan.
-static String sosCall() {
+String sosCall() {
   if (Aprs::callsignValid(cfg.callsign)) return ConfigStore::myCall();
   char b[8];
   snprintf(b, sizeof(b), "SOS%03X", (unsigned)(Platform::chipId() & 0xFFF));
@@ -1164,17 +1196,21 @@ void begin() {
 }
 
 // SOS recibido sin ver: el LED hace un doble destello cada segundo (también en placas sin
-// pantalla). Sin botón no hay forma de darlo por visto: se calla solo a los 30 min.
+// pantalla). Sin botón, o en un digi que nadie mira, se calla solo a los 30 min: la pantalla
+// encendida y el LED acabarían con la batería. Queda en su página.
 static void sosRxTick() {
   SosHeard& s = st.sosRx;
   if (!s.alert) return;
   uint32_t now = millis();
-#if !defined(BUTTON_PIN)
-  if (now - s.alertMs > 30UL * 60 * 1000) {
+#if defined(BUTTON_PIN)
+  bool alone = cfg.mode == OpMode::Digi;
+#else
+  bool alone = true;
+#endif
+  if (alone && now - s.alertMs > 30UL * 60 * 1000) {
     sosRxAck();
     return;
   }
-#endif
 #ifdef PIN_LED1
   if (!sosAt) {
     uint32_t ph = now % 1000;
@@ -1229,6 +1265,7 @@ static void batteryGuard() {
 
 void loop() {
   static uint32_t tBat = 0, tSens = 0;
+  Radio::keepAlive();
   handleRx();
   handleQueue();
 #if defined(BUTTON_PIN)

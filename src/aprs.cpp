@@ -13,6 +13,8 @@ bool parse(const String& raw, Packet& p) {
   int gt = s.indexOf('>');
   int colon = s.indexOf(':');
   if (gt <= 0 || colon <= gt) return false;
+  for (int i = 0; i < colon; ++i)
+    if ((uint8_t)s[i] <= 32 || (uint8_t)s[i] >= 127) return false;
   p.src = s.substring(0, gt);
   String hdr = s.substring(gt + 1, colon);
   int comma = hdr.indexOf(',');
@@ -26,6 +28,22 @@ bool parse(const String& raw, Packet& p) {
   while (p.info.endsWith("\n") || p.info.endsWith("\r")) p.info.remove(p.info.length() - 1);
   p.valid = p.src.length() > 0 && p.src.length() <= 9 && p.dest.length() > 0;
   return p.valid;
+}
+
+bool unwrap(const Packet& p, Packet& inner) {
+  return p.info.startsWith("}") && parse(p.info.substring(1), inner) && !inner.info.startsWith("}");
+}
+
+bool oneLine(const String& s) {
+  for (size_t i = 0; i < s.length(); ++i)
+    if (s[i] == '\r' || s[i] == '\n' || !s[i]) return false;
+  return true;
+}
+
+bool noCall(const String& src) {
+  int dash = src.indexOf('-');
+  String b = dash < 0 ? src : src.substring(0, dash);
+  return b.equalsIgnoreCase("NOCALL") || b.equalsIgnoreCase("N0CALL");
 }
 
 String toTnc2(const Packet& p) {
@@ -107,8 +125,8 @@ String weather(double lat, double lon, bool hasT, float tC, bool hasH, float hum
   s += b;
   if (hasH) {
     int h = (int)lround(hum);
-    if (h >= 100) h = 0;  // APRS: "00" = 100 %
     if (h < 1) h = 1;
+    if (h >= 100) h = 0;  // APRS: "00" = 100 %
     snprintf(b, sizeof(b), "h%02d", h);
     s += b;
   }
@@ -198,7 +216,7 @@ bool decodePosition(const String& info, double& lat, double& lon) {
     if (s[7] == 'S') lat = -lat;
     lon = numAt(s + 9, 3) + numAt(s + 12, 5) / 60.0;
     if (s[17] == 'W') lon = -lon;
-    return true;
+    return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
   }
   // comprimida: T YYYY XXXX
   uint32_t y = 0, x = 0;
@@ -308,6 +326,8 @@ uint32_t dupeHash(const Packet& p) {
   String src = p.src;
   src.toUpperCase();
   mix(src);
+  // El destino cuenta: en Mic-E lleva la latitud y si es una emergencia
+  mix(p.dest);
   mix(p.info);
   return h;
 }

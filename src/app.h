@@ -17,7 +17,8 @@ bool sendRaw(const String& tnc2);
 bool sendService(const char* to, const char* text, const char* path, const char* kind);
 bool canReply();         // puede transmitir ahora (indicativo, TX, batería y radio)
 bool txWaiting();        // algo propio espera a que el canal quede libre
-void onConfigChanged(bool radioChanged);
+bool onConfigChanged(bool radioChanged);  // false: la radio no admite esos ajustes
+String sosCall();        // origen de nuestro SOS (con o sin indicativo)
 void toggleGps();        // 3 pulsaciones: GPS on/off (solo si está activado en la config)
 void sosArm();           // 5 pulsaciones: cuenta atrás de 5 s y baliza de emergencia Mic-E
 int secondsToBeacon();   // -1 si no hay baliza prevista (RX, sin GPS)

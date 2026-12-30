@@ -25,6 +25,10 @@ bool addPeer(bool admin, const char* call, const uint8_t pub[32]);  // si ya est
 bool delPeer(bool admin, const char* call);
 const VaultData::Peer* find(bool admin, const char* call);
 bool newKeys();   // claves nuevas: los demás equipos dejan de reconocer a este
+// Cuenta que lleva cada sesión que abre este equipo: siempre mayor que las anteriores
+uint32_t nextOpen();
+// ¿Es mayor que la última de ese administrador? Entonces la apunta. Una apertura grabada, no
+bool freshOpen(const char* call, uint32_t count);
 void rewrite();   // vuelve a guardar las dos copias (tras borrar el resto de la memoria)
 
 void random(uint8_t* out, size_t n);  // azar bueno: generador del chip pasado por SHA-256

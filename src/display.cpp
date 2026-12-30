@@ -4,6 +4,7 @@
 // gfx_eink.cpp) y pantallas a color (Wireless Tracker, T114, T190, T-Deck, Pager: gfx_tft.cpp)
 #include "lang.h"
 #include "display.h"
+#include "admin.h"
 #include "gfx.h"
 #include "app.h"
 #include "airtime.h"
@@ -815,6 +816,7 @@ static void menuSelect() {
       App::cycleMode();  // respeta el bloqueo sin indicativo
       break;
     case M_POWER: {
+      Admin::trialCancel();  // lo hecho a mano manda sobre lo que esté a prueba por radio
       // siguiente escalón dentro de lo que admite la radio; si no hay escalón antes del
       // máximo, el máximo; desde el máximo vuelve al más bajo
       int8_t lo = Radio::minPower(), hi = Radio::maxPower(), cur = effPower();
@@ -852,6 +854,7 @@ static void menuSelect() {
     case M_GPS:
       // Off -> On -> Ahorro -> Off («Siempre», puesto desde la web, cuenta como On).
       // Si la placa no puede cortar el GPS: Off <-> On (y On ya es siempre encendido).
+      Admin::trialCancel();
       if (Gps::canSwitch()) cfg.gps.mode = cfg.gps.mode == 0 ? 1 : (cfg.gps.mode == 2 ? 0 : 2);
       else cfg.gps.mode = cfg.gps.mode == 0 ? 1 : 0;
       ConfigStore::save();
@@ -2068,7 +2071,7 @@ void wake() {
 void flash(const String& title, const String& line, uint16_t ms) {
   flashTitle = title;
   flashLine = line;
-  flashUntil = millis() + ms;
+  flashUntil = (millis() + ms) | 1;
   flashDots = pressDots;  // si viene de una multipulsación, conserva los puntos
   pressDots = 0;
   wake();
@@ -2109,7 +2112,7 @@ void sosCountdown(int8_t secondsLeft) {
 void sosResult(bool ok) {
   sosLeft = 0;
   sosOk = ok;
-  sosResultUntil = millis() + 5000;
+  sosResultUntil = (millis() + 5000) | 1;
   wake();
 }
 
@@ -2127,7 +2130,7 @@ void onRx(const String& call, float distKm) {
   char d[10];
   fmtDist(d, sizeof(d), distKm);
   rxText = "RX " + call + (distKm >= 0 ? String(" ") + d : String(""));
-  rxUntil = millis() + 2000;  // no despierta la pantalla: un digi recibe mucho
+  rxUntil = (millis() + 2000) | 1;  // no despierta la pantalla: un digi recibe mucho
   if (!oled || !oled->eink()) dirty = true;  // e-ink: sale en la lista, sin prisa
 }
 
@@ -2327,10 +2330,17 @@ void onNav(int8_t dx, int8_t dy) {
   pageIdx = (uint8_t)(((int)pageIdx + n + d) % n);
 }
 
+// ¿Sigue vigente? Al pasar se pone a 0: así no revive cuando millis() da la vuelta (49 días)
+static bool still(uint32_t& until, uint32_t now) {
+  if (until && (int32_t)(until - now) <= 0) until = 0;
+  return until != 0;
+}
+
 void update() {
   if (!oled) return;
   uint32_t now = millis();
-  bool sos = sosLeft > 0 || now < sosResultUntil || st.sosRx.alert;
+  const bool sosSaid = still(sosResultUntil, now), flashing = still(flashUntil, now), rxShown = still(rxUntil, now);
+  bool sos = sosLeft > 0 || sosSaid || st.sosRx.alert;
   if (!dirty && now - lastDraw < (sos ? 200u : 1000u)) return;
   bool urgent = dirty;  // tras pulsar o un aviso: la e-ink refresca ya
   dirty = false;
@@ -2351,8 +2361,8 @@ void update() {
 #endif
   oled->clearBuffer();
   oled->native(false);  // e-ink: avisos y menús con la disposición del OLED, ampliada
-  if (oled->color() && (sosLeft > 0 || now < sosResultUntil || st.sosRx.alert)) oled->setColor(C_RED);
-  if (sosLeft > 0 || now < sosResultUntil) {
+  if (oled->color() && (sosLeft > 0 || sosSaid || st.sosRx.alert)) oled->setColor(C_RED);
+  if (sosLeft > 0 || sosSaid) {
     drawSos(now);
   } else if (st.sosRx.alert) {
     drawSosRx(now);
@@ -2365,7 +2375,7 @@ void update() {
     const char *t, *l;
     pressPreview(pressDots, t, l);
     drawPopup(t, l, pressDots);
-  } else if (now < flashUntil) {
+  } else if (flashing) {
     drawPopup(flashTitle.c_str(), flashLine.c_str(), flashDots);
   } else if (msgPopup && st.msgN) {
     drawMsgPopup();
@@ -2413,7 +2423,7 @@ void update() {
       if (i == pageIdx) oled->drawBox(x, 62, 3, 2);
       else oled->drawPixel(x + 1, 63);
     }
-    if (now < rxUntil) {
+    if (rxShown) {
       oled->setFont(F_BODY);
       // tapa entera la última línea de la página (las hay en y=47..52), no a medias
       oled->drawBox(0, 47, W, 17);

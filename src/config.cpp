@@ -5,7 +5,9 @@
 #include "aprs.h"
 #include "backup.h"
 #include "platform.h"
+#include "radio_check.h"
 #include "vault.h"
+#include <new>
 
 // Memoria interna: InternalFS (LittleFS de Adafruit) en nRF52, LittleFS en ESP32
 #if defined(CHIRP_ESP32)
@@ -38,6 +40,11 @@ bool setNum(T& dst, JsonVariantConst v) {
   bool changed = nv != dst;
   dst = nv;
   return changed;
+}
+// Segundos entre balizas, siempre dentro de sus límites (también lo que ya estuviera guardado)
+void setSecs(uint16_t& dst, JsonVariantConst v, uint16_t lo) {
+  double n = v.is<double>() ? v.as<double>() : 0;
+  dst = RadioCheck::seconds(n > 1e6 ? 1000000 : (int64_t)n, dst, lo);
 }
 String ch(char c) { return String(c); }
 
@@ -257,8 +264,12 @@ void toJson(JsonObject o, bool secrets) {
   Admin::hold(false);
 }
 
+static bool radioBad = false;
+bool radioRejected() { return radioBad; }
+
 bool fromJson(JsonObjectConst o) {
   bool radioChanged = false;
+  radioBad = false;
   setStr(cfg.callsign, sizeof(cfg.callsign), o["callsign"], true);
   setNum(cfg.ssid, o["ssid"]);
   if (cfg.ssid > 15) cfg.ssid = 0;
@@ -269,12 +280,24 @@ bool fromJson(JsonObjectConst o) {
 
   JsonObjectConst r = o["radio"];
   if (!r.isNull()) {
-    radioChanged |= setNum(cfg.radio.freq, r["freq"]);
-    radioChanged |= setNum(cfg.radio.bw, r["bw"]);
-    radioChanged |= setNum(cfg.radio.sf, r["sf"]);
-    radioChanged |= setNum(cfg.radio.cr, r["cr"]);
+    float freq = cfg.radio.freq, bw = cfg.radio.bw;
+    int sf = cfg.radio.sf, cr = cfg.radio.cr;
+    setNum(freq, r["freq"]);
+    setNum(bw, r["bw"]);
+    setNum(sf, r["sf"]);
+    setNum(cr, r["cr"]);
+    if (RadioCheck::settings(freq, bw, sf, cr) != RadioCheck::Bad::No) {
+      radioBad = true;
+    } else {
+      radioChanged |= freq != cfg.radio.freq || bw != cfg.radio.bw || sf != cfg.radio.sf || cr != cfg.radio.cr;
+      cfg.radio.freq = freq;
+      cfg.radio.bw = bw;
+      cfg.radio.sf = (uint8_t)sf;
+      cfg.radio.cr = (uint8_t)cr;
+    }
     radioChanged |= setNum(cfg.radio.power, r["power"]);
     radioChanged |= setNum(cfg.radio.preamble, r["preamble"]);
+    cfg.radio.preamble = constrain(cfg.radio.preamble, (uint16_t)6, (uint16_t)64);
     radioChanged |= setNum(cfg.radio.sync, r["sync"]);
     radioChanged |= setNum(cfg.radio.boostedRx, r["boosted"]);
     radioChanged |= setNum(cfg.radio.pa24, r["pa24"]);
@@ -286,9 +309,9 @@ bool fromJson(JsonObjectConst o) {
     setChar(cfg.tracker.symbol, t["symbol"]);
     setStr(cfg.tracker.comment, sizeof(cfg.tracker.comment), t["comment"]);
     setNum(cfg.tracker.smart, t["smart"]);
-    setNum(cfg.tracker.interval, t["interval"]);
-    setNum(cfg.tracker.slowRate, t["slowRate"]);
-    setNum(cfg.tracker.fastRate, t["fastRate"]);
+    setSecs(cfg.tracker.interval, t["interval"], RadioCheck::MIN_TRACKER);
+    setSecs(cfg.tracker.slowRate, t["slowRate"], RadioCheck::MIN_TRACKER);
+    setSecs(cfg.tracker.fastRate, t["fastRate"], RadioCheck::MIN_FAST);
     setNum(cfg.tracker.lowSpeed, t["lowSpeed"]);
     setNum(cfg.tracker.highSpeed, t["highSpeed"]);
     setNum(cfg.tracker.turnMin, t["turnMin"]);
@@ -323,7 +346,7 @@ bool fromJson(JsonObjectConst o) {
     setChar(cfg.digi.table, d["table"]);
     setChar(cfg.digi.symbol, d["symbol"]);
     setStr(cfg.digi.comment, sizeof(cfg.digi.comment), d["comment"]);
-    setNum(cfg.digi.interval, d["interval"]);
+    setSecs(cfg.digi.interval, d["interval"], RadioCheck::MIN_DIGI);
     setNum(cfg.digi.lat, d["lat"]);
     setNum(cfg.digi.lon, d["lon"]);
     setNum(cfg.digi.alt, d["alt"]);
@@ -338,8 +361,7 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.digi.wx, d["wx"]);
     setNum(cfg.digi.on, d["on"]);
     setNum(cfg.digi.telem, d["telem"]);
-    setNum(cfg.digi.telemInterval, d["telemInterval"]);
-    if (cfg.digi.telemInterval < 600) cfg.digi.telemInterval = 600;  // es un canal compartido
+    setSecs(cfg.digi.telemInterval, d["telemInterval"], RadioCheck::MIN_DIGI);  // es un canal compartido
   }
 
   JsonObjectConst g = o["gps"];
@@ -413,8 +435,7 @@ bool fromJson(JsonObjectConst o) {
     setNum(cfg.igate.rfToIs, ig["rfToIs"]);
     setNum(cfg.igate.isToRf, ig["isToRf"]);
     setNum(cfg.igate.beacon, ig["beacon"]);
-    setNum(cfg.igate.beaconSec, ig["beaconSec"]);
-    if (cfg.igate.beaconSec < 600) cfg.igate.beaconSec = 600;  // APRS-IS: no más de 1 cada 10 min
+    setSecs(cfg.igate.beaconSec, ig["beaconSec"], RadioCheck::MIN_DIGI);  // APRS-IS: no más de 1 cada 10 min
     setStr(cfg.igate.comment, sizeof(cfg.igate.comment), ig["comment"]);
   }
   JsonObjectConst n = o["net"];
@@ -428,44 +449,72 @@ bool fromJson(JsonObjectConst o) {
   return radioChanged;
 }
 
+// Cada guardado lleva un número. Al arrancar vale el más alto entero, no siempre el fichero: si solo
+// se pudo escribir la copia, sin él volvería lo de antes
+static uint32_t rev = 0;
+static uint32_t savedHash = 0;  // lo último que quedó bien en los dos sitios (0 = no se sabe)
+
+static uint32_t hashOf(const String& s) {
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < s.length(); ++i) h = (h ^ (uint8_t)s[i]) * 16777619u;
+  return h ? h : 1;
+}
+
 bool save() {
   JsonDocument doc;
   toJson(doc.to<JsonObject>());
   String out;
   serializeJson(doc, out);
+  uint32_t h = hashOf(out);
+  if (h == savedHash) return true;  // nada nuevo: no se gasta la memoria
+  doc["rev"] = ++rev;
+  out = "";
+  serializeJson(doc, out);
   // Primero el fichero y luego la copia: se corte cuando se corte, una de las dos está entera
   String back;
-  bool ok = fsWrite(CFG_FILE, out) && fsRead(CFG_FILE, back) && back == out;
-  return Backup::write(out) || ok;
+  bool file = fsWrite(CFG_FILE, out) && fsRead(CFG_FILE, back) && back == out;
+  bool copy = Backup::write(out);
+  savedHash = file && copy ? h : 0;
+  return file || copy;
 }
 
 static bool fromBackup = false;
 bool restored() { return fromBackup; }
 
+static bool isConfig(const String& s, JsonDocument& d) { return !deserializeJson(d, s) && d.is<JsonObject>(); }
+
 bool begin() {
   bool fs = fsBegin();
-  String in;
-  JsonDocument doc;
-  if (fs && fsRead(CFG_FILE, in) && !deserializeJson(doc, in) && doc.is<JsonObject>()) {
+  String in, copy;
+  JsonDocument doc, dcopy;
+  bool a = fs && fsRead(CFG_FILE, in) && isConfig(in, doc);
+  bool b = Backup::read(copy) && isConfig(copy, dcopy);
+  uint32_t ra = a ? doc["rev"] | 0u : 0, rb = b ? dcopy["rev"] | 0u : 0;
+  rev = ra > rb ? ra : rb;
+  if (a && (!b || ra >= rb)) {
     fromJson(doc.as<JsonObjectConst>());
     Backup::write(in);  // la primera vez tras actualizar, o si un corte pilló a la copia
     return true;
   }
-  if (Backup::read(in) && !deserializeJson(doc, in) && doc.is<JsonObject>()) {
-    fromJson(doc.as<JsonObjectConst>());
-    fromBackup = true;
+  if (b) {
+    fromJson(dcopy.as<JsonObjectConst>());
+    fromBackup = !a;
   }
   return save();  // rehace el fichero (la primera vez, con los valores de fábrica)
 }
 
 void factoryReset() {
-  cfg = Config();
+  Admin::trialCancel();  // que no vuelvan luego los valores de antes de la prueba
+  // En su sitio: una copia entera en la pila son 1,5 KB de los 4 del nRF52
+  cfg.~Config();
+  new (&cfg) Config();
   save();
 }
 
 void eraseAll() {
   Backup::erase();
   fsFormat();
+  savedHash = 0;
   Vault::rewrite();
 }
 

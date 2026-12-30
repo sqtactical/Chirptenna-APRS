@@ -29,9 +29,11 @@ Todos son mensajes APRS sin número (sin acuse), de 67 letras como mucho. A es e
 | A → B | `ADM <n> <orden> SIG <firma>` | 64 bits |
 | B → A | `ADM R<n> <respuesta> SIG <firma>` | 64 bits |
 
-- `nA` y `nB`: 8 bytes al azar, de un solo uso.
+- `nA`: 8 bytes. Los 4 primeros son un contador (el más significativo delante) que el administrador guarda y que sube en
+  cada apertura; los otros 4 son al azar. `nB`: 8 bytes al azar, de un solo uso.
 - Números y firmas, en base64 para URL sin relleno: 11 letras para 8 bytes y 22 para 16.
-- `<n>`: de 1 a 99, sin ceros delante, siempre mayor que el anterior. Después de 99 hay que abrir otra sesión.
+- `<n>`: de 1 a 99, sin ceros delante. Empieza en 1 y va de uno en uno: el nodo solo acepta el siguiente. Después de 99
+  hay que abrir otra sesión.
 - Orden y respuesta: 43 letras como mucho, sin `|`, `~` ni `{`.
 - Los textos «abrir sesion» y «sesion abierta» son parte del formato y no se traducen.
 
@@ -41,9 +43,9 @@ HMAC-SHA256 recortado a los primeros bytes. Cada texto va con su byte 0 final.
 
 ```
 secreto = X25519(privada propia, pública del otro)
-K       = HMAC(secreto, "CHIRP-ADM1\0" "key\0" pública_A pública_B)
+K       = HMAC(secreto, "CHIRP-ADM2\0" "key\0" pública_A pública_B)
 MAC(clave, qué, de, para, nA?, nB?, n?, texto?) =
-          HMAC(clave, "CHIRP-ADM1\0" qué\0 de\0 para\0 [nA] [nB] [n (1 byte) texto\0])
+          HMAC(clave, "CHIRP-ADM2\0" qué\0 de\0 para\0 [nA] [nB] [n (1 byte) texto\0])
 Ks      = MAC(K, "session", A, B, nA, nB)
 ```
 
@@ -53,7 +55,9 @@ Ks      = MAC(K, "session", A, B, nA, nB)
 Lo que esto impide:
 
 - **Hacerse pasar por otro**: sin la clave privada no hay firma válida, aunque se use su indicativo.
-- **Repetir lo grabado**: cada sesión depende de los dos números al azar, y cada orden, de un número que no vuelve.
+- **Repetir lo grabado**: cada sesión depende de los dos números, y cada orden, de uno que no vuelve. El nodo guarda el
+  último contador de cada administrador y no contesta a una apertura que lo repita o vaya por detrás, ni siquiera tras
+  reiniciarse: repetir grabaciones no le hace transmitir ni deja fuera al administrador.
 - **Aprovechar una sesión abierta**: cada orden lleva su firma. Tener la sesión abierta no sirve a nadie más.
 - **Echar al administrador**: una petición de apertura no cierra la sesión en curso hasta que llega su primera orden bien firmada.
 
@@ -62,9 +66,11 @@ quítalo de los demás en cuanto lo sepas (`admin del`, o por USB o Bluetooth).
 
 ## Tiempos
 
-- La sesión caduca a los 3 minutos sin órdenes. El nodo contesta a 12 aperturas cada 10 minutos como mucho.
+- La sesión caduca a los 3 minutos sin órdenes, y la primera tiene que llegar en ese plazo. Solo hay una a la vez. El nodo
+  contesta a 12 aperturas cada 10 minutos como mucho.
 - Sin respuesta, el administrador repite el mismo mensaje cada 35 s, hasta 4 envíos. El nodo no ejecuta dos veces la
-  misma orden: repite la respuesta.
+  misma orden: repite la respuesta, 3 veces como mucho.
+- Quitar a un administrador vale al momento, también para la sesión que tenga abierta.
 
 ## Órdenes
 
@@ -79,7 +85,7 @@ quítalo de los demás en cuanto lo sepas (`admin del`, o por USB o Bluetooth).
 | `set power D`, `set mode digi/tracker/tracker_digi`, `digi on/off`, `set wide1/widen/gps/igate on/off`, `set hops N` | **A prueba 10 minutos** |
 | `set radio FREQ BW SF CR` | **A prueba 5 minutos**. El administrador cambia también, para seguirlo |
 | `ok`, `cancel` | Guarda o deshace lo que está a prueba |
-| `admin list`, `admin del X` | Administradores. Ni a uno mismo ni al último |
+| `admin list`, `admin del X` | Administradores. Ni a uno mismo, ni al último, ni al primero de la lista (ese, solo por USB o Bluetooth) |
 | `reboot`, `end` | Reinicia; cierra la sesión |
 
 Lo que está a prueba no se guarda hasta el `ok`: si no llega, o si el equipo se reinicia, vuelve a lo de antes.
@@ -104,7 +110,7 @@ Solo se contestan las que llegan por radio.
 ```
 privada de A  00 01 02 … 1f            pública  j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8
 privada de B  40 41 42 … 5f            pública  eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo
-K             6094af08687f4277eb0e9f1a932e1e92314c978117a09f3776cae67b5ce44ccd
+K             e8be17ce0fbd9e1386570debe7d01078daa5098d3ccbe357a2e635ac7aa3640d
 ```
 
 ---
@@ -113,7 +119,7 @@ K             6094af08687f4277eb0e9f1a932e1e92314c978117a09f3776cae67b5ce44ccd
 
 Orders between two Chirptenna devices travel as plain APRS messages, **signed but never encrypted**: anyone can read
 them, only a listed administrator can issue them. X25519 key agreement gives a shared secret; each session mixes in
-two one-time random numbers, and every order carries an increasing number and a truncated HMAC-SHA256 (128 bits to
+a counter that never goes back and one-time random numbers, and every order carries an increasing number and a truncated HMAC-SHA256 (128 bits to
 open the session, 64 bits per order). Settings that could cut the node off are applied on trial and revert by
 themselves unless confirmed with `ok`. Keys, PIN, WiFi password, callsign and firmware can never be changed by
 radio. The feature is off by default. The exact byte layout is in *La firma* above and in `src/admin_link.cpp`.

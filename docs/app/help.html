@@ -99,7 +99,7 @@
 <p>There are two ways in <span class="ui">Config → Connection → WiFi</span>:</p>
 <table>
   <tr><th>Option</th><th>What for</th></tr>
-  <tr><td>Chirptenna (ESP32)</td><td>ESP32 boards running Chirptenna. The device and the phone on the same network and, on the device's web page, <em>HTTP API</em> ticked. Enter the device's IP (if you connect over Bluetooth first, the app picks it up by itself) and the API key or, if you have not set one, the device PIN (firmware 0.3.0). It works just like Bluetooth, except for the PIN and keys, which can only be viewed over WiFi.</td></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>ESP32 boards running Chirptenna. The device and the phone on the same network and, on the device's web page, <em>HTTP API</em> ticked. Enter the device's IP (if you connect over Bluetooth first, the app picks it up by itself) and its key. From firmware 0.3.0 on, each device creates its own: connect over Bluetooth first and the app stores it. It works just like Bluetooth, except for the PIN and keys, which can only be viewed, and managing other nodes, which does not work over WiFi.</td></tr>
   <tr><td>TNC over TCP</td><td>Any device with a KISS or TNC2 TNC on the network: CA2RXU and APRS LoRa+ iGates, the APRS LoRa+ tracker or Chirptenna's KISS over TCP on ESP32. Enter the IP, the port (8001 on iGates) and the format (KISS or TNC2, the same as on the device). See <a href="#otros">Other firmwares</a>.</td></tr>
 </table>
 <div class="box tip"><b>Enter the IP, not the name</b>Android usually does not resolve <code>.local</code> names (such as <code>igate-EA1ABC.local</code>). The IP is shown on the device's screen or web page, or in your router's device list. If the device is in access point mode (no home network), it is usually <code>192.168.4.1</code> and the phone must be connected to its WiFi.</div>
@@ -136,7 +136,7 @@
 <p>In APRS, messages go from one callsign to another and carry a number at the end (<code>:EA1ABC-7 :Hello{12</code>). The receiver replies with an <b>ack</b> (acknowledgement) with the same number (<code>:EA5JSQ-7 :ack12</code>). This is part of the APRS standard, not something of Chirptenna's: APRSdroid, CA2RXU and APRS LoRa+ trackers, and Yaesu and Kenwood radios reply too.</p>
 <table>
   <tr><th>Status</th><th>What it means</th></tr>
-  <tr><td>sent</td><td>It went out on the air. The device repeats it after 30, 60 and 120 seconds until the ack arrives.</td></tr>
+  <tr><td>sent</td><td>It went out on the air. If no ack arrives, the device repeats it up to three more times, waiting 45 seconds, a minute and a half and 3 minutes.</td></tr>
   <tr><td>✓✓ received</td><td>Your device heard the recipient's ack: their device got it.</td></tr>
   <tr><td>✖ no ack</td><td>After the retries and a few minutes' wait (9 in total) no ack has arrived. The message may not have reached them, their ack may not be reaching you, or their device may not support messages (some trackers only beacon).</td></tr>
   <tr><td>rejected</td><td>They received it, but their device does not accept it (<code>rej</code>).</td></tr>
@@ -161,9 +161,10 @@
 <h2 id="seguridad">PIN and keys</h2>
 <p>In <span class="ui">Config → Security</span>, with Chirptenna 0.3.0 or later.</p>
 <ul>
-  <li><b>Change the factory PIN</b>: with it, anyone nearby can get into your device. Phones already paired keep working.</li>
+  <li><b>Change the factory PIN</b>: with it, anyone nearby can get into your device. Until you change it, it allows nothing else over Bluetooth. Phones already paired keep working.</li>
   <li><b>Code on screen</b>, if the device has one: it shows a different code each time. It is the safest option.</li>
   <li>If you <b>forget the PIN</b>, connect the device to the <a href="../">web page</a> over USB and set another.</li>
+  <li><b>WiFi key</b> (ESP32): each device creates its own and shows it on this same screen. It is not the PIN.</li>
   <li><b>Keys</b>: each device has a public one, which can be shown to anyone, and a private one, which never leaves it. The <em>fingerprint</em> is 12 letters for comparing keys at a glance.</li>
 </ul>
 

@@ -38,7 +38,7 @@ int main() {
   for (long c = 0; c <= pasos; ++c) {
     Flash g = f; Rec n = v; n.d.pin = 222222; g.corte = c;
     bool ok = VaultCore::save(g, n);
-    OK(ok == (c >= pasos)); g.enciende();
+    OK(ok == (c >= pasos / 2)); g.enciende();  // con la primera entera ya está guardado
     // otro corte mientras se arregla, en unos cuantos puntos
     for (long c2 : {0L, 1L, 40L, (long)sizeof(Rec) / 2, (long)sizeof(Rec), -1L}) {
       Flash h = g; h.corte = c2; VaultCore::load(h, w); h.enciende();
@@ -55,6 +55,16 @@ int main() {
     g = f; g.m[0][i] ^= 0x10; g.m[1][i] ^= 0x01; OK(VaultCore::load(g, w) == VaultCore::Load::Damaged);
   }
   { Flash g = f; g.hay[0] = false; OK(VaultCore::load(g, w) == VaultCore::Load::Ok && g.hay[0]); }  // ESP32: la web borra la NVS
+  // Registro 1 (0.3.0-beta.1), sin las cuentas: se lee sin perder nada, y roto no cuela
+  {
+    static Rec o; o = v; memset(&o.d.adminSeq, 0xFF, sizeof(o.d) - VaultCore::DATA1);
+    o.magic = VaultCore::MAGIC1; o.crc = VaultCore::crcOf(o, VaultCore::DATA1);
+    Flash g; g.write(0, o); g.write(1, o);
+    OK(VaultCore::ours(o) && VaultCore::load(g, w) == VaultCore::Load::Ok);
+    OK(w.d.pin == 111111 && !memcmp(w.d.priv, v.d.priv, 32) && !w.d.openSeq && !w.d.adminSeq[0] && !w.d.adminSeq[3]);
+    w.d.openSeq = 32; OK(VaultCore::save(g, w)); OK(VaultCore::load(g, x) == VaultCore::Load::Ok && x.d.openSeq == 32 && x.magic == VaultCore::MAGIC);
+    g.write(0, o); g.write(1, o); g.m[0][20] ^= 1; g.m[1][20] ^= 1; OK(VaultCore::load(g, w) == VaultCore::Load::Damaged);
+  }
   printf("%d comprobaciones, %d fallos (registro de %d bytes)\n", cuenta, fallos, (int)sizeof(Rec));
   return fallos ? 1 : 0;
 }

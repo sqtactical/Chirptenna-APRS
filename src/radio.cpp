@@ -7,6 +7,8 @@
 #include "board.h"
 #include "platform.h"
 #include "config.h"
+#include "comms.h"
+#include "lang.h"
 #include <RadioLib.h>
 #include <SPI.h>
 
@@ -38,6 +40,8 @@ static int8_t minPwr = -9;
 static bool bandIsOk = false;
 static bool chipOn2g4 = false;  // banda programada ahora en el chip
 static bool isSx1280 = false;
+static bool useDefaults = false;  // los ajustes guardados no valen: a la escucha con los de fábrica
+static uint8_t errors = 0;        // envíos fallidos seguidos
 
 struct Params {
   float f, bw;
@@ -49,6 +53,7 @@ static Params eff() {
   Params p{c.freq, c.bw, c.sf, c.cr};
   bool want2g4 = c.freq > 1000.0f;
   bandIsOk = chipBands & (want2g4 ? BAND_2G4 : BAND_SUB);
+  if (useDefaults) bandIsOk = false;
   if (!bandIsOk)
     p = (chipBands & BAND_SUB) ? Params{433.775f, 125.0f, 12, 5} : Params{2427.0f, 812.5f, 12, 5};
   bool is2g4 = p.f > 1000.0f;
@@ -471,6 +476,37 @@ bool receiving() {
   return rx;
 }
 
+// Prueba los chips compilados para esta placa y se queda con el primero que responde
+static bool findChip() {
+  bool ok = false;
+#if defined(USE_LR2021)
+  if (!ok) ok = tryLR2021();
+#endif
+#if defined(USE_LR1121)
+  if (!ok) ok = tryLR1121();
+#endif
+  // El SX127x va antes que los SX126x: buscar un SX126x en una placa que no lo tiene puede
+  // tardar decenas de segundos (RadioLib espera hasta 1 s al pin BUSY en cada uno de sus 10
+  // intentos), mientras que el SX127x no tiene BUSY y se descarta en unos 100 ms.
+  // T-Beam: las hay con SX1276 y con SX1262.
+#if defined(USE_RF95)
+  if (!ok) ok = trySX127x();
+#endif
+#if defined(USE_SX1262)
+  if (!ok) ok = trySX126x("SX1262");
+#endif
+#if defined(USE_SX1268)
+  if (!ok) ok = trySX126x("SX1268");
+#endif
+#if defined(USE_LLCC68)
+  if (!ok) ok = trySX126x("LLCC68");
+#endif
+#if defined(USE_SX1280)
+  if (!ok) ok = trySX1280();
+#endif
+  return ok;
+}
+
 bool begin() {
 #if defined(SX126X_POWER_EN)
   pinMode(SX126X_POWER_EN, OUTPUT);
@@ -503,40 +539,47 @@ bool begin() {
   digitalWrite(LORA_KCT8103L_PA_CTX, LOW);
 #endif
   spiBegin();
-  bool ok = false;
-#if defined(USE_LR2021)
-  if (!ok) ok = tryLR2021();
-#endif
-#if defined(USE_LR1121)
-  if (!ok) ok = tryLR1121();
-#endif
-  // El SX127x va antes que los SX126x: buscar un SX126x en una placa que no lo tiene puede
-  // tardar decenas de segundos (RadioLib espera hasta 1 s al pin BUSY en cada uno de sus 10
-  // intentos), mientras que el SX127x no tiene BUSY y se descarta en unos 100 ms.
-  // T-Beam: las hay con SX1276 y con SX1262.
-#if defined(USE_RF95)
-  if (!ok) ok = trySX127x();
-#endif
-#if defined(USE_SX1262)
-  if (!ok) ok = trySX126x("SX1262");
-#endif
-#if defined(USE_SX1268)
-  if (!ok) ok = trySX126x("SX1268");
-#endif
-#if defined(USE_LLCC68)
-  if (!ok) ok = trySX126x("LLCC68");
-#endif
-#if defined(USE_SX1280)
-  if (!ok) ok = trySX1280();
-#endif
+  static bool first = true;
+  if (first && ConfigStore::radioRejected()) useDefaults = true;  // lo guardado no valía
+  first = false;
+  bool ok = findChip();
+  if (!ok && !useDefaults) {
+    // ¿No está, o no admite lo configurado? Con los valores de fábrica se sabe
+    useDefaults = true;
+    ok = findChip();
+    if (!ok) useDefaults = false;
+  }
   if (!ok) return false;
   phy->setPacketReceivedAction(onIrq);
+  errors = 0;
   startRx();
   return true;
+}
+bool rejected() { return useDefaults; }
+
+void keepAlive() {
+  static const uint16_t WAIT_MIN[] = {1, 5, 30, 360};
+  static uint32_t at = 0;
+  static uint8_t tries = 0;
+  if (phy && errors < 3) {
+    at = millis();
+    return;
+  }
+  if (millis() - at < WAIT_MIN[tries] * 60000UL) return;
+  if (tries < 3) tries++;
+  phy = nullptr;
+  kind = Kind::None;
+  Platform::feed();
+  bool ok = begin();
+  Platform::feed();
+  at = millis();
+  errors = 0;
+  Comms::log(ok ? TR("Radio arrancada otra vez", "Radio restarted") : TR("La radio sigue sin responder", "Radio still not responding"));
 }
 
 bool reconfigure() {
   if (!phy) return false;
+  useDefaults = false;
   auto& c = cfg.radio;
   Params p = eff();
   bool to2g4 = p.f > 1000.0f;
@@ -681,6 +724,8 @@ Tx send(const String& payload, TxWait::Act act) {
   String frame = String(LORA_APRS_PREFIX) + payload;
   uint32_t t0 = millis();
   int st = phy->transmit((uint8_t*)frame.c_str(), frame.length());
+  if (st == RADIOLIB_ERR_NONE) errors = 0;
+  else if (errors < 255) errors++;
   if (st == RADIOLIB_ERR_NONE) Airtime::addTx(millis() - t0);  // transmit() espera al final del envío
   startRx();
   return st == RADIOLIB_ERR_NONE ? Tx::Sent : Tx::Error;

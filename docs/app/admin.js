@@ -5,6 +5,11 @@
 // La app no firma nada: la clave privada no sale del equipo. Aquí solo se piden las cosas.
 'use strict';
 
+// Tabla sin prototipo: las claves llegan por radio, y una como «constructor» o «__proto__» no puede
+// encontrarse con lo que trae cualquier objeto de JavaScript
+const dict = (o) => Object.assign(Object.create(null), o && typeof o === 'object' && !Array.isArray(o) ? o : null);
+const CALL_RE = /^[A-Z0-9]{1,9}(-[A-Z0-9]{1,2})?$/i;
+
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const PIC = {
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
@@ -84,18 +89,26 @@ const page = {
 // ------------------------------------------------------------------ seguridad del equipo
 const sec = {
   d: null,      // último evento «sec» del equipo
-  said: false, saved: '',
+  said: false, saved: '', first: true, asked: '',
 
   has() { return !!this.d && link.connected() && link.chirp(); },
   wifi() { return link.t === wifiWs; },  // por WiFi solo se mira
   isNode(call) { return this.has() && this.d.nodes.some((n) => n.call === call); },
 
   on(m) {
-    m.pairUntil = now() + (m.pairing || 0) * 1000;
+    m.pairUntil = now() + (+m.pairing || 0) * 1000;
+    const peers = (l) => (Array.isArray(l) ? l.filter((p) => CALL_RE.test(p?.call)) : []);
+    m.admins = peers(m.admins);
+    m.nodes = peers(m.nodes);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(m.pub || '')) m.pub = '';
     this.d = m;
     this.remember();
     if (this.saved) { toast('✔ ' + this.saved); this.saved = ''; page.fresh = true; }
-    if (m.pinDefault && !this.said && !m.code) {
+    this.learnKey();
+    if (!m.mustPin && this.first) { this.first = false; link.send({ cmd: 'adm', op: 'state' }); }
+    if (m.mustPin) {  // por Bluetooth y con el PIN de fábrica el equipo no hace nada más
+      if (page.cur !== secView) page.open(secView);
+    } else if (m.pinDefault && !this.said && !m.code) {
       this.said = true;
       toast(T('El PIN del equipo sigue siendo el de fábrica. Cámbialo en Config → Seguridad.'));
     }
@@ -103,22 +116,34 @@ const sec = {
     page.render();
     if (map.sel) map.sheet(map.sel);
   },
-  off() { this.d = null; this.said = false; this.saved = ''; this.line(); page.render(); },
+  off() { this.d = null; this.said = false; this.first = true; this.saved = ''; this.line(); page.render(); },
 
   // La clave pública de cada equipo al que se conecta la app: luego se elige de una lista
   remember() {
     const me = dev.myCall();
-    if (!this.d?.pub || !me || dev.config?.callsign === 'NOCALL') return;
-    const k = (store.prefs.keys ??= {});
-    if (k[me]?.pub === this.d.pub) return;
-    k[me] = { pub: this.d.pub, fp: this.d.fp };
-    store.save();
+    // Por WiFi no: cualquiera de la red puede hacerse pasar por el equipo
+    if (!this.d?.pub || this.wifi() || !CALL_RE.test(me) || !dev.config || dev.config.callsign === 'NOCALL') return;
+    const k = store.prefs.keys, { pub, fp } = this.d;
+    if (k[me]?.pub === pub || this.asked === me + pub) return;
+    const save = () => { k[me] = { pub, fp }; store.save(); };
+    if (!k[me]) return save();
+    this.asked = me + pub;
+    setTimeout(() => {
+      if (confirm(T('{0} tiene una clave distinta de la que recordaba la app (antes {1}, ahora {2}). Es normal si has creado claves nuevas o has cambiado de equipo. ¿Recordar la nueva?', me, k[me].fp, fp))) save();
+    });
+  },
+  // La clave de la WiFi la crea el equipo y la dice por Bluetooth: se apunta con su dirección
+  learnKey() {
+    const n = dev.status?.net, key = this.d?.wifiKey;
+    if (!key || !n || this.wifi()) return;
+    for (const h of [n.wifi?.up && n.wifi.ip, n.host]) if (h) wifiKeys.set(h, key);
   },
   line() {
     const d = this.d, el = $('#secLine');
     el.textContent = !link.connected() ? T('Conecta el equipo para verla.')
       : !this.has() ? T('Hace falta un Chirptenna con el firmware 0.3.0 o posterior.')
       : d.damaged ? T('Las claves del equipo están dañadas.')
+      : d.mustPin ? T('Cambia el PIN para poder usar el equipo por Bluetooth.')
       : d.pinDefault && !d.code ? T('El PIN sigue siendo el de fábrica: cámbialo.')
       : d.remote ? T('Administración por radio encendida.') : T('PIN propio. Administración por radio apagada.');
     el.classList.toggle('bad', this.has() && !!(d.damaged || (d.pinDefault && !d.code)));
@@ -141,16 +166,20 @@ const secView = {
     if (!sec.has()) return sec.need();
     let h = '';
     if (d.damaged) h += `<section class="card alert"><b>${T('Las claves del equipo están dañadas')}</b><span>${T('No se borra nada solo. Si apagar y encender no lo arregla, crea otras: tendrás que volver a emparejar los móviles y a repartir la clave nueva.')}</span><button class="btn" data-do="newkeys"${sec.wifi() ? ' disabled' : ''}>${T('Crear claves nuevas')}</button></section>`;
-    if (d.pinDefault) h += `<section class="card alert"><b>${T('El PIN sigue siendo 123456')}</b><span>${T('Cualquiera que esté cerca puede entrar en tu equipo. Hasta que lo cambies no se puede encender la administración por radio.')}</span></section>`;
+    if (d.pinDefault) h += `<section class="card alert"><b>${d.mustPin ? T('Pon tu propio PIN para empezar') : T('El PIN sigue siendo 123456')}</b><span>${d.mustPin ? T('Con el de fábrica, cualquiera que esté cerca podría entrar en tu equipo. Hasta que lo cambies, por Bluetooth no deja hacer nada más.') : T('Cualquiera que esté cerca puede entrar en tu equipo. Hasta que lo cambies no se puede encender la administración por radio.')}</span></section>`;
     if (sec.wifi()) h += `<section class="card"><p class="muted">${T('Por WiFi solo se puede mirar. Para cambiar el PIN o las claves, conéctate por Bluetooth.')}</p></section>`;
     const w = sec.wifi() ? ' disabled' : '';
     h += `<section class="card"><h2>${T('Bluetooth')}</h2>`;
     if (d.screen) h += `<div class="seg two"><button data-do="mode" data-v="pin" aria-pressed="${!d.code}"${w}>${T('PIN fijo')}</button><button data-do="mode" data-v="code" aria-pressed="${!!d.code}"${w}>${T('Código en pantalla')}</button></div>
-      <p class="muted small">${d.code ? T('El equipo enseña un código distinto cada vez que se empareja un móvil. El PIN sigue valiendo para la WiFi.') : T('Con «Código en pantalla», el equipo enseña uno distinto cada vez. Es lo más seguro.')}</p>`;
+      <p class="muted small">${d.code ? T('El equipo enseña un código distinto cada vez que se empareja un móvil.') : T('Con «Código en pantalla», el equipo enseña uno distinto cada vez. Es lo más seguro.')}</p>`;
     h += `<div class="grid2"><label>${T('PIN nuevo')}<input id="pinA" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${T('6 cifras')}"${w}></label>
       <label>${T('Repítelo')}<input id="pinB" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${T('6 cifras')}"${w}></label></div>
-      <button class="btn" data-do="pin"${w}>${T('Cambiar el PIN')}</button></section>
-      <section class="card"><h2>${T('Móviles')}</h2>
+      <button class="btn" data-do="pin"${w}>${T('Cambiar el PIN')}</button></section>`;
+    if (d.mustPin) return h;
+    if (d.wifiKey && !sec.wifi()) h += `<section class="card"><h2>${T('Clave de la WiFi')}</h2><div class="fp"><b>${esc(d.wifiKey)}</b></div>
+      <p class="muted small">${T('La crea el equipo, distinta en cada uno, y la app la apunta sola. Hace falta para conectar por WiFi y para su API.')}</p>
+      <button class="btn ghost" data-do="copyWifi">${T('Copiar')}</button></section>`;
+    h += `<section class="card"><h2>${T('Móviles')}</h2>
       <p>${d.pairUntil > now() ? T('Acepta móviles nuevos durante {0}.', `<b data-until="${d.pairUntil}"></b>`) : T('Para emparejar otro móvil, pulsa el botón del equipo o enciéndelo: tendrás 3 minutos.')}</p>
       <button class="btn ghost danger" data-do="unpair"${w}>${T('Olvidar todos los móviles')}</button></section>
       <button class="btn ghost row" data-do="keys">${pic('key')}<span>${T('Claves y administración por radio')}</span>${pic('next')}</button>`;
@@ -172,6 +201,7 @@ const secView = {
       if (confirm(T('¿Crear claves nuevas? Las de ahora dejan de valer y los equipos que administras no te reconocerán hasta que les des la nueva.'))) sec.send({ cmd: 'newkeys' }, T('Claves nuevas creadas'));
     },
     keys() { page.open(keysView); },
+    copyWifi() { navigator.clipboard?.writeText(sec.d.wifiKey).then(() => toast(T('Copiada')), () => toast(T('No se pudo copiar'), true)); },
   },
 };
 
@@ -238,7 +268,7 @@ const addView = (role) => ({
       <p>${role === 'admin' ? T('Quien tenga ese equipo podrá cambiar la configuración de este por radio.') : T('Este equipo podrá mandarle órdenes si allí también está añadido el tuyo.')}</p>
       <button class="btn" data-do="save">${T('Coincide, añadir')}</button>
       <button class="btn ghost" data-do="no">${T('No coincide')}</button></section>`;
-    const list = Object.entries(store.prefs.keys || {}).filter(([c, k]) => k.pub !== d.pub && !(role === 'admin' ? d.admins : d.nodes).some((x) => x.call === c && x.fp === k.fp));
+    const list = Object.entries(store.prefs.keys).filter(([c, k]) => k.pub !== d.pub && !(role === 'admin' ? d.admins : d.nodes).some((x) => x.call === c && x.fp === k.fp));
     return `<section class="card"><h2>${T('Equipos que conoce esta app')}</h2>
       ${list.map(([c, k]) => peerRow({ call: c, fp: k.fp }, `<button class="btn" data-do="pick" data-v="${esc(c)}">${T('Elegir')}</button>`)).join('') || `<p class="muted">${T('Ningún otro. Conecta la app una vez con el otro equipo y saldrá aquí.')}</p>`}</section>
       <section class="card"><h2>${T('O pega su clave')}</h2>
@@ -282,9 +312,9 @@ const ASK = { status: '?APRSS', heard: '?APRSD', ping: '?PING?' };
 const COLD_MS = 30000;
 const adm = {
   s: { state: 'closed' },   // sesión, tal como la cuenta nuestro equipo
-  logs: {},                 // nodo -> [{ q, text, sig, bad, t, wait }]
-  trials: {},               // nodo -> { what, until, radio }
-  cold: {}, asks: {}, queue: null, ordered: null, radio: '',
+  logs: dict(),             // nodo -> [{ q, text, sig, bad, t, wait }]
+  trials: dict(),           // nodo -> { what, until, radio }
+  cold: dict(), asks: dict(), queue: null, ordered: null, radio: '',
 
   open(call) { return this.s.state !== 'closed' && this.s.node === call; },
   log(call, e) {
@@ -297,6 +327,7 @@ const adm = {
   pending(text) { for (const l of Object.values(this.logs)) for (const e of l) if (e.wait && e.sig !== false) Object.assign(e, { wait: false, bad: true, text }); },
 
   start(call, then) {
+    if (sec.wifi()) return toast(T('Por WiFi no se puede administrar por radio: conéctate por Bluetooth.'), true);
     this.queue = then || null;
     link.send({ cmd: 'adm', op: 'open', to: call });
   },
@@ -337,9 +368,9 @@ const adm = {
 
   on(m) {
     const was = this.s;
-    this.s = { state: m.state, node: m.node, until: now() + (m.left || 0) * 1000, wait: !!m.wait, tries: m.try || 0,
-      mine: m.trial?.mine ? { until: now() + m.trial.left * 1000, radio: m.trial.radio } : null };
-    const call = m.node || was.node, l = this.logs[call] || [];
+    this.s = { state: ['open', 'opening'].includes(m.state) ? m.state : 'closed', node: CALL_RE.test(m.node || '') ? m.node : '', until: now() + (+m.left || 0) * 1000, wait: !!m.wait, tries: +m.try || 0,
+      mine: m.trial?.mine ? { until: now() + (+m.trial.left || 0) * 1000, radio: String(m.trial.radio || '') } : null };
+    const call = this.s.node || was.node, l = this.logs[call] || [];
     const e = m.order && l.find((x) => x.wait && x.sig !== false && x.q === m.order);
     switch (m.what) {
       case 'opened':
@@ -372,8 +403,17 @@ const adm = {
   result(call, order, text) {
     const p = /^(?:A PRUEBA|TRIAL) (\d+) min (.*)$/.exec(text);
     if (p) this.trials[call] = { what: p[2], until: now() + p[1] * 60e3, radio: p[2] === 'radio' ? this.radio : '' };
-    else if (/^(GUARDADO|SAVED|DESHECHO|UNDONE) /.test(text) || ((order === 'ok' || order === 'cancel') && /^ERROR (nada a|nothing on)/.test(text)) || (order === 'reboot' && !/^ERROR/.test(text))) delete this.trials[call];
+    // Confirmada: el nodo se queda en esa radio, y el nuestro vuelve a la suya
+    if (/^(GUARDADO|SAVED) radio/.test(text) && this.trials[call]?.radio) { store.prefs.nodeRadio[call] = this.trials[call].radio; store.save(); }
+    if (/^(GUARDADO|SAVED|DESHECHO|UNDONE) /.test(text) || ((order === 'ok' || order === 'cancel') && /^ERROR (nada a|nothing on)/.test(text)) || (order === 'reboot' && !/^ERROR/.test(text))) delete this.trials[call];
     if (order === 'status') tele.fromText(call, text);
+  },
+  // La radio en la que se quedó el nodo, si no es la nuestra
+  away(call) {
+    const n = store.prefs.nodeRadio[call], r = dev.config?.radio;
+    if (!n || !r) return '';
+    const [fr, bw, sf, cr] = String(n).split(' ').map(Number);
+    return Math.abs(fr - r.freq) < 1e-4 && bw === r.bw && sf === r.sf && cr === r.cr ? '' : n;
   },
   trial(call) {
     const t = this.trials[call];
@@ -382,7 +422,7 @@ const adm = {
   },
 };
 
-const MODES = { digi: 'Digi', tracker: 'Tracker', tracker_digi: 'Tracker + Digi' };
+const MODES = dict({ digi: 'Digi', tracker: 'Tracker', tracker_digi: 'Tracker + Digi' });
 function trialTxt(w) {
   const [k, v] = w.split('=');
   if (k === 'power') return T('Potencia {0} dBm', v);
@@ -404,6 +444,7 @@ const admView = (call) => ({
     const s = adm.s, mine = adm.open(call), open = mine && s.state === 'open', node = sec.isNode(call), t = adm.trial(call);
     let h = '';
     if (!node) h += `<section class="card"><b>${T('Este nodo no está en tu lista')}</b><p class="muted">${T('Puedes preguntarle, pero no mandarle órdenes. Añádelo en Config → Seguridad → Claves.')}</p></section>`;
+    else if (sec.wifi()) h += `<section class="card"><b>${T('Estás conectado por WiFi')}</b><p class="muted">${T('Por WiFi no se puede administrar por radio: conéctate por Bluetooth.')}</p></section>`;
     else if (mine && s.state === 'opening') h += `<section class="card"><b>${T('Abriendo sesión…')}</b><p class="muted">${T('Petición firmada y enviada ({0}). Esperando a {1}.', s.tries || 1, esc(call))}</p><button class="btn ghost" data-do="close">${T('Dejarlo')}</button></section>`;
     else if (open) h += `<section class="card good"><span class="ico">${pic('shield')}</span><div class="who"><b>${T('Sesión abierta')}</b><span>${T('Es tu nodo: firma comprobada')}</span></div><b class="clock" data-until="${s.until}"></b></section>`;
     else h += `<section class="card"><b>${T('Sesión cerrada')}</b><p class="muted">${s.state !== 'closed' ? T('Hay otra abierta con {0}: esta la cerrará.', esc(s.node)) : T('Al abrirla, los dos equipos comprueban sus claves por radio. Tarda unos 10 segundos.')}</p><button class="btn" data-do="open">${T('Abrir sesión')}</button></section>`;
@@ -412,6 +453,8 @@ const admView = (call) => ({
       ${t.radio && !s.mine ? `<span>${T('Tu equipo no está en la radio nueva: no le oirás hasta que lo pases.')}</span><button class="btn ghost" data-do="tune" data-v="${esc(t.radio)}">${T('Pasar mi equipo a esa radio')}</button>` : ''}
       <button class="btn" data-do="ord" data-v="ok"${s.wait || (mine && !open) ? ' disabled' : ''}>${T('Confirmar el cambio')}</button>
       <button class="btn ghost" data-do="ord" data-v="cancel"${s.wait || (mine && !open) ? ' disabled' : ''}>${T('Deshacerlo ahora')}</button></section>`;
+    const away = node && !s.mine && !t?.radio && adm.away(call);
+    if (away) h += `<section class="card"><b>${T('Este nodo está en otra radio')}</b><p class="muted">${esc(away)} · ${T('la última que le confirmaste desde esta app. Con la tuya no os oís.')}</p><button class="btn ghost" data-do="tune" data-v="${esc(away)}">${T('Pasar mi equipo a esa radio')}</button><button class="btn ghost" data-do="same">${T('Ya no: olvidarla')}</button></section>`;
     if (s.mine) h += `<section class="card"><div class="between"><b>${T('Tu equipo está en otra radio')}</b><b class="clock" data-until="${s.mine.until}"></b></div><p class="muted">${esc(s.mine.radio)} · ${T('para seguir al nodo. Vuelve solo a la suya.')}</p><button class="btn ghost" data-do="tune" data-v="">${T('Volver ya a la mía')}</button></section>`;
 
     const q = (k, ic, name, sub) => `<button class="act" data-do="${open ? 'ord' : 'ask'}" data-v="${k}"${open ? (s.wait ? ' disabled' : '') : ` data-cold="${adm.cold[call + k] || 0}" data-ready="${T('Sin sesión')}"`}>${pic(ic)}<span>${name}<small>${open ? T('Firmado') : sub}</small></span></button>`;
@@ -460,6 +503,7 @@ const admView = (call) => ({
     ask(k) { adm.ask(call, k); },
     ord(v) { adm.order(call, v); },
     tune(v) { link.send({ cmd: 'adm', op: 'tune', radio: v }); },
+    same() { delete store.prefs.nodeRadio[call]; store.save(); page.render(); },
     panel(k) { this.panel = this.panel === k ? '' : k; page.render(); },
     what(v) { this.what = v; page.render(); },
     power() { const v = $('#admPow').value.trim(); if (/^-?\d+$/.test(v)) adm.order(call, 'set power ' + v); else toast(T('Pon la potencia en dBm'), true); },
@@ -548,9 +592,9 @@ const tele = {
     return out;
   },
   label(n) {
-    return { Bat: T('Batería'), Batt: T('Batería'), Temp: T('Temperatura'), RxPkt: T('Paquetes oídos'), Digi: T('Repetidos'), Canal: T('Uso del canal'), ChUse: T('Uso del canal') }[n] || n;
+    return dict({ Bat: T('Batería'), Batt: T('Batería'), Temp: T('Temperatura'), RxPkt: T('Paquetes oídos'), Digi: T('Repetidos'), Canal: T('Uso del canal'), ChUse: T('Uso del canal') })[n] || n;
   },
-  unit(u) { return { C: '°C', pkt: '' }[u] ?? u; },
+  unit(u) { return dict({ C: '°C', pkt: '' })[u] ?? u; },
 };
 
 const teleView = (call) => ({

@@ -76,13 +76,18 @@ static void azar(uint8_t* o, size_t n) { while (n--) { semilla ^= semilla << 13;
 
 struct Equipo {
   std::string call; uint8_t priv[32], pub[32]; Node nodo; Client cli;
-  struct Peer { std::string call; uint8_t pub[32]; }; std::vector<Peer> admins;
-  std::vector<std::string> hechas, eventos; bool permite = true, mudo = false;
+  struct Peer { std::string call; uint8_t pub[32]; uint32_t cuenta = 0; }; std::vector<Peer> admins;
+  std::vector<std::string> hechas, eventos; bool permite = true, mudo = false; uint32_t aperturas = 0;
   explicit Equipo(const char* c) : call(c) {
     azar(priv, 32); Crypto::x25519Public(pub, priv);
-    Node::Hooks h = {this, azar, manda, clave, corre}; nodo.begin(h);
-    Client::Hooks k = {this, azar, manda, evento}; cli.begin(k);
+    enciende();
+    Client::Hooks k = {this, azar, manda, evento, cuenta_}; cli.begin(k);
   }
+  void enciende() { Node::Hooks h = {this, azar, manda, clave, corre, vale, nueva}; nodo.begin(h); }
+  Peer* busca(const char* de) { for (auto& p : admins) if (p.call == de) return &p; return nullptr; }
+  static bool vale(void* c, const char* de) { Equipo* e = (Equipo*)c; return e->permite && e->busca(de); }
+  static bool nueva(void* c, const char* de, uint32_t n) { Peer* p = ((Equipo*)c)->busca(de); if (!p || n <= p->cuenta) return false; p->cuenta = n; return true; }
+  static uint32_t cuenta_(void* c) { return ++((Equipo*)c)->aperturas; }
   static bool manda(void* c, const char* to, const char* t) {
     Equipo* e = (Equipo*)c; if (e->mudo) return false;
     OK(strlen(t) <= 67); aire.push_back({e->call, to, t}); return true;
@@ -155,9 +160,9 @@ static void atacante() {
   a.abre(n); graba(); a.cli.order("status", ahora); graba(); OK(n.hechas.size() == ++h);
   for (auto& m : grabado) n.recibe(m); aire.clear(); OK(n.hechas.size() == h);
   ahora += IDLE_MS + 1; for (auto& m : grabado) n.recibe(m); OK(n.hechas.size() == h); OK(aire.empty());
-  // 3. tras reiniciar el nodo no recuerda nada: contesta a la apertura grabada, pero no pasa de ahí
-  Node::Hooks hk = {&n, azar, Equipo::manda, Equipo::clave, Equipo::corre}; n.nodo.begin(hk);
-  for (auto& m : grabado) n.recibe(m); OK(n.hechas.size() == h); OK(aire.size() <= 2); aire.clear();
+  // 3. tras reiniciar el nodo se acuerda de la cuenta: a una apertura grabada ni contesta
+  n.enciende();
+  for (auto& m : grabado) n.recibe(m); OK(n.hechas.size() == h); OK(aire.empty());
   // 4. tocar cualquier letra de una orden buena
   a.cli.close(); ahora += 700000; a.abre(n); graba(); a.cli.order("set power 10", ahora); Msg o = saca();
   for (size_t i = 0; i < o.text.size(); ++i) for (int b = 0; b < 7; ++b) { Msg m = o; m.text[i] ^= 1 << b; if (m.text[i]) n.recibe(m); }
@@ -185,17 +190,37 @@ static void atacante() {
   for (int i = 0; i < 50000; ++i) { std::string s = "ADM "; int l = rand() % 70; for (int j = 0; j < l; ++j) s += (char)(1 + rand() % 255); if (i % 3 == 0) s += " SIG "; if (i % 5 == 0) s += "AAAAAAAAAAA"; h = n.hechas.size(); n.recibe({a.call, n.call, s}); a.recibe({n.call, a.call, s}); OK(n.hechas.size() == h); }
 }
 
+// Quitar a un administrador (o apagar la administración) corta lo que tuviera abierto
+static void revocacion() {
+  Equipo a("EA5JSQ-7"), b("EA5KGJ-7"), n("EA5JSQ-10");
+  for (Equipo* e : {&a, &b}) { n.admins.push_back({e->call, {}}); memcpy(n.admins.back().pub, e->pub, 32); }
+  a.abre(n); entrega(a, n); a.cli.order("status", ahora); entrega(a, n); OK(n.hechas.size() == 1);
+  auto quita = [&](const std::string& c) { for (size_t i = 0; i < n.admins.size(); ++i) if (n.admins[i].call == c) n.admins.erase(n.admins.begin() + i); };
+  quita(a.call);
+  a.cli.order("reboot", ahora); Msg o = saca(); n.recibe(o); OK(n.hechas.size() == 1 && aire.empty() && !n.nodo.active(ahora));
+  // sesión abierta y aún sin estrenar
+  b.abre(n); entrega(b, n); OK(b.cli.state() == Client::State::Open); quita(b.call);
+  b.cli.order("reboot", ahora); entrega(b, n); OK(n.hechas.size() == 1 && aire.empty());
+  // vuelve con otra clave: la sesión de la vieja se cierra a mano (Admin::closeNode) y no resucita
+  n.admins.push_back({a.call, {}}); memcpy(n.admins.back().pub, a.pub, 32); n.nodo.close();
+  a.cli.close(); a.abre(n); entrega(a, n); a.cli.order("status", ahora); entrega(a, n); OK(n.hechas.size() == 2);
+  n.nodo.close(); a.cli.order("reboot", ahora); entrega(a, n); OK(n.hechas.size() == 2);
+  // apagada a mitad de sesión
+  a.cli.close(); a.abre(n); entrega(a, n); a.cli.order("status", ahora); entrega(a, n); OK(n.hechas.size() == 3);
+  n.permite = false; a.cli.order("reboot", ahora); entrega(a, n); OK(n.hechas.size() == 3); n.permite = true;
+}
+
 // Ejemplo fijo para quien quiera hacer un equipo compatible (doc/admin-radio.md)
 static void ejemplo() {
   uint8_t a[32], n[32], A[32], N[32], k[32], k2[32];
   for (int i = 0; i < 32; ++i) { a[i] = (uint8_t)i; n[i] = (uint8_t)(0x40 + i); }
   Crypto::x25519Public(A, a); Crypto::x25519Public(N, n);
   OK(deriveKey(k, a, N, A, N) && deriveKey(k2, n, A, A, N) && !memcmp(k, k2, 32));
-  char t[48]; Crypto::b64Encode(A, 32, t); OK(!strcmp(t, "j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8")); OK(hex(k, 32) == "6094af08687f4277eb0e9f1a932e1e92314c978117a09f3776cae67b5ce44ccd"); printf("  publica administrador %s\n", t); Crypto::b64Encode(N, 32, t); printf("  publica nodo          %s\n  secreto comun         %s\n", t, hex(k, 32).c_str());
+  char t[48]; Crypto::b64Encode(A, 32, t); OK(!strcmp(t, "j0DFrbaPJWJK5bIU6nZ6bslNgp09e14a0bpvPiE4KF8")); OK(hex(k, 32) == "e8be17ce0fbd9e1386570debe7d01078daa5098d3ccbe357a2e635ac7aa3640d"); printf("  publica administrador %s\n", t); Crypto::b64Encode(N, 32, t); printf("  publica nodo          %s\n  secreto comun         %s\n", t, hex(k, 32).c_str());
 }
 
 int main() {
-  criptografia(); normal(); perdidas(); atacante(); ejemplo();
+  criptografia(); normal(); perdidas(); atacante(); revocacion(); ejemplo();
   printf("%d comprobaciones, %d fallos\n", cuenta, fallos);
   return fallos ? 1 : 0;
 }

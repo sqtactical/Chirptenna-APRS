@@ -93,6 +93,7 @@ void setup() {
 
   ConfigStore::begin();
   Vault::begin();
+  Platform::watchdog();
 #if defined(CHIRP_ESP32) && defined(I2C_SDA)
   Wire.begin(I2C_SDA, I2C_SCL);  // en ESP32 los pines I2C los fija la variante
 #else
@@ -117,15 +118,20 @@ void setup() {
   mark("radio");
   if (!radioOk) {
     Display::flash(TR("ERROR RADIO", "RADIO ERROR"), TR("chip no detectado", "chip not found"), 10000);
+  } else if (Radio::rejected()) {
+    Display::flash(TR("ERROR RADIO", "RADIO ERROR"), TR("Ajustes no válidos: solo RX", "Bad settings: RX only"), 10000);
   }
   Comms::begin();
   Net::begin();  // WiFi e iGate (solo ESP32)
   Vault::ready();
+  Net::ensureKey();  // sin clave de WiFi no entra nadie: se crea una
   Admin::begin();
   App::begin();
   mark("BT/WiFi");
   Comms::log(String(CHIRP_NAME_LONG " ") + CHIRP_FW_VERSION + TR(" en ", " on ") + CHIRP_BOARD_NAME + ", radio " +
              Radio::chipName());
+  if (Radio::rejected())
+    Comms::log(TR("Ajustes de radio no validos: escucha con los de fabrica y no transmite", "Invalid radio settings: listening on the defaults, no TX"));
   if (ConfigStore::restored())
     Comms::log(TR("Configuracion danada: recuperada de la copia de seguridad", "Settings damaged: restored from the backup copy"));
   if (Vault::damaged())
@@ -136,6 +142,7 @@ void setup() {
 }
 
 void loop() {
+  Platform::feed();
   Comms::poll();
   Net::poll();
   Gps::poll();

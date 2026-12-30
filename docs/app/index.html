@@ -5,6 +5,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Lo que llega por radio no puede ejecutar nada: solo scripts de la app (y el mapa, con su huella) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Chirptenna APRS</title>
 <meta name="description" content="App de Chirptenna APRS: chat, mapa, estaciones oídas y configuración por Bluetooth.">
 <meta name="theme-color" content="#14163a">
@@ -165,7 +167,7 @@
           <option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1</option>
           <option value="">(ninguno)</option>
         </select></label>
-        <label>Intervalo fijo (s)<input type="number" name="interval" min="30" max="3600"></label>
+        <label>Intervalo fijo (s)<input type="number" name="interval" min="60" max="3600"></label>
       </div>
       <div class="field"><span class="between">Potencia<b id="pwrOut"></b></span><input type="range" name="power" min="-9" max="22" aria-label="Potencia"></div>
       <label class="switch"><span><span>SmartBeaconing</span><small>Baliza según velocidad y giros</small></span><input type="checkbox" name="smart" role="switch"></label>
@@ -193,7 +195,7 @@
         </div>
         <div class="grid2">
           <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
-          <label id="keyLbl">Clave de la API o PIN<input id="wifiKey" type="password" placeholder="" autocomplete="off"></label>
+          <label id="keyLbl">Clave de la WiFi<input id="wifiKey" type="password" placeholder="" autocomplete="off"></label>
         </div>
         <div class="grid2" id="tcpLbl" hidden>
           <label>Puerto<input id="tcpPort" type="number" min="1" max="65535" inputmode="numeric"></label>

@@ -8,7 +8,9 @@
 //   administrador -> nodo   ADM 1 set power 10 SIG <firma de 64 bits>
 //   nodo -> administrador   ADM R1 A PRUEBA 10 min power=10 SIG <firma de 64 bits>
 //
-// nA y nB son números al azar de un solo uso (64 bits). La clave de la sesión sale de los dos y
+// nA y nB son números de un solo uso (64 bits): nB, al azar; nA, una cuenta que siempre sube (32 bits)
+// y 32 bits al azar. El nodo no hace caso de una cuenta ya usada: grabar aperturas no sirve ni para
+// hacerle transmitir. La clave de la sesión sale de los dos y
 // del secreto que comparten las dos claves X25519, así que nada de una sesión vale en otra.
 // Los textos «abrir sesion» y «sesion abierta» son parte del formato: no se traducen.
 //
@@ -24,7 +26,7 @@ static const size_t TEXT_MAX = 67;     // texto de un mensaje APRS
 static const size_t ORDER_MAX = 43;    // orden o respuesta: 67 - "ADM R99 " - " SIG " - firma
 static const uint8_t LAST_N = 99;      // órdenes por sesión; después hay que abrir otra
 static const uint32_t IDLE_MS = 180000;   // la sesión caduca sin órdenes válidas
-static const uint32_t PENDING_MS = 60000; // sesión contestada y aún sin su primera orden
+static const uint32_t PENDING_MS = IDLE_MS;  // sesión contestada y aún sin su primera orden
 // Una copia que llega antes es el eco de un digi, no un reintento
 static const uint32_t ECHO_MS = 12000;
 // Más que la ventana de duplicados de los digis (30 s): si no, no repetirían el reintento
@@ -53,6 +55,10 @@ class Node {
     bool (*keyFor)(void* ctx, const char* call, uint8_t k[32]);
     // Ejecuta la orden y escribe la respuesta (hasta ORDER_MAX letras)
     void (*run)(void* ctx, const char* from, const char* order, char* reply, size_t n);
+    // ¿Sigue siendo administrador? Se mira en cada orden: quitarlo corta también su sesión
+    bool (*allowed)(void* ctx, const char* call);
+    // ¿Es esa cuenta mayor que la última de ese administrador? Si lo es, la deja apuntada
+    bool (*fresh)(void* ctx, const char* call, uint32_t count);
   };
   void begin(const Hooks& h);
   // Mensaje "ADM ..." para nosotros. true si era una firma válida
@@ -68,17 +74,17 @@ class Node {
     uint8_t key[32];
     uint8_t nA[8], nB[8];
     uint8_t last = 0;             // último número gastado
+    uint8_t resends = 0;          // veces que se ha repetido la última respuesta
     uint32_t at = 0, repliedAt = 0;
     char reply[TEXT_MAX + 1] = "";
   };
   bool open(const char* from, const char* me, const char* nonce, const char* sig, uint32_t now);
   bool order(Session& s, bool fresh, int num, const char* text, const char* sig, uint32_t now);
+  bool again(Session& s, uint32_t now);
   Hooks h_{};
   const Session empty_{};
   Session s_;        // la activa
   Session p_[3];     // contestadas, a la espera de su primera orden: no molestan a la activa
-  uint8_t seen_[16][8];  // nA ya contestados: una apertura grabada no se contesta dos veces
-  uint8_t seenN_ = 0;
   uint32_t winAt_ = 0;
   uint8_t winN_ = 0;
 };
@@ -93,6 +99,7 @@ class Client {
     RandomFn random;
     SendFn send;
     void (*event)(void* ctx, Event e, uint8_t num, const char* text);
+    uint32_t (*counter)(void* ctx);  // siempre mayor que la anterior, también tras apagarse
   };
   void begin(const Hooks& h) { h_ = h; }
   bool open(const char* me, const char* node, const uint8_t k[32], uint32_t now);

@@ -30,6 +30,11 @@ float cpuTempC();          // temperatura del chip (telemetría sin sensor)
 // tras dormirse por batería baja, o el botón
 enum class Wake : uint8_t { Cold, LowBatTimer, Button };
 Wake wakeCause();
+// Arrancado por alguien que está delante (encendido, botón de reset, botón), no por software
+bool startedByHand();
+// Vigilante del chip: si el programa se queda colgado, reinicia. feed(): sigue vivo
+void watchdog();
+void feed();
 bool canWakeByPin(int pin);  // ¿puede despertarlo ese pin?
 bool usbPowered();           // hay USB conectado; false también si la placa no lo sabe
 #if defined(CHIRP_ESP32)

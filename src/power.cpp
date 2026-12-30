@@ -113,6 +113,7 @@ void lowBatterySleep() {
   while (true) {
     for (uint32_t i = 0; i < CHECK_SECS * 4; ++i) {
       delay(250);
+      Platform::feed();
       if (WAKE_PIN >= 0 && digitalRead(WAKE_PIN) == (WAKE_LOW ? LOW : HIGH)) Platform::rebootAs(Platform::Wake::Button);
       if (Platform::usbPowered()) Platform::rebootAs(Platform::Wake::Button);
     }

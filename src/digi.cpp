@@ -42,7 +42,7 @@ static bool blocked(const Aprs::Packet& p) {
 }
 
 bool process(const Aprs::Packet& in, const String& myCall, Aprs::Packet& out) {
-  if (in.src.equalsIgnoreCase(myCall) || blocked(in)) return false;
+  if (in.src.equalsIgnoreCase(myCall) || Aprs::noCall(in.src) || blocked(in)) return false;
 
   String hops[MAX_HOPS];
   int n = split(in.path, hops);
@@ -85,6 +85,24 @@ bool process(const Aprs::Packet& in, const String& myCall, Aprs::Packet& out) {
   }
   out = in;
   out.path = path;
+  return true;
+}
+
+bool sosFresh(const String& src) {
+  static struct { char call[10]; uint32_t at; uint8_t n; } who[8];
+  uint32_t now = millis();
+  auto* s = &who[0];
+  for (auto& w : who) {
+    if (w.n && src.equalsIgnoreCase(w.call)) { s = &w; break; }
+    if (!w.n || (s->n && now - w.at > now - s->at)) s = &w;
+  }
+  if (!s->n || !src.equalsIgnoreCase(s->call) || now - s->at >= 600000UL) {
+    strlcpy(s->call, src.c_str(), sizeof(s->call));
+    s->at = now;
+    s->n = 0;
+  }
+  if (s->n >= 3) return false;
+  s->n++;
   return true;
 }
 

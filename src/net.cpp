@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
-// Red en ESP32: WiFi, iGate APRS-IS, KISS por TCP, API HTTP y JSON por WebSocket (ver net.h)
+// Red en ESP32: WiFi, iGate APRS-IS, KISS por TCP, API HTTP y JSON por WebSocket (ver net.h).
+// Nada de aquí puede parar el bucle, que es el que atiende la radio y los botones: conectar con
+// APRS-IS va en su propia tarea, y a quien no lee lo que se le manda se le corta.
 #include "platform.h"
 #if defined(CHIRP_ESP32)
 #include "net.h"
-#include "vault.h"
+#include "admin_link.h"
+#include "airtime.h"
 #include "app.h"
 #include "comms.h"
+#include "vault.h"
 #include "config.h"
 #include "kiss.h"
 #include "lang.h"
+#include "state.h"
 #include <ESPmDNS.h>
-#include <WebServer.h>
 #include <WiFi.h>
+#include <lwip/sockets.h>
 
 namespace Net {
 
 static const uint16_t KISS_PORT = 8001;
-static const uint32_t IS_RETRY_MS = 30000;     // reintento de conexión a APRS-IS
+static const uint16_t IS_RETRY_S[] = {30, 60, 120, 300};  // reintentos a APRS-IS, cada vez más espaciados
 static const uint32_t IS_SILENCE_MS = 180000;  // el servidor manda keepalive cada 20 s
 static const uint32_t HEARD_MS = 30UL * 60 * 1000;  // «oído por radio» para bajar mensajes
 static const uint32_t IS_TO_RF_GAP_MS = 5000;  // mínimo entre dos paquetes de Internet a radio
@@ -33,6 +38,119 @@ static uint32_t hashStr(uint32_t h, const char* s) {
 }
 
 static String myCall() { return ConfigStore::myCall(); }
+
+// Escribe todo o nada: WiFiClient::write() espera hasta 10 s a que el otro lado lea, y mientras el
+// equipo ni oye ni atiende el botón. Quien no lee en WRITE_MS (o se ha ido de la WiFi), fuera
+static const uint32_t WRITE_MS = 200;
+static bool put(WiFiClient& c, const void* data, size_t n) {
+  const uint8_t* p = (const uint8_t*)data;
+  uint32_t t0 = millis();
+  while (n) {
+    int r = c.fd() < 0 ? -1 : lwip_send(c.fd(), p, n, MSG_DONTWAIT);
+    if (r > 0) {
+      p += r;
+      n -= r;
+      continue;
+    }
+    bool full = r < 0 && c.fd() >= 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOMEM);
+    if (!full || millis() - t0 >= WRITE_MS) {
+      c.stop();
+      return false;
+    }
+    delay(2);
+  }
+  return true;
+}
+static bool put(WiFiClient& c, const String& s) { return put(c, s.c_str(), s.length()); }
+
+// ---------------------------------------------------------------- clave de la WiFi
+// Aparte del PIN del Bluetooth: viaja sin cifrar por la red, y quien la capture no debe poder
+// emparejarse. Sin una puesta a mano, se crea al azar (60 bits)
+void ensureKey() {
+  char* k = cfg.net.apiKey;
+  char pin[8];
+  snprintf(pin, sizeof(pin), "%06lu", (unsigned long)Vault::data().pin);
+  if (k[0] && strcmp(k, pin) && strcmp(k, "123456")) return;
+  static const char ABC[] = "abcdefghjkmnpqrstuvwxyz234567892";  // 32, sin las que se confunden
+  uint8_t r[12];
+  Vault::random(r, sizeof(r));
+  for (int i = 0; i < 12; ++i) k[i] = ABC[r[i] & 31];
+  k[12] = 0;
+  ConfigStore::save();
+}
+
+// Cinco fallos seguidos y esa dirección espera un minuto. Por dirección: quien prueba claves no deja
+// fuera al dueño
+static bool keyGood(const String& k, IPAddress from) {
+  static struct { uint32_t ip, at; uint8_t n; } who[8];
+  uint32_t ip = (uint32_t)from, now = millis();
+  auto* s = &who[0];
+  for (auto& w : who) {
+    if (w.n && w.ip == ip) { s = &w; break; }
+    if (!w.n || (s->n && now - w.at > now - s->at)) s = &w;
+  }
+  if (s->n && (s->ip != ip || now - s->at >= 60000)) s->n = 0;
+  if (s->n >= 5) return false;
+  const char* key = cfg.net.apiKey;
+  size_t n = strlen(key);
+  uint8_t d = n < 6 || k.length() != n;  // sin clave no entra nadie
+  for (size_t i = 0; i < n; ++i) d |= key[i] ^ (i < k.length() ? k[i] : 0);
+  if (!d) {
+    s->n = 0;
+    return true;
+  }
+  if (k.length()) {  // sin clave no es un intento
+    s->ip = ip;
+    s->at = now;
+    s->n++;
+  }
+  return false;
+}
+
+static String urlDecode(const String& s, bool form = false) {
+  String o;
+  for (size_t i = 0; i < s.length(); ++i) {
+    if (s[i] == '%' && i + 2 < s.length() && isxdigit((uint8_t)s[i + 1]) && isxdigit((uint8_t)s[i + 2])) {
+      o += (char)strtol(s.substring(i + 1, i + 3).c_str(), nullptr, 16);
+      i += 2;
+    } else {
+      o += form && s[i] == '+' ? ' ' : s[i];
+    }
+  }
+  return o;
+}
+
+// Valor de «nombre=...» en una query o un formulario
+static String argOf(const String& q, const char* name, bool form = false) {
+  size_t i = 0, n = strlen(name);
+  while (i < q.length()) {
+    int e = q.indexOf('&', i);
+    if (e < 0) e = q.length();
+    if (q.substring(i, i + n) == name && q[i + n] == '=') return urlDecode(q.substring(i + n + 1, e), form);
+    i = e + 1;
+  }
+  return "";
+}
+
+// Valor de una cabecera HTTP (el nombre, en minúsculas)
+static String headerOf(const String& head, const char* name) {
+  size_t n = strlen(name);
+  int i = head.indexOf("\r\n");
+  while (i >= 0) {
+    i += 2;
+    int e = head.indexOf("\r\n", i);
+    if (e <= i) break;
+    String h = head.substring(i, i + n);
+    h.toLowerCase();
+    if (h == name && head[i + n] == ':') {
+      String v = head.substring(i + n + 1, e);
+      v.trim();
+      return v;
+    }
+    i = e;
+  }
+  return "";
+}
 
 // ---------------------------------------------------------------- estaciones oídas por radio
 struct Heard {
@@ -61,7 +179,8 @@ static bool heardOnRf(const String& call) {
 static WiFiClient is;
 static String isLine;
 static bool isVerified = false;
-static uint32_t isTry = 0, isLastRx = 0, isLastBeacon = 0, isLastToRf = 0;
+static uint8_t isFails = 0;  // intentos seguidos sin que el servidor conteste al saludo
+static uint32_t isTry = 0, isLastRx = 0, isLastBeacon = 0, isLastToRf = 0, isToRfAir = 0;
 static uint32_t nRfToIs = 0, nIsToRf = 0;
 static struct {
   uint32_t h;
@@ -72,27 +191,91 @@ static uint8_t gatedIdx = 0;
 static bool isReady() { return is.connected() && isVerified; }
 
 static void isSend(const String& line) {
-  if (!isReady()) return;
-  is.print(line);
-  is.print("\r\n");
+  // Con un salto de línea dentro, un paquete oído por radio sería varias líneas con nuestra firma
+  if (!isReady() || !Aprs::oneLine(line)) return;
+  put(is, line + "\r\n");
 }
 
 void sendIs(const String& line) { isSend(line); }
 
+// Buscar el servidor (DNS) y conectar puede tardar 20 s sin Internet: lo hace una tarea aparte, de un
+// solo uso, que deja aquí la conexión hecha
+enum : uint8_t { JOB_NONE, JOB_RUN, JOB_OK, JOB_FAIL };
+static volatile uint8_t isJob = JOB_NONE;
+static struct { char server[sizeof(cfg.igate.server)]; uint16_t port; WiFiClient* c; } isReq;
+
+static void isTask(void*) {
+  bool ok = isReq.c->connect(isReq.server, isReq.port, 5000);
+  isJob = ok ? JOB_OK : JOB_FAIL;
+  vTaskDelete(nullptr);
+}
+
 static void isConnect() {
-  isTry = millis();
+  isTry = millis() | 1;
+  if (isFails < 255) isFails++;
   isVerified = false;
   isLine = "";
-  if (!is.connect(cfg.igate.server, cfg.igate.port, 5000)) {
+  isReq.c = new WiFiClient();
+  strlcpy(isReq.server, cfg.igate.server, sizeof(isReq.server));
+  isReq.port = cfg.igate.port;
+  isJob = JOB_RUN;
+  if (xTaskCreate(isTask, "aprsis", 6144, nullptr, 1, nullptr) != pdPASS) isJob = JOB_FAIL;
+}
+
+// El final de la tarea. want: sigue haciendo falta
+static void isConnected(bool want) {
+  bool ok = isJob == JOB_OK;
+  isJob = JOB_NONE;
+  WiFiClient c = *isReq.c;
+  delete isReq.c;
+  isReq.c = nullptr;
+  bool same = !strcmp(isReq.server, cfg.igate.server) && isReq.port == cfg.igate.port;
+  if (!want || !same) {
+    c.stop();
+    isTry = 0;
+    isFails = 0;
+    return;
+  }
+  if (!ok) {
+    isTry = millis() | 1;
     Comms::log(String(TR("iGate: sin conexión con ", "iGate: cannot reach ")) + cfg.igate.server);
     return;
   }
+  is = c;
   isLastRx = millis();
   isLastBeacon = millis() - cfg.igate.beaconSec * 1000UL + 30000;  // primera baliza a los 30 s
   String login = "user " + myCall() + " pass " + String(cfg.igate.passcode) + " vers Chirptenna-APRS " CHIRP_FW_VERSION;
-  if (cfg.igate.filter[0]) login += String(" filter ") + cfg.igate.filter;
-  is.print(login + "\r\n");
+  if (cfg.igate.filter[0] && Aprs::oneLine(cfg.igate.filter)) login += String(" filter ") + cfg.igate.filter;
+  put(is, login + "\r\n");
   Comms::log(String(TR("iGate: conectado a ", "iGate: connected to ")) + cfg.igate.server);
+}
+
+static bool marked(const String& path) {
+  String p = path;
+  p.toUpperCase();
+  static const char* NO[] = {"TCPXX", "NOGATE", "RFONLY"};
+  for (const char* n : NO)
+    if (p.indexOf(n) >= 0) return true;
+  return false;
+}
+
+// Tope por quien escribe: 12 mensajes de Internet a radio cada hora
+static bool isSenderOk(const String& src) {
+  static struct { char call[10]; uint32_t at; uint8_t n; } who[16];
+  uint32_t now = millis();
+  auto* s = &who[0];
+  for (auto& w : who) {
+    if (w.n && src.equalsIgnoreCase(w.call)) { s = &w; break; }
+    if (!w.n || (s->n && now - w.at > now - s->at)) s = &w;
+  }
+  if (!s->n || !src.equalsIgnoreCase(s->call) || now - s->at >= 3600000UL) {
+    strlcpy(s->call, src.c_str(), sizeof(s->call));
+    s->at = now;
+    s->n = 0;
+  }
+  if (s->n >= 12) return false;
+  s->n++;
+  return true;
 }
 
 // Internet -> radio: solo mensajes para estaciones oídas por radio hace poco, como un iGate
@@ -108,16 +291,21 @@ static void fromIs(const String& line) {
     return;
   }
   if (!cfg.igate.isToRf || !heardOnRf(m.to) || heardOnRf(p.src)) return;
-  if (millis() - isLastToRf < IS_TO_RF_GAP_MS) {
+  if (marked(p.path) || Aprs::noCall(p.src) || !Aprs::oneLine(p.info) || m.text.length() > 67 ||
+      BlockList::has(cfg.digi.block, p.src.c_str())) return;
+  // Como mucho, una décima parte del tiempo en el aire
+  if (isLastToRf && millis() - isLastToRf < max(IS_TO_RF_GAP_MS, isToRfAir * 10)) {
     Comms::log(String(TR("iGate: mensaje para ", "iGate: message for ")) + m.to + TR(" descartado (demasiado seguido)", " dropped (too soon)"));
     return;
   }
   // Tercero (APRS101 cap. 17): }ORIGEN>DESTINO,TCPIP,NOSOTROS*:info
   String hdr = myCall() + ">" CHIRP_TOCALL;
   if (cfg.path[0]) hdr += String(",") + cfg.path;
+  if (!isSenderOk(p.src)) return;
   String pkt = hdr + ":}" + p.src + ">" + p.dest + ",TCPIP," + myCall() + "*:" + p.info;
   if (App::sendRaw(pkt)) {
-    isLastToRf = millis();
+    isLastToRf = millis() | 1;
+    isToRfAir = Airtime::loraMs(pkt.length() + 3);
     nIsToRf++;
   }
 }
@@ -126,6 +314,7 @@ static void isLineIn(const String& line) {
   isLastRx = millis();
   if (line.startsWith("#")) {
     if (line.indexOf("logresp") >= 0) {
+      isFails = 0;
       isVerified = line.indexOf(" verified") >= 0;
       Comms::log(isVerified ? TR("iGate: validado en APRS-IS", "iGate: verified on APRS-IS")
                             : TR("iGate: sin validar (revisa el passcode): solo recibe", "iGate: unverified (check the passcode): receive only"));
@@ -149,6 +338,8 @@ static void isBeacon() {
 
 static void isPoll() {
   bool want = igateOn() && wifiUp() && Aprs::callsignValid(cfg.callsign);
+  if (isJob == JOB_RUN) return;
+  if (isJob != JOB_NONE) isConnected(want);
   if (!want) {
     if (is.connected()) is.stop();
     isVerified = false;
@@ -156,15 +347,18 @@ static void isPoll() {
   }
   if (!is.connected()) {
     isVerified = false;
-    if (!isTry || millis() - isTry > IS_RETRY_MS) isConnect();
+    uint32_t wait = IS_RETRY_S[isFails ? min<uint8_t>(isFails - 1, 3) : 0] * 1000UL;
+    if (!isTry || millis() - isTry > wait) isConnect();
     return;
   }
-  while (is.available()) {
+  // Dos líneas por vuelta: aunque lleguen cien seguidas, la radio y el botón se siguen atendiendo
+  for (int n = 0, lines = 0; n < 1024 && lines < 2 && is.available(); ++n) {
     char c = is.read();
     if (c == '\n') {
       isLine.trim();
       if (isLine.length()) isLineIn(isLine);
       isLine = "";
+      lines++;
     } else if (isLine.length() < 512) {
       isLine += c;
     }
@@ -181,9 +375,25 @@ static void isPoll() {
 static WiFiServer kissSrv(KISS_PORT);
 static WiFiClient kissCli[2];
 static Kiss::Decoder kissDec[2];
+static bool kissNew[2];  // aún no ha mandado nada
+
+// Abre o cierra un puerto según la configuración: lo apagado ni escucha
+static bool listening(WiFiServer& s, bool want, bool& on) {
+  if (want != on) {
+    on = want;
+    if (on) {
+      s.begin();
+      s.setNoDelay(true);
+    } else {
+      s.end();
+    }
+  }
+  return on;
+}
 
 static void kissPoll() {
-  if (!cfg.net.kissTcp) {
+  static bool on = false;
+  if (!listening(kissSrv, cfg.net.kissTcp, on)) {
     for (auto& c : kissCli) if (c) c.stop();
     return;
   }
@@ -194,6 +404,7 @@ static void kissPoll() {
       if (!kissCli[i] || !kissCli[i].connected()) {
         kissCli[i] = nc;
         kissDec[i] = Kiss::Decoder();
+        kissNew[i] = true;
         placed = true;
         Comms::log(String(TR("KISS TCP: conectado ", "KISS TCP: connected ")) + nc.remoteIP().toString());
       }
@@ -202,8 +413,14 @@ static void kissPoll() {
   for (uint8_t i = 0; i < 2; ++i) {
     WiFiClient& c = kissCli[i];
     if (!c || !c.connected()) continue;
-    while (c.available()) {
+    for (int n = 0; n < 1024 && c.available(); ++n) {
       int b = c.read();
+      // Un programa KISS empieza por FEND. Una página web que pruebe aquí, por «POST /...»: fuera
+      if (kissNew[i] && b != 0xC0) {
+        c.stop();
+        break;
+      }
+      kissNew[i] = false;
       if (b >= 0 && kissDec[i].feed((uint8_t)b)) Comms::kissFrameIn(kissDec[i].frame(), kissDec[i].length(), "KISS TCP");
     }
   }
@@ -212,12 +429,12 @@ static void kissPoll() {
 void kissOut(const uint8_t* k, size_t n) {
   if (!cfg.net.kissTcp) return;
   for (auto& c : kissCli)
-    if (c && c.connected()) c.write(k, n);
+    if (c && c.connected()) put(c, k, n);
 }
 
 // ---------------------------------------------------------------- JSON por WebSocket
 // El mismo protocolo de líneas JSON que por USB y BLE, para la app por WiFi:
-// ws://<ip>:81/ (con clave: ws://<ip>:81/?key=...). Activo con la API HTTP y con su clave.
+// ws://<ip>:81/?key=... Activo con la API HTTP y con su clave.
 // Servidor mínimo: dos clientes, tramas de texto o binarias sin fragmentar, ping y cierre.
 static const uint16_t WS_PORT = 81;
 static const size_t WS_MAX_PAYLOAD = 4096;
@@ -283,13 +500,12 @@ static WiFiServer wsSrv(WS_PORT);
 static WsClient ws[2];
 
 static void wsFrame(WsClient& k, uint8_t op, const uint8_t* p, size_t n) {
-  uint8_t hdr[4];
+  static uint8_t hdr[4];
   size_t h = 0;
   hdr[h++] = 0x80 | op;
   if (n < 126) hdr[h++] = n;
   else { hdr[h++] = 126; hdr[h++] = n >> 8; hdr[h++] = n & 0xFF; }
-  k.c.write(hdr, h);
-  if (n) k.c.write(p, n);
+  if (put(k.c, hdr, h) && n) put(k.c, p, n);
 }
 
 static void wsDrop(WsClient& k, const char* why) {
@@ -300,45 +516,28 @@ static void wsDrop(WsClient& k, const char* why) {
   k.st = 0;
 }
 
-// Petición HTTP de entrada: comprueba la clave y contesta el saludo
-static bool keyGood(const String& k) {
-  static uint8_t fails = 0;
-  static uint32_t lockedAt = 0;
-  if (fails >= 5) {
-    if (millis() - lockedAt < 60000) return false;
-    fails = 0;
-  }
-  char pin[8];
-  snprintf(pin, sizeof(pin), "%06lu", (unsigned long)Vault::data().pin);
-  if (k == (cfg.net.apiKey[0] ? cfg.net.apiKey : pin)) {
-    fails = 0;
-    return true;
-  }
-  if (k.length() && ++fails >= 5) lockedAt = millis();  // sin clave no es un intento
-  return false;
+// Las páginas que pueden abrir el WebSocket: la web del proyecto, la app y las de este mismo
+// ordenador. Los programas no mandan «Origin»
+static bool originOk(const String& o) {
+  if (!o.length() || o == "https://sqtactical.github.io") return true;
+  int p = o.indexOf("://");
+  String h = p < 0 ? "" : o.substring(p + 3);
+  return h == "localhost" || h.startsWith("localhost:") || h == "127.0.0.1" || h.startsWith("127.0.0.1:");
 }
 
+// Petición HTTP de entrada: comprueba la clave y contesta el saludo
 static void wsHandshake(WsClient& k) {
   int eol = k.req.indexOf("\r\n");
   String first = k.req.substring(0, eol);
-  String key;
-  int p = k.req.indexOf("Sec-WebSocket-Key:");
-  if (p < 0) p = k.req.indexOf("sec-websocket-key:");
-  if (p >= 0) {
-    int e = k.req.indexOf("\r\n", p);
-    key = k.req.substring(p + 18, e);
-    key.trim();
-  }
+  String key = headerOf(k.req, "sec-websocket-key");
   bool keyOk = false;
-  int q = first.indexOf("key=");
+  int q = first.indexOf('?');
   if (q >= 0) {
     int e = first.indexOf(' ', q);
-    int a = first.indexOf('&', q);
-    if (a >= 0 && a < e) e = a;
-    keyOk = keyGood(first.substring(q + 4, e));
+    keyOk = originOk(headerOf(k.req, "origin")) && keyGood(argOf(first.substring(q + 1, e), "key"), k.c.remoteIP());
   }
   if (!first.startsWith("GET ") || !key.length() || !keyOk) {
-    k.c.print(keyOk ? "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n" : "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    put(k.c, keyOk ? "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n" : "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     Comms::log(String(TR("WiFi app: rechazada ", "WiFi app: refused ")) + k.c.remoteIP().toString() + (keyOk ? "" : TR(" (clave)", " (key)")));
     wsDrop(k, "");
     return;
@@ -346,7 +545,7 @@ static void wsHandshake(WsClient& k) {
   String acc = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
   uint8_t dig[20];
   sha1((const uint8_t*)acc.c_str(), acc.length(), dig);
-  k.c.print(String("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ") + base64(dig, 20) + "\r\n\r\n");
+  put(k.c, String("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ") + base64(dig, 20) + "\r\n\r\n");
   k.open = true;
   k.req = "";
   Comms::log(String(TR("WiFi app: conectada ", "WiFi app: connected ")) + k.c.remoteIP().toString());
@@ -418,7 +617,8 @@ static void wsByte(WsClient& k, uint8_t b) {
 }
 
 static void wsPoll() {
-  if (!cfg.net.http) {
+  static bool on = false;
+  if (!listening(wsSrv, cfg.net.http, on)) {
     for (auto& k : ws) if (k.c) wsDrop(k, "");
     return;
   }
@@ -434,7 +634,7 @@ static void wsPoll() {
         placed = true;
       }
     if (!placed) {
-      nc.print("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+      put(nc, "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
       nc.stop();  // como mucho dos apps a la vez
     }
   }
@@ -457,9 +657,28 @@ static void wsPoll() {
   }
 }
 
+// Una trama de texto con algo que no sea UTF-8 hace que el navegador corte la conexión, y por radio
+// llega cualquier cosa: esas líneas van como binarias
+static bool utf8(const String& s) {
+  for (size_t i = 0, n = s.length(); i < n;) {
+    uint8_t c = s[i++];
+    int more = c < 0x80 ? 0 : c >= 0xC2 && c < 0xE0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : c >= 0xF0 && c < 0xF5 ? 3 : -1;
+    if (more < 0 || i + more > n) return false;
+    uint8_t d = more ? s[i] : 0;
+    if ((c == 0xE0 && d < 0xA0) || (c == 0xED && d > 0x9F) || (c == 0xF0 && d < 0x90) || (c == 0xF4 && d > 0x8F)) return false;
+    while (more--)
+      if (((uint8_t)s[i++] & 0xC0) != 0x80) return false;
+  }
+  return true;
+}
+
 void jsonOut(const String& line) {
+  int op = 0;
   for (auto& k : ws)
-    if (k.open && k.c.connected()) wsFrame(k, 0x1, (const uint8_t*)line.c_str(), line.length());
+    if (k.open && k.c.connected()) {
+      if (!op) op = utf8(line) ? 0x1 : 0x2;
+      wsFrame(k, op, (const uint8_t*)line.c_str(), line.length());
+    }
 }
 
 static uint8_t wsCount() {
@@ -469,126 +688,154 @@ static uint8_t wsCount() {
 }
 
 // ---------------------------------------------------------------- API HTTP
-static WebServer http(80);
+// Servidor mínimo: una petición por conexión, leída a trozos en cada vuelta del bucle. WebServer
+// esperaba dentro de handleClient() a que el otro lado acabase de escribir
+static WiFiServer httpSrv(80);
+struct HttpClient {
+  WiFiClient c;
+  String head, body;
+  bool gotHead = false;
+  size_t need = 0;
+  uint32_t since = 0;
+};
+static HttpClient hc[2];
+static const size_t HTTP_HEAD = 2048, HTTP_BODY = 1024;
+static const uint32_t HTTP_MS = 5000;
 
-static void cors() {
-  http.sendHeader("Access-Control-Allow-Origin", "*");
-  http.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  http.sendHeader("Access-Control-Allow-Headers", "Content-Type, X-API-Key");
-  // Chrome: una web pública que llama a una IP de casa necesita este permiso
-  http.sendHeader("Access-Control-Allow-Private-Network", "true");
+static void answer(HttpClient& h, int code, const char* type, const String& body) {
+  const char* what = code == 200 ? "OK" : code == 204 ? "No Content" : code == 401 ? "Unauthorized" : code == 403 ? "Forbidden"
+                   : code == 404 ? "Not Found" : code == 409 ? "Conflict" : code == 413 ? "Payload Too Large" : "Bad Request";
+  String r = "HTTP/1.1 " + String(code) + " " + what +
+             "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS"
+             "\r\nAccess-Control-Allow-Headers: Content-Type, X-API-Key"
+             // Chrome: una web pública que llama a una IP de casa necesita este permiso
+             "\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close";
+  if (body.length()) r += String("\r\nContent-Type: ") + type;
+  r += "\r\nContent-Length: " + String(body.length()) + "\r\n\r\n";
+  put(h.c, r + body);
 }
 
-static void reply(int code, const JsonDocument& d) {
+static void answer(HttpClient& h, int code, const JsonDocument& d) {
   String out;
   serializeJson(d, out);
-  cors();
-  http.send(code, "application/json", out);
+  answer(h, code, "application/json", out);
 }
 
-static void replyErr(int code, const char* msg) {
+static void answerErr(HttpClient& h, int code, const char* msg) {
   JsonDocument d;
   d["ok"] = false;
   d["error"] = msg;
-  reply(code, d);
+  answer(h, code, d);
 }
 
-static bool allowed() {
-  if (!cfg.net.http) {
-    replyErr(403, TR("API HTTP desactivada", "HTTP API disabled"));
-    return false;
+static void httpRequest(HttpClient& h) {
+  String first = h.head.substring(0, h.head.indexOf("\r\n"));
+  int a = first.indexOf(' '), b = first.indexOf(' ', a + 1);
+  if (a < 1 || b < 0) return answerErr(h, 400, "HTTP");
+  String method = first.substring(0, a), path = first.substring(a + 1, b), query;
+  int q = path.indexOf('?');
+  if (q >= 0) {
+    query = path.substring(q + 1);
+    path = path.substring(0, q);
   }
-  String k = http.hasHeader("X-API-Key") ? http.header("X-API-Key") : http.arg("key");
-  if (keyGood(k)) return true;
-  replyErr(401, TR("clave incorrecta", "wrong key"));
-  return false;
-}
+  if (method == "OPTIONS") return answer(h, 204, "", "");
+  // Sin clave, solo qué es: ni el indicativo ni la versión
+  if (method == "GET" && path == "/") return answer(h, 200, "text/plain; charset=utf-8", CHIRP_NAME_LONG "\n");
+  bool get = method == "GET" && path == "/api/status", post = method == "POST";
+  bool msg = post && path == "/api/msg", raw = post && path == "/api/raw";
+  if (!get && !msg && !raw) return answerErr(h, 404, "404");
 
-// Parámetros en JSON (cuerpo) o como formulario / query
-static String param(JsonDocument& body, const char* name) {
-  if (body[name].is<const char*>()) return body[name].as<const char*>();
-  return http.arg(name);
-}
-
-static void bodyJson(JsonDocument& d) {
-  if (http.hasArg("plain")) deserializeJson(d, http.arg("plain"));
-}
-
-static void apiStatus() {
-  if (!allowed()) return;
+  String key = headerOf(h.head, "x-api-key");
+  if (!key.length()) key = argOf(query, "key");
+  if (!keyGood(key, h.c.remoteIP())) return answerErr(h, 401, TR("clave incorrecta", "wrong key"));
   JsonDocument d;
-  Comms::statusJson(d.to<JsonObject>());
-  reply(200, d);
-}
-
-static void apiMsg() {
-  if (!allowed()) return;
-  JsonDocument b;
-  bodyJson(b);
-  String to = param(b, "to"), text = param(b, "text");
-  bool ok = App::sendMessage(to, text);
-  Comms::log(String("HTTP ") + (ok ? TR("mensaje a ", "message to ") : TR("mensaje NO enviado a ", "message NOT sent to ")) + to);
-  JsonDocument d;
+  if (get) {
+    Comms::statusJson(d.to<JsonObject>());
+    return answer(h, 200, d);
+  }
+  // Parámetros en JSON (cuerpo) o como formulario o query
+  JsonDocument in;
+  bool json = h.body.startsWith("{") && !deserializeJson(in, h.body);
+  auto param = [&](const char* n) {
+    if (json && in[n].is<const char*>()) return String(in[n].as<const char*>());
+    String v = argOf(h.body, n, true);
+    return v.length() ? v : argOf(query, n, true);
+  };
+  bool ok;
+  if (msg) {
+    String to = param("to");
+    ok = App::sendMessage(to, param("text"));
+    Comms::log(String("HTTP ") + (ok ? TR("mensaje a ", "message to ") : TR("mensaje NO enviado a ", "message NOT sent to ")) + to);
+    if (!ok) d["error"] = TR("no enviado (solo RX, batería, radio o datos vacíos)", "not sent (RX only, battery, radio or empty fields)");
+  } else {
+    ok = App::sendRaw(param("tnc2"));
+    if (!ok) d["error"] = TR("no enviado (formato, solo RX, batería, radio o no es tu indicativo)", "not sent (format, RX only, battery, radio or not your callsign)");
+  }
   d["ok"] = ok;
-  if (!ok) d["error"] = TR("no enviado (solo RX, batería, radio o datos vacíos)", "not sent (RX only, battery, radio or empty fields)");
-  reply(ok ? 200 : 409, d);
+  answer(h, ok ? 200 : 409, d);
 }
 
-static void apiRaw() {
-  if (!allowed()) return;
-  JsonDocument b;
-  bodyJson(b);
-  String tnc2 = param(b, "tnc2");
-  // Solo con nuestro indicativo (cualquier SSID): la API no deja transmitir en nombre de otro
-  int gt = tnc2.indexOf('>');
-  String src = gt > 0 ? tnc2.substring(0, gt) : String();
-  int dash = src.indexOf('-');
-  if (dash >= 0) src = src.substring(0, dash);
-  if (!src.equalsIgnoreCase(cfg.callsign)) {
-    JsonDocument d;
-    d["ok"] = false;
-    d["error"] = TR("el origen tiene que ser tu indicativo", "the source must be your callsign");
-    reply(403, d);
+static void httpDrop(HttpClient& h) {
+  h.c.stop();
+  h.head = h.body = "";
+  h.gotHead = false;
+  h.need = 0;
+}
+
+static void httpPoll() {
+  static bool on = false;
+  if (!listening(httpSrv, cfg.net.http, on)) {
+    for (auto& h : hc) if (h.c) httpDrop(h);
     return;
   }
-  bool ok = App::sendRaw(tnc2);
-  JsonDocument d;
-  d["ok"] = ok;
-  if (!ok) d["error"] = TR("no enviado (formato, solo RX, batería o radio)", "not sent (format, RX only, battery or radio)");
-  reply(ok ? 200 : 409, d);
-}
-
-static void apiRoot() {
-  cors();
-  http.send(200, "text/plain; charset=utf-8",
-            String(CHIRP_NAME_LONG " " CHIRP_FW_VERSION " (") + CHIRP_BOARD_NAME + ")\n" + myCall() +
-                "\n\nGET  /api/status\nPOST /api/msg  {\"to\":\"EA1ABC-7\",\"text\":\"...\"}\nPOST /api/raw  {\"tnc2\":\"...\"}\n"
-                "KISS TCP: " + String(KISS_PORT) + "\nJSON (WebSocket, app): ws://" + WiFi.localIP().toString() + ":" + String(WS_PORT) + "/\n");
+  for (auto& h : hc) {
+    if (!h.c) {
+      if (!httpSrv.hasClient()) continue;
+      httpDrop(h);
+      h.c = httpSrv.available();
+      h.c.setNoDelay(true);
+      h.since = millis();
+      if (!h.c) continue;
+    }
+    // Todo el rato que se le da, no el que pasa entre letra y letra
+    if (!h.c.connected() || millis() - h.since > HTTP_MS) {
+      httpDrop(h);
+      continue;
+    }
+    for (int n = 0; n < 1024 && h.c.available(); ++n) {
+      char c = (char)h.c.read();
+      if (h.gotHead) {
+        h.body += c;
+        if (h.body.length() >= h.need) break;
+        continue;
+      }
+      h.head += c;
+      if (h.head.length() > HTTP_HEAD) break;
+      if (c == '\n' && h.head.endsWith("\r\n\r\n")) {
+        h.gotHead = true;
+        h.need = (size_t)max(0L, headerOf(h.head, "content-length").toInt());
+        if (!h.need || h.need > HTTP_BODY) break;
+      }
+    }
+    if (h.head.length() > HTTP_HEAD || h.need > HTTP_BODY) {
+      answerErr(h, 413, "413");
+      httpDrop(h);
+    } else if (h.gotHead && h.body.length() >= h.need) {
+      httpRequest(h);
+      httpDrop(h);
+    }
+  }
 }
 
 static void startServices() {
   if (servicesUp) return;
   servicesUp = true;
-  const char* hdrs[] = {"X-API-Key"};
-  http.collectHeaders(hdrs, 1);
-  http.on("/", HTTP_GET, apiRoot);
-  http.on("/api/status", HTTP_GET, apiStatus);
-  http.on("/api/msg", HTTP_POST, apiMsg);
-  http.on("/api/raw", HTTP_POST, apiRaw);
-  http.onNotFound([] {
-    cors();
-    if (http.method() == HTTP_OPTIONS) http.send(204);
-    else http.send(404, "text/plain", "404");
-  });
-  http.begin();
-  kissSrv.begin();
-  kissSrv.setNoDelay(true);
-  wsSrv.begin();
-  wsSrv.setNoDelay(true);
   if (MDNS.begin(host)) {
-    MDNS.addService("http", "tcp", 80);
-    MDNS.addService("kiss-tnc", "tcp", KISS_PORT);
-    MDNS.addService("chirptenna", "tcp", WS_PORT);
+    if (cfg.net.http) {
+      MDNS.addService("http", "tcp", 80);
+      MDNS.addService("chirptenna", "tcp", WS_PORT);
+    }
+    if (cfg.net.kissTcp) MDNS.addService("kiss-tnc", "tcp", KISS_PORT);
   }
 }
 
@@ -661,6 +908,7 @@ void poll() {
     isCfgHash = h;
     if (is.connected()) is.stop();
     isTry = 0;
+    isFails = 0;
   }
   static bool wasUp = false;
   bool up = wifiUp();
@@ -668,6 +916,8 @@ void poll() {
     wasUp = up;
     wifiTry = millis();
     wifiFails = 0;
+    isTry = 0;  // red nueva: a APRS-IS sin esperar
+    isFails = 0;
     Comms::log(up ? String(TR("WiFi: conectado, IP ", "WiFi: connected, IP ")) + WiFi.localIP().toString() + " (" + host + ".local)"
                   : String(TR("WiFi: desconectado", "WiFi: disconnected")));
   }
@@ -676,7 +926,7 @@ void poll() {
     return;
   }
   startServices();
-  http.handleClient();
+  httpPoll();
   kissPoll();
   wsPoll();
   isPoll();
@@ -689,13 +939,17 @@ bool igateUp() { return isReady(); }
 String ip() { return wifiUp() ? WiFi.localIP().toString() : String(); }
 
 // ---------------------------------------------------------------- radio -> APRS-IS
+// La administración por radio se queda en la radio: en Internet cualquiera la podría ir guardando
+static bool isAdm(const Aprs::Packet& p) {
+  Aprs::Msg m;
+  return Aprs::parseMessage(p, m) && AdmLink::isAdm(m.text.c_str());
+}
+
 static bool gateable(const Aprs::Packet& p) {
   String path = p.path;
   path.toUpperCase();
-  static const char* NO[] = {"TCPIP", "TCPXX", "NOGATE", "RFONLY"};
-  for (const char* n : NO)
-    if (path.indexOf(n) >= 0) return false;
-  if (!p.info.length()) return false;
+  if (path.indexOf("TCPIP") >= 0 || marked(path)) return false;
+  if (!p.info.length() || Aprs::noCall(p.src) || isAdm(p)) return false;
   char t = p.info[0];
   return t != '?' && t != '}';  // ni consultas generales ni terceros (ya vienen de Internet)
 }
@@ -710,7 +964,9 @@ void rfPacket(const Aprs::Packet& p) {
   gatedIdx = (gatedIdx + 1) % 16;
   String line = p.src + ">" + p.dest;
   if (p.path.length()) line += "," + p.path;
-  line += ",qAR," + myCall() + ":" + p.info;
+  // qAR: este iGate también lleva mensajes de Internet a la radio. qAO: solo sube
+  bool both = cfg.igate.isToRf && ConfigStore::canTransmit() && !st.lowBat;
+  line += (both ? ",qAR," : ",qAO,") + myCall() + ":" + p.info;
   isSend(line);
   nRfToIs++;
 }
@@ -720,8 +976,8 @@ void ownTx(const String& tnc2) {
   Aprs::Packet p;
   if (!Aprs::parse(tnc2, p)) return;
   // Solo lo nuestro (no lo repetido como digi) y nunca un tercero: volvería a Internet
-  bool mine = p.src.equalsIgnoreCase(myCall()) || p.src.startsWith("SOS");
-  if (!mine || !p.info.length() || p.info[0] == '}') return;
+  bool mine = p.src.equalsIgnoreCase(myCall()) || p.src.equalsIgnoreCase(App::sosCall());
+  if (!mine || !p.info.length() || p.info[0] == '}' || isAdm(p)) return;
   isSend(tnc2);
 }
 

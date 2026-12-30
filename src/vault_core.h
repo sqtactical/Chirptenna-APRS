@@ -21,10 +21,15 @@ struct VaultData {
   uint8_t adminN, nodeN;
   Peer admins[ADMINS];  // pueden administrar este equipo
   Peer nodes[NODES];    // los administra este equipo
+  // Contra las aperturas grabadas. Desde el registro 2 (en el 1 no estaban)
+  uint32_t adminSeq[ADMINS];  // la última cuenta que ha usado cada administrador
+  uint32_t openSeq;           // cuentas ya reservadas para las sesiones que abre este equipo
 };
 
 struct VaultCore {
-  static const uint32_t MAGIC = 0x31564843;  // "CHV1"
+  static const uint32_t MAGIC = 0x32564843;   // "CHV2"
+  static const uint32_t MAGIC1 = 0x31564843;  // "CHV1": sin las cuentas del final
+  static const size_t DATA1 = offsetof(VaultData, adminSeq);
   struct Record {
     uint32_t magic, seq, crc;
     VaultData d;
@@ -38,8 +43,20 @@ struct VaultCore {
     }
     return c;
   }
-  static uint32_t crcOf(const Record& r) {
-    return ~crc32((const uint8_t*)&r.d, sizeof(r.d), crc32((const uint8_t*)&r.seq, sizeof(r.seq)));
+  static const size_t RECORD1 = offsetof(Record, d) + DATA1;
+  static uint32_t crcOf(const Record& r, size_t n = sizeof(VaultData)) {
+    return ~crc32((const uint8_t*)&r.d, n, crc32((const uint8_t*)&r.seq, sizeof(r.seq)));
+  }
+  // ¿Lo escribimos nosotros? Con solo la marca, o solo el CRC, sí, y está dañado
+  static bool ours(const Record& r) {
+    return r.magic == MAGIC || r.magic == MAGIC1 || r.crc == crcOf(r) || r.crc == crcOf(r, DATA1);
+  }
+  // Un registro 1 entero se pasa al 2 en memoria: ni las claves ni el PIN se pierden al actualizar
+  static void upgrade(Record& r) {
+    if (r.magic != MAGIC1 || r.crc != crcOf(r, DATA1)) return;
+    memset((uint8_t*)&r.d + DATA1, 0, sizeof(r.d) - DATA1);
+    r.magic = MAGIC;
+    r.crc = crcOf(r);
   }
   static bool valid(const Record& r) {
     return r.magic == MAGIC && r.crc == crcOf(r) && r.d.adminN <= VaultData::ADMINS && r.d.nodeN <= VaultData::NODES &&
@@ -55,11 +72,13 @@ struct VaultCore {
     bool any = false, okA = false, okB = false;
     if (io.read(0, r)) {
       any = true;
+      upgrade(r);
       if ((okA = valid(r))) out = r;
     }
     uint32_t seqA = okA ? out.seq : 0;
     if (io.read(1, r)) {
       any = true;
+      upgrade(r);
       if ((okB = valid(r)) && (!okA || (int32_t)(r.seq - seqA) > 0)) out = r;
       if (okB && okA && r.seq == seqA) return Load::Ok;  // iguales: nada que arreglar
     }
@@ -75,8 +94,11 @@ struct VaultCore {
     r.magic = MAGIC;
     r.seq++;
     r.crc = crcOf(r);
-    // Si la primera no queda bien escrita, la otra ni se toca
-    return put(io, 0, r) && put(io, 1, r);
+    // Si la primera no queda bien escrita, la otra ni se toca y vale lo de antes. Con la primera
+    // bien ya está guardado: si falla la segunda, se rehace en el arranque siguiente
+    if (!put(io, 0, r)) return false;
+    put(io, 1, r);
+    return true;
   }
 
  private:

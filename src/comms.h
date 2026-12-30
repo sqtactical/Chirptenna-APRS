@@ -18,7 +18,10 @@
 //   Administrar otro equipo por radio:
 //      {"cmd":"adm","op":"open","to":"EA1ABC-10","path":"WIDE1-1"} | {"cmd":"adm","op":"order","text":"status"}
 //      {"cmd":"adm","op":"close"|"state"} | {"cmd":"adm","op":"tune","radio":"433.9 125 12 5"}
-//   <- {"evt":"hello"|"config"|"status"|"rx"|"tx"|"log"|"ok"|"error", ...}
+//   <- {"evt":"hello"|"config"|"saved"|"sec"|"status"|"rx"|"tx"|"log"|"ok"|"error"|"adm", ...}
+//      «saved»: el «set» anterior ha quedado guardado y la radio lo admite
+//   Por WiFi no se tocan claves, PIN ni nodos, ni se borra o graba el equipo. Por Bluetooth, con el
+//   PIN de fábrica, solo se atiende a hello, sec, pin, get y status
 namespace Comms {
 void begin();
 void poll();

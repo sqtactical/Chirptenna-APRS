@@ -99,7 +99,7 @@
 <p>En <span class="ui">Config → Conexión → WiFi</span> hay dos maneras:</p>
 <table>
   <tr><th>Opción</th><th>Para qué</th></tr>
-  <tr><td>Chirptenna (ESP32)</td><td>Placas ESP32 con Chirptenna. El equipo y el móvil en la misma red y, en la web del equipo, <em>API HTTP</em> marcada. Pon la IP del equipo (si antes conectas por Bluetooth, la app la recoge sola) y la clave de la API o, si no le has puesto ninguna, el PIN del equipo (firmware 0.3.0). Es lo mismo que por Bluetooth, menos el PIN y las claves, que por WiFi solo se pueden mirar.</td></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>Placas ESP32 con Chirptenna. El equipo y el móvil en la misma red y, en la web del equipo, <em>API HTTP</em> marcada. Pon la IP del equipo (si antes conectas por Bluetooth, la app la recoge sola) y su clave. Desde el firmware 0.3.0 la crea cada equipo: conéctate antes por Bluetooth y la app la apunta sola. Es lo mismo que por Bluetooth, menos el PIN y las claves, que solo se pueden mirar, y la administración de otros nodos, que por WiFi no funciona.</td></tr>
   <tr><td>TNC por TCP</td><td>Cualquier equipo con TNC KISS o TNC2 por la red: los iGates de CA2RXU y de APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32. Pon la IP, el puerto (8001 en los iGates) y el formato (KISS o TNC2, el mismo que en el equipo). Mira <a href="#otros">Otros firmwares</a>.</td></tr>
 </table>
 <div class="box tip"><b>Pon la IP, no el nombre</b>Android no suele resolver los nombres <code>.local</code> (como <code>igate-EA1ABC.local</code>). La IP sale en la pantalla o en la web del equipo, o en la lista de dispositivos del router. Si el equipo está en modo punto de acceso (sin red de casa), suele ser <code>192.168.4.1</code> y el móvil tiene que estar conectado a su WiFi.</div>
@@ -136,7 +136,7 @@
 <p>En APRS los mensajes van de un indicativo a otro y llevan un número al final (<code>:EA1ABC-7 :Hola{12</code>). Quien lo recibe contesta con un <b>acuse</b> con el mismo número (<code>:EA5JSQ-7 :ack12</code>). Es parte del estándar APRS, no de Chirptenna: contestan también APRSdroid, los trackers de CA2RXU y APRS LoRa+, los Yaesu y Kenwood…</p>
 <table>
   <tr><th>Estado</th><th>Qué quiere decir</th></tr>
-  <tr><td>enviado</td><td>Ha salido al aire. El equipo lo repite a los 30, 60 y 120 segundos hasta que llega el acuse.</td></tr>
+  <tr><td>enviado</td><td>Ha salido al aire. Si no llega el acuse, el equipo lo repite hasta tres veces más, esperando 45 segundos, minuto y medio y 3 minutos.</td></tr>
   <tr><td>✓✓ recibido</td><td>Tu equipo ha oído el acuse del destinatario: su equipo lo ha recibido.</td></tr>
   <tr><td>✖ sin acuse</td><td>Tras los reintentos y unos minutos de espera (9 en total) no ha llegado acuse. Puede que no le haya llegado, que su acuse no te llegue a ti o que su equipo no tenga mensajería (algunos trackers solo balizan).</td></tr>
   <tr><td>rechazado</td><td>Lo ha recibido, pero su equipo no lo acepta (<code>rej</code>).</td></tr>
@@ -161,9 +161,10 @@
 <h2 id="seguridad">PIN y claves</h2>
 <p>En <span class="ui">Config → Seguridad</span>, con un Chirptenna 0.3.0 o posterior.</p>
 <ul>
-  <li><b>Cambia el PIN de fábrica</b>: con él, cualquiera que esté cerca puede entrar en tu equipo. Los móviles ya emparejados siguen valiendo.</li>
+  <li><b>Cambia el PIN de fábrica</b>: con él, cualquiera que esté cerca puede entrar en tu equipo. Hasta que lo cambies, por Bluetooth no deja hacer nada más. Los móviles ya emparejados siguen valiendo.</li>
   <li><b>Código en pantalla</b>, si el equipo tiene: enseña uno distinto cada vez. Es lo más seguro.</li>
   <li>Si <b>olvidas el PIN</b>, conecta el equipo por USB a la <a href="../">web</a> y pon otro.</li>
+  <li><b>Clave de la WiFi</b> (ESP32): la crea cada equipo y sale en esta misma pantalla. No es el PIN.</li>
   <li><b>Claves</b>: cada equipo tiene una pública, que se puede enseñar, y una privada, que no sale de él. La <em>huella</em> son 12 letras para comparar claves a simple vista.</li>
 </ul>
 

@@ -3,10 +3,10 @@ name: App Android
 # APK de la app (app-android/, Capacitor) a partir de la web de docs/app.
 # - En cada cambio de la app: APK como artefacto de la ejecución.
 # - Con una etiqueta app-vX.Y.Z: release «App X.Y.Z» con el APK (con guion, pre-release).
-# Firma: si están los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
-# ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD sale firmado con esa clave (se puede actualizar
-# encima). Sin ellos, con la clave de depuración de la ejecución: para probar, pero cada APK
-# lleva una clave distinta y hay que desinstalar el anterior.
+# Firma: las versiones y los APK pedidos a mano se compilan sin firmar, y los firma otro trabajo que
+# no ejecuta nada del repositorio ni de npm: es el único que ve los secretos ANDROID_KEYSTORE_BASE64,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD. Los demás APK llevan la clave de
+# depuración de la ejecución: para probar, pero cada uno una distinta, y hay que desinstalar el anterior.
 on:
   push:
     branches: [main]
@@ -22,27 +22,36 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  # Se firma: etiqueta de versión o a mano
+  FIRMAR: ${{ startsWith(github.ref, 'refs/tags/app-v') || github.event_name == 'workflow_dispatch' }}
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      apk: ${{ steps.v.outputs.apk }}
     defaults:
       run:
         working-directory: app-android
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: app-android/package-lock.json
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
         with: { distribution: temurin, java-version: "21" }
-      - uses: android-actions/setup-android@v4
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6
 
       - name: Versión
+        id: v
         env:
           PEDIDA: ${{ inputs.version }}
         run: |
@@ -50,6 +59,10 @@ jobs:
             V="${PEDIDA:-${GITHUB_REF_NAME#app-v}}"
             IFS=.- read -r MA MI PA _ <<< "$V"
             CODE=$(( MA * 10000 + MI * 100 + PA ))
+            APP=$(grep -oP "APP_VERSION = '\K[^']+" ../docs/app/main.js)
+            if [[ "$GITHUB_REF" == refs/tags/app-v* && "$APP" != "$V" ]]; then
+              echo "::error::La etiqueta es $V y docs/app/main.js dice $APP"; exit 1
+            fi
           else
             V="0.0.0-dev.${GITHUB_RUN_NUMBER}+${GITHUB_SHA::7}"
             CODE=$GITHUB_RUN_NUMBER
@@ -57,57 +70,81 @@ jobs:
           echo "APP_VERSION_NAME=$V" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "APK=chirptenna-aprs-app-${V%%+*}.apk" >> "$GITHUB_ENV"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "apk=chirptenna-aprs-app-${V%%+*}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Web dentro del APK
         run: |
           npm ci
           npm run sync
 
-      - name: Clave de firma (si hay secretos)
+      - name: Compilar
+        working-directory: app-android/android
+        run: |
+          chmod +x gradlew
+          if [ "$FIRMAR" = true ]; then
+            ./gradlew --no-daemon --stacktrace assembleRelease
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "../$APK"
+          else
+            ./gradlew --no-daemon --stacktrace assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../$APK"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: ${{ env.FIRMAR == 'true' && 'sin-firmar' || env.APK }}
+          path: app-android/${{ env.APK }}
+          retention-days: ${{ env.FIRMAR == 'true' && 1 || 30 }}
+
+  firma:
+    needs: apk
+    if: startsWith(github.ref, 'refs/tags/app-v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      APK: ${{ needs.apk.outputs.apk }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with: { name: sin-firmar, path: sin-firmar }
+      - name: Firmar
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/chirptenna.jks"
-            {
-              echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/chirptenna.jks"
-              echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS"
-              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
-              echo "ANDROID_KEY_PASSWORD=$KEY_PASS"
-              echo "SIGNED=1"
-            } >> "$GITHUB_ENV"
-          else
-            echo "::warning::Sin clave de firma: el APK sale con la clave de depuración"
-          fi
-
-      - name: Compilar
-        working-directory: app-android/android
-        run: |
-          chmod +x gradlew
-          if [ -n "$SIGNED" ]; then
-            ./gradlew --no-daemon --stacktrace assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "../$APK"
-          else
-            ./gradlew --no-daemon --stacktrace assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "../$APK"
-          fi
-
-      - uses: actions/upload-artifact@v7
+          [ -n "$KS_B64" ] || { echo "::error::Falta la clave de firma en los secretos"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          trap 'rm -f "$RUNNER_TEMP/k.jks"' EXIT
+          (umask 077; echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.jks")
+          "$BT/zipalign" -P 16 -f 4 "sin-firmar/$APK" alineado.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$APK" alineado.apk
+          "$BT/apksigner" verify --print-certs "$APK"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: ${{ env.APK }}
-          path: app-android/${{ env.APK }}
+          path: ${{ env.APK }}
 
+  publica:
+    needs: [apk, firma]
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write, id-token: write, attestations: write }
+    env:
+      APK: ${{ needs.apk.outputs.apk }}
+      APP_VERSION_NAME: ${{ needs.apk.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with: { name: "${{ needs.apk.outputs.apk }}" }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4
+        with: { subject-path: "${{ needs.apk.outputs.apk }}" }
       - name: Publicar release
-        if: startsWith(github.ref, 'refs/tags/app-v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
         with:
           name: App ${{ env.APP_VERSION_NAME }}
           prerelease: ${{ contains(env.APP_VERSION_NAME, '-') }}
           make_latest: false  # «Latest» es siempre la del firmware
-          files: app-android/${{ env.APK }}
+          files: ${{ env.APK }}
           body: |
             ${{ contains(env.APP_VERSION_NAME, '-') && '**Versión de prueba (beta).** Puede tener fallos: cuéntalos en Issues, con el modelo de móvil, la versión de Android y la placa.' || '' }}
 

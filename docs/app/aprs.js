@@ -5,6 +5,7 @@
 
 const Aprs = (() => {
   const num = (s) => parseFloat(s);
+  const inRange = (lat, lon) => Math.abs(lat) <= 90 && Math.abs(lon) <= 180;  // con NaN también es falso
 
   // Posición sin comprimir o comprimida a partir de s (justo tras el tipo o la hora).
   // Devuelve { lat, lon, table, sym, course, speed, alt, rest } o null.
@@ -16,7 +17,7 @@ const Aprs = (() => {
       if (s[7] === 'S') lat = -lat;
       let lon = num(s.slice(9, 12)) + num(s.slice(12, 17).replace(/ /g, '0')) / 60;
       if (s[17] === 'W') lon = -lon;
-      if (!isFinite(lat) || !isFinite(lon)) return null;
+      if (!inRange(lat, lon)) return null;
       const p = { lat, lon, table: s[8], sym: s[18], rest: s.slice(19) };
       const cs = /^(\d{3})\/(\d{3})/.exec(p.rest);  // rumbo/velocidad (nudos)
       if (cs) { p.course = +cs[1]; p.speed = +cs[2] * 1.852; p.rest = p.rest.slice(7); }
@@ -116,14 +117,19 @@ const Aprs = (() => {
     return Object.keys(w).length ? w : null;
   }
 
-  // Paquete TNC2 completo -> objeto
-  function parse(tnc2) {
+  // Paquete TNC2 completo -> objeto. Uno de terceros (iGate>…:}ORIGEN>…:texto) se abre una sola vez:
+  // cuenta el de dentro, que ha venido por internet; gate es quien lo ha pasado a la radio
+  function parse(tnc2, inner) {
     const gt = tnc2.indexOf('>'), colon = tnc2.indexOf(':');
     if (gt <= 0 || colon < gt) return null;
     const src = tnc2.slice(0, gt);
     const hdr = tnc2.slice(gt + 1, colon).split(',');
     const p = { raw: tnc2, src, dest: hdr[0], path: hdr.slice(1), info: tnc2.slice(colon + 1) };
     const info = p.info, t = info[0];
+    if (t === '}' && !inner) {
+      const q = parse(info.slice(1), true);
+      return q ? Object.assign(q, { raw: tnc2, gate: src }) : Object.assign(p, { type: 'other' });
+    }
     p.type = 'other';
     let pos = null;
     if (t === '!' || t === '=') { pos = position(info.slice(1)); p.type = 'pos'; }
@@ -175,6 +181,7 @@ const Aprs = (() => {
 
   // Cuadrícula Maidenhead de 6 caracteres
   function locator(lat, lon) {
+    if (!inRange(lat, lon)) return '';
     let x = lon + 180, y = lat + 90;
     const A = 'ABCDEFGHIJKLMNOPQRSTUVWX';
     const s = A[Math.floor(x / 20)] + A[Math.floor(y / 10)];
@@ -191,7 +198,7 @@ const Aprs = (() => {
   // Con pinta de indicativo: fuera alias como RELAY, TRACE o NOGATE
   const CALL = /^[A-Z0-9]{1,3}\d[A-Z]{1,4}(-[A-Z0-9]{1,2})?$/i;
   function route(p) {
-    const r = { is: p.path.some((x) => /^qA/.test(x)), hops: 0, digis: [], wide: '', last: '' };
+    const r = { is: !!p.gate || p.path.some((x) => /^qA/.test(x)), hops: 0, digis: [], wide: '', last: '' };
     const last = p.path.reduce((l, x, i) => (x.endsWith('*') ? i : l), -1);
     const wide = [];
     let sin = 0;  // digis todavía sin saber qué WIDE gastaron

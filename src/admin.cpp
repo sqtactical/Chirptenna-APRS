@@ -15,6 +15,7 @@
 #include "peripherals.h"
 #include "platform.h"
 #include "radio.h"
+#include "radio_check.h"
 #include "state.h"
 #include "vault.h"
 
@@ -137,6 +138,7 @@ static struct {
   bool mine = false;    // es nuestro propio cambio de radio para seguir a un nodo, no una orden
   Snap before, after;
   char what[24] = "";   // "power=10"
+  char by[10] = "";     // quién lo pidió: si se le quita, se deshace
   uint32_t at = 0, ms = 0;
 } trial;
 
@@ -149,19 +151,21 @@ static void later(Todo t) {
   todoAt = millis();
 }
 
-static void apply(const Snap& s) {
+static bool apply(const Snap& s) {
   Snap now = take();
   put(s);
   uint32_t last = st.lastBeaconMs;  // que un cambio a prueba no saque una baliza de más
-  App::onConfigChanged(radioDiffers(now, s));
+  bool ok = App::onConfigChanged(radioDiffers(now, s));
   st.lastBeaconMs = last;
+  return ok;
 }
 
 static void trialStart() {
   trial.on = true;
   trial.at = millis();
-  apply(trial.after);
+  bool ok = apply(trial.after);
   Comms::log(String(TR("A prueba: ", "On trial: ")) + trial.what);
+  if (!ok) trialCancel();  // el chip no puede: atrás ya, sin esperar
 }
 
 void trialCancel() {
@@ -173,6 +177,11 @@ void trialCancel() {
 }
 
 bool trialActive() { return trial.on; }
+
+void closeNode() {
+  node.close();
+  if (!trial.mine) trialCancel();
+}
 
 void hold(bool on) {
   if (trial.on) put(on ? trial.before : trial.after);
@@ -223,21 +232,18 @@ static bool parseRadio(char* w[], int n, Snap& s, const char*& why) {
   why = TR("faltan: freq bw sf cr", "need: freq bw sf cr");
   if (n != 4 || !number(w[0], f) || !number(w[1], bw) || !number(w[2], sf) || !number(w[3], cr)) return false;
   why = TR("frecuencia no valida", "bad frequency");
-  bool g24 = f >= 2400 && f <= 2450;
-  // Las bandas de aficionado que alcanzan estos chips
-  if (!g24 && !(f >= 144 && f <= 148) && !(f >= 430 && f <= 440) && !(f >= 902 && f <= 928)) return false;
-  if (!(Radio::bands() & (g24 ? Radio::BAND_2G4 : Radio::BAND_SUB))) return false;
-  if (g24 != (cfg.radio.freq > 1000)) return false;  // cambiar de banda, a mano: la antena es otra
-  why = TR("ancho de banda no valido", "bad bandwidth");
-  static const float SUB[] = {41.7f, 62.5f, 125, 250, 500}, HI[] = {203.125f, 406.25f, 812.5f, 1625};
-  bool ok = false;
-  if (g24) for (float x : HI) ok |= fabsf(x - bw) < 0.5f;
-  else for (float x : SUB) ok |= fabsf(x - bw) < 0.05f;
-  if (!ok) return false;
-  why = TR("SF de 7 a 12, CR de 5 a 8", "SF 7 to 12, CR 5 to 8");
-  if (sf != (int)sf || cr != (int)cr || sf < 7 || sf > 12 || cr < 5 || cr > 8) return false;
-  why = TR("demasiado lento", "too slow");
-  if ((float)(1UL << (int)sf) / bw > 66) return false;  // más de 66 ms por símbolo: paquetes de 10 s o más
+  int band = RadioCheck::hamBand(f);
+  bool g24 = f > 1000;
+  if (band < 0 || !(Radio::bands() & (g24 ? Radio::BAND_2G4 : Radio::BAND_SUB))) return false;
+  why = TR("otra banda: cambiala a mano", "other band: change it by hand");
+  if (band != RadioCheck::hamBand(cfg.radio.freq)) return false;  // la antena es otra
+  if (sf != (int)sf || cr != (int)cr || sf < 0 || cr < 0 || sf > 99 || cr > 99) sf = 0;
+  switch (RadioCheck::order(f, bw, (int)sf, (int)cr)) {
+    case RadioCheck::Bad::Bw: why = TR("ancho de banda no valido", "bad bandwidth"); return false;
+    case RadioCheck::Bad::SfCr: why = TR("SF de 7 a 12, CR de 5 a 8", "SF 7 to 12, CR 5 to 8"); return false;
+    case RadioCheck::Bad::Slow: why = TR("demasiado lento", "too slow"); return false;
+    default: break;
+  }
   why = TR("el LLCC68 no puede", "LLCC68 cannot");
   if (!strcmp(Radio::chipName(), "LLCC68") && ((bw < 126 && sf > 9) || (bw > 126 && bw < 251 && sf > 10) || sf > 11)) return false;
   s.freq = f;
@@ -247,7 +253,8 @@ static bool parseRadio(char* w[], int n, Snap& s, const char*& why) {
   return true;
 }
 
-static String startTrial(const Snap& s, const String& what, uint32_t ms) {
+static String startTrial(const char* by, const Snap& s, const String& what, uint32_t ms) {
+  strlcpy(trial.by, by, sizeof(trial.by));
   strlcpy(trial.what, what.c_str(), sizeof(trial.what));
   trial.before = take();
   trial.after = s;
@@ -367,7 +374,6 @@ static String setCmd(const char* from, char* w[], int n, const char* rest) {
     ConfigStore::save();
     return String("OK ") + getText("telem");
   }
-  (void)from;
   // A prueba
   if (trial.on || todo == Todo::Start) return String(TR("ERROR antes ok o cancel: ", "ERROR first ok or cancel: ")) + trial.what;
   Snap s = take();
@@ -375,7 +381,7 @@ static String setCmd(const char* from, char* w[], int n, const char* rest) {
     const char* why;
     if (!parseRadio(w + 2, n - 2, s, why)) return String("ERROR ") + why;
     if (sameRadio(s, take())) return TR("Ya estaba asi", "Already so");
-    return startTrial(s, "radio", TRIAL_RADIO_MS);
+    return startTrial(from, s, "radio", TRIAL_RADIO_MS);
   }
   if (!strcasecmp(k, "power")) {
     if (!number(v, f) || f != (int)f || f < Radio::minPower() || f > Radio::maxPower())
@@ -397,7 +403,7 @@ static String setCmd(const char* from, char* w[], int n, const char* rest) {
   } else {
     return TR("ERROR no se cambia por radio", "ERROR not settable by radio");
   }
-  return startTrial(s, String(k) + "=" + v, TRIAL_MS);
+  return startTrial(from, s, String(k) + "=" + v, TRIAL_MS);
 }
 
 static String runOrder(const char* from, const char* order) {
@@ -437,13 +443,14 @@ static String runOrder(const char* from, const char* order) {
     if (cfg.digi.on == b) return TR("Ya estaba asi", "Already so");
     Snap t = take();
     t.digiOn = b;
-    return startTrial(t, String("digi=") + (b ? "on" : "off"), TRIAL_MS);
+    return startTrial(from, t, String("digi=") + (b ? "on" : "off"), TRIAL_MS);
   }
   if (!strcasecmp(c, "ok")) {
     if (!trial.on || trial.mine) return TR("ERROR nada a prueba", "ERROR nothing on trial");
     trial.on = false;
-    bool saved = ConfigStore::save();
-    return String(saved ? TR("GUARDADO ", "SAVED ") : TR("ERROR al guardar ", "ERROR saving ")) + trial.what;
+    if (ConfigStore::save()) return String(TR("GUARDADO ", "SAVED ")) + trial.what;
+    trial.on = true;  // sigue a prueba: se deshará solo
+    return String(TR("ERROR al guardar ", "ERROR saving ")) + trial.what;
   }
   if (!strcasecmp(c, "cancel")) {
     if ((!trial.on || trial.mine) && todo != Todo::Start) return TR("ERROR nada a prueba", "ERROR nothing on trial");
@@ -469,7 +476,14 @@ static String runOrder(const char* from, const char* order) {
     if (!strcasecmp(w[1], "del") && n == 3) {
       if (!strcasecmp(w[2], from)) return TR("ERROR no a ti mismo", "ERROR not yourself");
       if (d.adminN < 2) return TR("ERROR es el ultimo", "ERROR it is the last one");
-      return Vault::delPeer(true, w[2]) ? String(TR("Quitado ", "Removed ")) + w[2] : String(TR("ERROR no esta", "ERROR not there"));
+      // El primero de la lista es el dueño: un equipo robado no puede echarlo por radio
+      if (!strcasecmp(w[2], d.admins[0].call)) return TR("ERROR es el primero: por USB", "ERROR it is the first: use USB");
+      if (!Vault::delPeer(true, w[2])) return TR("ERROR no esta", "ERROR not there");
+      if (!strcasecmp(trial.by, w[2])) {  // y lo que tuviera a prueba
+        if (todo == Todo::Start) todo = Todo::None;
+        else if (trial.on && !trial.mine) later(Todo::Revert);
+      }
+      return String(TR("Quitado ", "Removed ")) + w[2];
     }
   }
   return TR("ERROR orden desconocida", "ERROR unknown order");
@@ -479,10 +493,16 @@ static String runOrder(const char* from, const char* order) {
 static bool nodeSend(void*, const char* to, const char* text) { return App::sendService(to, text, cfg.path, "adm"); }
 static bool clientSend(void*, const char* to, const char* text) { return App::sendService(to, text, clientPath.c_str(), "adm"); }
 
+static bool allowed(void*, const char* call) {
+  return Vault::data().remote && !Vault::damaged() && !Vault::pinDefault() && Vault::find(true, call);
+}
+static bool freshOpen(void*, const char* call, uint32_t count) { return Vault::freshOpen(call, count); }
+static uint32_t counter(void*) { return Vault::nextOpen(); }
+
 static bool keyFor(void*, const char* call, uint8_t k[32]) {
-  if (!Vault::data().remote || Vault::damaged() || Vault::pinDefault()) return false;
+  if (!allowed(nullptr, call)) return false;
   const VaultData::Peer* p = Vault::find(true, call);
-  return p && AdmLink::deriveKey(k, Vault::data().priv, p->pub, p->pub, Vault::publicKey());
+  return AdmLink::deriveKey(k, Vault::data().priv, p->pub, p->pub, Vault::publicKey());
 }
 
 static void nodeRun(void*, const char* from, const char* order, char* reply, size_t n) {
@@ -533,9 +553,9 @@ static void clientEvent(void*, AdmLink::Client::Event e, uint8_t num, const char
 }
 
 void begin() {
-  AdmLink::Node::Hooks n = {nullptr, Vault::random, nodeSend, keyFor, nodeRun};
+  AdmLink::Node::Hooks n = {nullptr, Vault::random, nodeSend, keyFor, nodeRun, allowed, freshOpen};
   node.begin(n);
-  AdmLink::Client::Hooks c = {nullptr, Vault::random, clientSend, clientEvent};
+  AdmLink::Client::Hooks c = {nullptr, Vault::random, clientSend, clientEvent, counter};
   client.begin(c);
 }
 
@@ -576,6 +596,8 @@ bool onMessage(const String& from, const String& text, const String& path, float
 bool open(const String& to, const String& path, const char*& why) {
   why = TR("sin transmitir no se puede administrar (solo RX o bateria baja)", "cannot administer without TX (RX only or low battery)");
   if (!ConfigStore::canTransmit() || st.lowBat) return false;
+  why = TR("cambia antes el PIN de fabrica", "change the factory PIN first");
+  if (Vault::pinDefault()) return false;
   why = TR("ese nodo no esta en tu lista", "that node is not in your list");
   const VaultData::Peer* p = Vault::find(false, to.c_str());
   if (!p) return false;

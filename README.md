@@ -120,7 +120,7 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 | Bloqueo de TX | Sin indicativo válido el equipo solo escucha y no se puede pasar a un modo con TX: lo impiden la web, el comando `mode`, `set` y el botón |
 | Modos | Tracker (SmartBeaconing o intervalo fijo), Digipeater (WIDE1-1 fill-in, WIDEn-N opcional, alias, control de duplicados, lista negra de hasta 64 estaciones), Tracker+Digi, Solo RX |
 | Acceso al canal | Antes de transmitir comprueba que no esté entrando un paquete y hace una escucha previa (CAD). Con el canal ocupado, lo recibe entero y el envío espera en una cola con un tiempo al azar; el SOS tiene prioridad, y lo que el digi no repite a tiempo se descarta |
-| PIN de Bluetooth | Nadie lee ni cambia nada sin emparejarse: PIN fijo (123456 de fábrica, cámbialo) o un código distinto cada vez en la pantalla. Acepta móviles nuevos solo durante 3 minutos tras encender o pulsar el botón. En las ESP32, la WiFi pide la clave de la API o, si no hay, el PIN |
+| PIN de Bluetooth | Nadie lee ni cambia nada sin emparejarse: PIN fijo (123456 de fábrica, cámbialo) o un código distinto cada vez en la pantalla. Acepta móviles nuevos solo durante 3 minutos tras encender o pulsar el botón. Con el PIN de fábrica, por Bluetooth solo deja cambiarlo. En las ESP32, la WiFi pide su propia clave, que crea cada equipo |
 | Administración por radio | Consultar y ajustar un nodo lejano desde la app, con órdenes **en claro y firmadas** (X25519 y HMAC-SHA256, sesión y números de un solo uso). Lo que podría dejarlo sin contestar va a prueba y se deshace solo. Apagada de fábrica. [Formato completo](doc/admin-radio.md) |
 | Preguntas por radio | Contesta a `?APRSS` (estado), `?APRSD` (oídas en directo) y `?PING?` (cómo ha llegado), con espera entre respuestas. Se puede apagar |
 | Nombre Bluetooth | El indicativo con su SSID, por ejemplo `EA1ABC-7 Chirptenna`, para distinguir varios equipos |
@@ -146,7 +146,7 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 | Placas ESP32 | Placas comerciales de Meshtastic con OLED, e-ink o pantalla a color: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, Heltec Wireless Paper (e-ink), Heltec Wireless Tracker V1.1 y V2, Vision Master T190, LilyGO T-Deck y T-LoRa Pager (a color), ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
 | Bluetooth clásico (ESP32 original) | En las placas de ESP32 original (no S3), además del Bluetooth LE, TNC KISS por Bluetooth clásico (SPP): el APRSdroid oficial y casi cualquier app de Android. Usa Bluedroid (entorno `esp32_classic_base`); las S3 siguen con NimBLE |
 | iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
-| Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes) y API HTTP (puerto 80, con CORS y clave `X-API-Key`: la que pongas o, si no, el PIN del equipo): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
+| Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes; apagado de fábrica, porque no pide clave) y API HTTP (puerto 80, con CORS y clave `X-API-Key`: la crea cada equipo, o la que pongas): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
 
 </details>
 
@@ -169,7 +169,7 @@ La app de [`docs/app`](docs/app) también sale como APK, en [`app-android/`](app
 app, con el Bluetooth LE nativo de Android y un **servicio en primer plano**: mientras está conectada sigue
 escuchando con la pantalla apagada (aviso fijo «Chirptenna APRS»), así que los SOS y los mensajes llegan con el
 móvil en el bolsillo. Se conecta por Bluetooth o, con placas ESP32, por **WiFi** (Config → Conexión: IP del equipo
-y la clave de la API o el PIN; la placa en la misma red y con la API HTTP activada). El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
+y su clave, que la app apunta sola al conectar por Bluetooth; la placa en la misma red y con la API HTTP activada). El SOS usa un canal de notificaciones de prioridad máxima. Al abrirla se vuelve a conectar
 al último equipo.
 
 También funciona con **otros firmwares** que tengan TNC por Bluetooth LE, como los de CA2RXU o APRS LoRa+
@@ -189,8 +189,8 @@ KISS por TCP de Chirptenna en ESP32.
 - **Compilar:** lo hace la CI (`.github/workflows/android.yml`) en cada cambio de `docs/app` o `app-android`; el APK
   queda como artefacto de la ejecución. Con una etiqueta `app-vX.Y.Z` sale una release «App X.Y.Z» con el APK.
 - **Firma:** con los secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y
-  `ANDROID_KEY_PASSWORD` sale firmado con esa clave; sin ellos, con una clave de depuración distinta en cada
-  compilación (para probar: hay que desinstalar la anterior).
+  `ANDROID_KEY_PASSWORD` salen firmados las versiones y los APK pedidos a mano, en un trabajo aparte que no hace otra cosa. Los
+  demás llevan una clave de depuración distinta en cada compilación (para probar: hay que desinstalar la anterior).
 - **En local:** Node 24, JDK 21 y el SDK de Android; `cd app-android`, `npm ci`, `npm run sync` y
   `cd android && ./gradlew assembleDebug`.
 

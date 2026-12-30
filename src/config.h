@@ -160,9 +160,10 @@ struct Config {
   } igate;
   // Inyección desde la red: TNC KISS por TCP (puerto 8001) y API HTTP (puerto 80)
   struct {
-    bool kissTcp = true;
+    // Sin clave (KISS no la tiene): cualquiera de tu red puede transmitir con tu indicativo
+    bool kissTcp = false;
     bool http = true;
-    char apiKey[33] = "";      // vacío = sin clave (cualquiera de tu red local)
+    char apiKey[33] = "";      // vacía, el equipo crea una al azar (Net::ensureKey)
   } net;
 };
 
@@ -182,6 +183,8 @@ void eraseAll();
 void toJson(JsonObject o, bool secrets = true);
 // Mezcla parcial: sólo cambia las claves presentes. Devuelve true si cambió radio.
 bool fromJson(JsonObjectConst o);
+// La última fromJson traía una frecuencia, ancho, SF o CR imposibles: se han quedado los de antes
+bool radioRejected();
 const char* modeName(OpMode m);
 bool parseMode(const char* s, OpMode& m);
 String myCall();       // "EA1ABC-7"

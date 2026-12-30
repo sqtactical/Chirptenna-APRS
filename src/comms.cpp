@@ -64,7 +64,7 @@ void kissFrameIn(const uint8_t* f, size_t len, const char* via) {
   }
   String tnc2 = Aprs::toTnc2(p);
   bool ok = App::sendRaw(tnc2);
-  log(String(via) + (ok ? " -> radio: " : TR(" sin enviar (solo RX, bateria o radio): ", " not sent (RX only, battery or radio): ")) + tnc2);
+  log(String(via) + (ok ? " -> radio: " : TR(" sin enviar (solo RX, bateria, radio o no es tu indicativo): ", " not sent (RX only, battery, radio or not your callsign): ")) + tnc2);
 }
 
 void kissRxPacket(const Aprs::Packet& p) {
@@ -243,11 +243,19 @@ static void peersJson(JsonArray a, const VaultData::Peer* l, uint8_t n) {
   }
 }
 
+// Recién estrenado, con el PIN de fábrica, cualquiera que esté cerca podría entrar y quedarse con el
+// equipo: por Bluetooth, hasta que se cambie, no se deja hacer otra cosa
+static bool mustPin() { return Vault::pinDefault() && !screenCode(); }
+
 static void sendSec() {
   JsonDocument d;
   d["evt"] = "sec";
   const VaultData& v = Vault::data();
   d["pinDefault"] = Vault::pinDefault();
+  d["mustPin"] = mustPin();
+  // La clave de la WiFi, para que la app y la web la apunten solas. Quien está al otro lado de esto
+  // tiene el equipo delante, ha puesto el PIN o ya la sabía
+  if (Net::SUPPORTED && !(mustPin() && cfg.ble.enabled && Ble::uartReady())) d["wifiKey"] = cfg.net.apiKey;
   d["screen"] = Display::present();
   d["code"] = screenCode();
   d["pairing"] = pairIsOpen ? (PAIR_MS - (millis() - pairAt)) / 1000 : 0;
@@ -289,6 +297,7 @@ static bool secCommand(const char* cmd, JsonDocument& in, Via via) {
     if (v == Vault::PIN_DEFAULT) return bad(TR("ese es el de fabrica", "that is the factory one"));
     if (!Vault::setPin(v)) return bad(fail);
     if (cfg.ble.enabled) pairingSet(pairIsOpen);
+    if (via == Via::Usb) pairingOpen();
   } else if (code) {
     if ((in["screen"] | false) && !Display::present()) return bad(TR("sin pantalla", "no display"));
     if (!Vault::setCodeMode(in["screen"] | false)) return bad(fail);
@@ -299,15 +308,20 @@ static bool secCommand(const char* cmd, JsonDocument& in, Via via) {
     bool on = in["on"] | false;
     if (on && Vault::pinDefault()) return bad(TR("cambia antes el PIN de fabrica", "change the factory PIN first"));
     if (!Vault::setRemote(on)) return bad(fail);
+    if (!on) Admin::closeNode();
   } else if (keys) {
     if (!Vault::newKeys()) return bad(fail);
+    Admin::closeNode();
+    Admin::close();
   } else {
     bool admin = !strcmp(in["role"] | "", "admin");
     String call = in["call"] | "";
     call.trim();
     call.toUpperCase();
     if (!strcmp(in["op"] | "", "del")) {
-      if (!Vault::delPeer(admin, call.c_str())) return bad(TR("no estaba", "not there"));
+      if (!Vault::find(admin, call.c_str())) return bad(TR("no estaba", "not there"));
+      if (!Vault::delPeer(admin, call.c_str())) return bad(fail);
+      if (admin) Admin::closeNode();
     } else {
       const char* p = in["pub"] | "";
       uint8_t k[32];
@@ -316,17 +330,23 @@ static bool secCommand(const char* cmd, JsonDocument& in, Via via) {
       if (!Aprs::callsignValid(base.c_str()) || call.length() > 9) return bad(TR("indicativo no valido", "invalid callsign"));
       if (!Crypto::b64Decode(p, strlen(p), k, 32)) return bad(TR("clave no valida", "invalid key"));
       if (!memcmp(k, Vault::publicKey(), 32)) return bad(TR("esa es la clave de este equipo", "that is this device's own key"));
+      bool known = Vault::find(admin, call.c_str());
       if (!Vault::addPeer(admin, call.c_str(), k)) return bad(TR("lista llena, o no se ha guardado", "list full, or not saved"));
+      if (admin && known) Admin::closeNode();  // puede ser otra clave: la sesión de la vieja no sigue
     }
   }
   sendSec();
   return true;
 }
 
-static void admCommand(JsonDocument& in) {
+static void admCommand(JsonDocument& in, Via via) {
   const char *op = in["op"] | "", *why = nullptr;
   bool ok = true;
-  if (!strcmp(op, "open")) ok = Admin::open(in["to"] | "", in["path"] | (const char*)cfg.path, why);
+  // La clave de la WiFi viaja sin cifrar: no vale para firmar órdenes a otros nodos
+  if (via == Via::Net && strcmp(op, "state")) {
+    ok = false;
+    why = TR("solo por USB o Bluetooth", "only over USB or Bluetooth");
+  } else if (!strcmp(op, "open")) ok = Admin::open(in["to"] | "", in["path"] | (const char*)cfg.path, why);
   else if (!strcmp(op, "order")) ok = Admin::order(in["text"] | "", why);
   else if (!strcmp(op, "close")) Admin::close();
   else if (!strcmp(op, "tune")) ok = Admin::tune(in["radio"] | "", why);
@@ -353,9 +373,22 @@ static void handle(const String& line, Via via) {
   }
   const char* cmd = in["cmd"] | "";
 
+  if (via == Via::Ble && mustPin()) {
+    static const char* const OK[] = {"hello", "sec", "pin", "get", "status"};
+    bool ok = Vault::damaged() && !strcmp(cmd, "newkeys");
+    for (const char* c : OK) ok |= !strcmp(cmd, c);
+    if (!ok) {
+      reply("error", TR("cambia antes el PIN de fabrica", "change the factory PIN first"));
+      return;
+    }
+  }
+  if (via == Via::Net && (!strcmp(cmd, "dfu") || !strcmp(cmd, "factory"))) {
+    reply("error", TR("solo por USB o Bluetooth", "only over USB or Bluetooth"));
+    return;
+  }
   if (secCommand(cmd, in, via)) return;
   if (!strcmp(cmd, "adm")) {
-    admCommand(in);
+    admCommand(in, via);
   } else if (!strcmp(cmd, "hello")) {
     JsonDocument d;
     d["evt"] = "hello";
@@ -389,13 +422,25 @@ static void handle(const String& line, Via via) {
     sendConfig();
   } else if (!strcmp(cmd, "set")) {
     Admin::trialCancel();  // cambio a mano: manda sobre lo que esté a prueba por radio
-    bool radioChanged = ConfigStore::fromJson(in["config"].as<JsonObjectConst>());
-    ConfigStore::save();
-    App::onConfigChanged(radioChanged);
+    auto radio = cfg.radio;
+    bool changed = ConfigStore::fromJson(in["config"].as<JsonObjectConst>());
+    bool radioOk = !ConfigStore::radioRejected();
+    Net::ensureKey();
+    if (radioOk && Radio::rejected()) changed = true;  // con los de fábrica por no valer los guardados
+    if (!App::onConfigChanged(changed)) {  // este chip no puede con ellos: vuelve a los de antes
+      radioOk = false;
+      cfg.radio = radio;
+      App::onConfigChanged(true);
+    }
+    bool saved = ConfigStore::save();
     sendConfig();
+    if (!saved) reply("error", TR("no se ha podido guardar", "could not save"));
+    else if (!radioOk) reply("error", TR("ajustes de radio no validos: sigue con los de antes", "invalid radio settings: keeping the previous ones"));
+    else reply("saved");
   } else if (!strcmp(cmd, "status")) {
     emitStatus();
   } else if (!strcmp(cmd, "mode")) {
+    Admin::trialCancel();
     OpMode m = cfg.mode;
     ConfigStore::parseMode(in["mode"] | (const char*)nullptr, m);
     if (!in["tx"].isNull()) {
@@ -465,7 +510,9 @@ void begin() {
   if (Aprs::callsignValid(cfg.callsign)) snprintf(name, sizeof(name), "%s Chirptenna", ConfigStore::myCall().c_str());
   else snprintf(name, sizeof(name), CHIRP_NAME_SHORT "-%04X", (unsigned)(Platform::chipId() & 0xFFFF));
   Ble::begin(name, kissOn(), screenCode());
-  pairingOpen();
+  // Un reinicio pedido por la red o por radio no abre la puerta: solo quien lo enciende o pulsa
+  if (Platform::startedByHand()) pairingOpen();
+  else pairingSet(false);
 }
 
 // Byte del USB: a la trama KISS si estamos dentro de una (empieza con FEND); si no, a la

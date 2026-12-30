@@ -5,6 +5,7 @@
 #if defined(CHIRP_ESP32)
 #include <Preferences.h>
 #else
+#include "flash_lock.h"
 #include <flash/flash_nrf5x.h>
 #endif
 
@@ -54,18 +55,22 @@ extern "C" uint32_t __etext[];  // fin del código: si algún día llegase aquí
 static bool room() { return (uint32_t)__etext + 0x8000 < PAGE; }
 static bool load(uint8_t* buf, size_t& n) {
   if (!room()) return false;
+  FlashLock lock;
   flash_nrf5x_read(buf, PAGE, 4096);
   n = 4096;
   return true;
 }
 static bool store(const uint8_t* buf, size_t n) {
   if (!room()) return false;
+  FlashLock lock;
   flash_nrf5x_write(PAGE, buf, n);
   flash_nrf5x_flush();
   return memcmp((const void*)PAGE, buf, n) == 0;
 }
 void erase() {
-  if (room()) flash_nrf5x_erase(PAGE);
+  if (!room()) return;
+  FlashLock lock;
+  flash_nrf5x_erase(PAGE);
 }
 #endif
 

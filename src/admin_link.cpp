@@ -7,7 +7,7 @@
 
 namespace AdmLink {
 
-static const char VER[] = "CHIRP-ADM1";
+static const char VER[] = "CHIRP-ADM2";
 static const size_t LONG_SIG = 16, SHORT_SIG = 8, NONCE = 8;
 static const size_t LONG_C = Crypto::b64Len(LONG_SIG), SHORT_C = Crypto::b64Len(SHORT_SIG), NONCE_C = Crypto::b64Len(NONCE);
 static const char OPEN[] = "ADM abrir sesion ", OPENED[] = "ADM sesion abierta ";
@@ -114,7 +114,6 @@ static void sessionKey(uint8_t key[32], const uint8_t k[32], const char* admin, 
 // la configuración y el sistema de ficheros). Todo esto corre solo en el bucle principal.
 void Node::begin(const Hooks& h) {
   h_ = h;
-  memset(seen_, 0, sizeof(seen_));
   close();
 }
 
@@ -157,6 +156,17 @@ bool Node::onMessage(const char* from, const char* me, const char* text, uint32_
   return false;
 }
 
+// La misma apertura u orden otra vez. Eco de un digi: nada. Reintento: la misma respuesta, tantas
+// veces como puede pedirla quien manda y ni una más, o una grabación tendría al nodo transmitiendo
+bool Node::again(Session& s, uint32_t now) {
+  if (s.resends < SENDS - 1 && now - s.repliedAt >= ECHO_MS) {
+    s.resends++;
+    s.at = s.repliedAt = now;
+    h_.send(h_.ctx, s.call, s.reply);
+  }
+  return true;
+}
+
 bool Node::open(const char* from, const char* me, const char* nonce, const char* sig, uint32_t now) {
   uint8_t nA[NONCE], k[32], full[32];
   if (!Crypto::b64Decode(nonce, strlen(nonce), nA, NONCE)) return false;
@@ -164,33 +174,24 @@ bool Node::open(const char* from, const char* me, const char* nonce, const char*
   mac(full, k, "open", from, me, nA, nullptr, 0, nullptr);
   bool ok = check(full, sig, LONG_SIG);
   if (ok) {
-    // La misma apertura otra vez: eco de un digi (nada) o reintento (la misma respuesta)
-    Session* s = nullptr;
     for (auto& p : p_)
-      if (p.used && sameCall(p.call, from) && Crypto::equal(p.nA, nA, NONCE)) s = &p;
-    if (s) {
-      if (now - s->repliedAt >= ECHO_MS) {
-        s->repliedAt = now;
-        h_.send(h_.ctx, from, s->reply);
+      if (p.used && sameCall(p.call, from) && Crypto::equal(p.nA, nA, NONCE)) {
+        Crypto::wipe(k, 32);
+        return again(p, now);
       }
-      Crypto::wipe(k, 32);
-      return true;
-    }
-    for (auto& x : seen_)
-      if (Crypto::equal(x, nA, NONCE)) ok = false;  // grabada y repetida
     if (now - winAt_ >= 600000 || !winN_) {
       winAt_ = now;
       winN_ = 0;
     }
-    if (winN_ >= OPENS_MAX) ok = false;
+    // Grabada (cuenta ya usada): ni gasta el tope ni quita el sitio a nadie
+    uint32_t count = (uint32_t)nA[0] << 24 | (uint32_t)nA[1] << 16 | (uint32_t)nA[2] << 8 | nA[3];
+    ok = winN_ < OPENS_MAX && h_.fresh(h_.ctx, from, count);
   }
   if (!ok) {
     Crypto::wipe(k, 32);
     return false;
   }
   winN_++;
-  memcpy(seen_[seenN_], nA, NONCE);
-  seenN_ = (seenN_ + 1) % 16;
 
   Session* s = &p_[0];
   for (auto& p : p_) {
@@ -219,13 +220,12 @@ bool Node::order(Session& s, bool fresh, int num, const char* text, const char* 
   uint8_t full[32];
   mac(full, s.key, "order", s.call, s.me, nullptr, nullptr, num, text);
   if (!check(full, sig, SHORT_SIG)) return false;
-  if (num == s.last && !fresh) {  // repetida: la misma respuesta, sin ejecutar nada
-    if (now - s.repliedAt >= ECHO_MS) {
-      s.at = s.repliedAt = now;
-      h_.send(h_.ctx, s.call, s.reply);
-    }
-    return true;
+  if (!h_.allowed(h_.ctx, s.call)) {
+    Crypto::wipe(s.key, 32);
+    s = empty_;
+    return false;
   }
+  if (num == s.last && !fresh) return again(s, now);  // repetida: no se ejecuta nada
   if (num != s.last + 1) return true;  // vieja o fuera de orden: buena firma, pero ya no vale
   if (fresh) {
     static Session t;
@@ -237,6 +237,7 @@ bool Node::order(Session& s, bool fresh, int num, const char* text, const char* 
     Crypto::wipe(t.key, 32);
   }
   s_.last = (uint8_t)num;  // se gasta antes de ejecutar
+  s_.resends = 0;
   static char order_[TEXT_MAX + 1], r[ORDER_MAX + 1], head[TEXT_MAX + 1];
   r[0] = 0;
   strcpy(order_, text);
@@ -258,6 +259,8 @@ bool Client::open(const char* me, const char* node, const uint8_t k[32], uint32_
   copyCall(node_, node);
   memcpy(k_, k, 32);
   h_.random(nA_, NONCE);
+  uint32_t count = h_.counter(h_.ctx);
+  for (int i = 0; i < 4; ++i) nA_[i] = (uint8_t)(count >> (24 - 8 * i));
   uint8_t full[32];
   mac(full, k_, "open", me_, node_, nA_, nullptr, 0, nullptr);
   char head[40], a[16];

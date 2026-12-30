@@ -203,12 +203,13 @@ En la barra de arriba salen dos recuadros junto al del modo: el del \textbf{WiFi
 tercera línea va alternando cada 3~s el Bluetooth, la IP del WiFi y el estado del iGate.
 
 \subsection{Apps por la red: TNC KISS por TCP}
-Con \web{TNC KISS por TCP} (marcado de fábrica), el equipo hace de módem por la red en el
+Con \web{TNC KISS por TCP} (desmarcado de fábrica), el equipo hace de módem por la red en el
 \textbf{puerto 8001}, para dos programas a la vez: APRSdroid (\emph{Preferencias → Conexión}:
 protocolo KISS, conexión TCP/IP), Xastir, YAAC, PinPoint APRS… Pon la IP que sale en la web o en la
 página Sistema, o el nombre \texttt{chirptenna-xxxx.local} (las 4 últimas cifras son las del nombre
-Bluetooth). Lo que mandan respeta las mismas reglas que el equipo: sin indicativo, en solo escucha o con
-la batería baja no sale nada.
+Bluetooth). Lo que mandan respeta las mismas reglas que el equipo: sin indicativo, en solo escucha o la batería baja no sale nada.
+
+Este protocolo no tiene clave: cualquiera de tu red puede transmitir por él. Márcalo solo en una red de confianza.
 
 \subsection{Mandar mensajes desde otras webs: la API}
 Con \web{API HTTP} (marcado de fábrica), cualquier programa o web de tu red puede usar el equipo:
@@ -222,20 +223,21 @@ POST /api/raw \{"tnc2"\} & Manda un paquete en formato TNC2; el origen tiene que
 \end{tabularx}
 \end{center}
 Por ejemplo:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: CLAVE' -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
 Admite peticiones desde otras webs (CORS), así que una página como un receptor SDR web puede añadir un
 botón que mande mensajes por tu equipo.
 
 \begin{peligro}
-Cada petición lleva una clave en la cabecera \texttt{X-API-Key}: la \web{Clave de la API} (modo avanzado) o, si no
-has puesto ninguna, el \textbf{PIN} del equipo. Tras 5 fallos seguidos se bloquea un minuto. No abras el puerto 80 del equipo a internet.
+Cada petición lleva una clave en la cabecera \texttt{X-API-Key}: la \web{Clave de la WiFi y de la API}. La crea cada
+equipo y sale en la web, en \emph{Seguridad}, conectando por USB o Bluetooth; puedes poner otra en modo avanzado. Quien
+falla 5 veces seguidas espera un minuto. En tu red va sin cifrar. No abras el puerto 80 del equipo a internet.
 \end{peligro}
 
 \subsection{La app de Android por WiFi}
 La app de Chirptenna para Android (en las \emph{releases} de GitHub) se conecta por Bluetooth o,
 con las placas ESP32, \textbf{por WiFi}: el equipo y el móvil en la misma red, con \web{API HTTP}
 marcado. En la app, \emph{Config → Conexión → WiFi}, pon la IP del equipo (la de la web o la página
-Sistema; si antes la conectas por Bluetooth, la apunta sola) y la \web{Clave de la API} o, si no hay, el PIN.
+Sistema) y su clave; si antes la conectas por Bluetooth, apunta las dos sola. Por WiFi no se administran otros nodos.
 Va por el \textbf{puerto 81} (WebSocket, \texttt{ws://<ip>:81/}) con el mismo protocolo que la web, y
 admite dos apps a la vez.
 
@@ -243,7 +245,7 @@ admite dos apps a la vez.
 En la web, el botón \textbf{Conectar WiFi} abre el configurador sin cable ni Bluetooth, para cambiar
 ajustes, ver el monitor y mandar mensajes. Hace falta lo mismo que con la app: el equipo en la misma red
 que el ordenador o el móvil y la \textbf{API HTTP} activada. Pon la IP del equipo (o su nombre
-\texttt{.local}) y la clave de la API o el PIN. Chrome pide permiso para acceder a la \textbf{red local}:
+\texttt{.local}) y su clave (si antes lo conectas por USB o Bluetooth, la web la apunta sola). Chrome pide permiso para acceder a la \textbf{red local}:
 acéptalo. El firmware no se instala por WiFi: para eso, USB.
 
 """
@@ -414,7 +416,7 @@ ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apa
   de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
   T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo.
   Si está entrando un paquete, espera a que acabe antes de transmitir. \\
-ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y la WiFi. Administración de un nodo por radio con órdenes firmadas, desde la app.
+ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y clave propia para la WiFi. TNC KISS por TCP apagado de fábrica. Administración de un nodo por radio con órdenes firmadas, desde la app.
   Preguntas de estado, oídas y ping por radio. \\ \bottomrule"""
 
 # ================================================================== English
@@ -568,12 +570,14 @@ connecting. If they don't show, they're off. On the \emph{System} page, the thir
 3~s through Bluetooth, the WiFi IP and the iGate status.
 
 \subsection{Apps over the network: KISS TNC over TCP}
-With \web{KISS TNC over TCP} (ticked by default), the device works as a modem over the network on
+With \web{KISS TNC over TCP} (unticked by default), the device works as a modem over the network on
 \textbf{port 8001}, for two programs at once: APRSdroid (\emph{Preferences → Connection}: KISS
 protocol, TCP/IP connection), Xastir, YAAC, PinPoint APRS… Use the IP shown on the web page or on the
 System page, or the name \texttt{chirptenna-xxxx.local} (the last 4 digits are those of the Bluetooth
 name). What they send follows the device's rules: without a callsign, in listen only or with a low
 battery, nothing goes out.
+
+This protocol has no key: anyone on your network can transmit through it. Tick it only on a network you trust.
 
 \subsection{Sending messages from other websites: the API}
 With \web{HTTP API} (ticked by default), any program or website on your network can use the device:
@@ -587,21 +591,22 @@ POST /api/raw \{"tnc2"\} & Sends a TNC2-format packet; the source must be your c
 \end{tabularx}
 \end{center}
 For example:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: KEY' -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
 It accepts requests from other websites (CORS), so a page such as a web SDR receiver can add a button
 that sends messages through your device.
 
 \begin{peligro}
-Every request carries a key in the \texttt{X-API-Key} header: the \web{API key} (advanced mode) or, if you have not
-set one, the device \textbf{PIN}. After 5 failures in a row it locks for a minute. Never open port 80 of the device
+Every request carries a key in the \texttt{X-API-Key} header: the \web{WiFi and API key}. Each device creates
+its own and shows it on the web page, under \emph{Security}, over USB or Bluetooth; you can set another in advanced mode.
+Whoever fails 5 times in a row waits a minute. It travels unencrypted on your network. Never open port 80 of the device
 to the internet.
 \end{peligro}
 
 \subsection{The Android app over WiFi}
 The Chirptenna Android app (in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
 boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
-app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page; if
-you connect over Bluetooth first, the app picks it up) and the \web{API key} or, if there is none, the PIN. It uses
+app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page)
+and its key; if you connect over Bluetooth first, the app picks up both. Other nodes cannot be managed over WiFi. It uses
 \textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
 two apps at once.
 
@@ -609,7 +614,7 @@ two apps at once.
 On the web page, the \textbf{Connect WiFi} button opens the configurator with no cable or Bluetooth, to
 change settings, watch the monitor and send messages. It needs the same as the app: the device on the same
 network as the computer or phone and the \textbf{HTTP API} turned on. Enter the device's IP (or its
-\texttt{.local} name) and the API key or the PIN. Chrome asks for permission to access the
+\texttt{.local} name) and its key (if you connect over USB or Bluetooth first, the page stores it). Chrome asks for permission to access the
 \textbf{local network}: accept it. Firmware can't be installed over WiFi: use USB for that.
 
 """
@@ -773,7 +778,7 @@ ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off 
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
   T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
   If a packet is coming in, it waits for it to end before transmitting. \\
-ESP32 0.3.0 & December 2026 & PIN for Bluetooth and WiFi. Radio administration of a node with signed orders, from the app. Status, heard
+ESP32 0.3.0 & December 2026 & PIN for Bluetooth and a separate key for WiFi. KISS TNC over TCP off by default. Radio administration of a node with signed orders, from the app. Status, heard
   and ping questions by radio. \\ \bottomrule"""
 
 

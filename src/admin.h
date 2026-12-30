@@ -19,6 +19,9 @@ bool onMessage(const String& from, const String& text, const String& path, float
 // ---- cambios a prueba
 bool trialActive();
 void trialCancel();  // vuelve a lo de antes ya (hay un cambio hecho a mano en el equipo)
+// Corta la sesión que haya abierta en este nodo y deshace lo que dejó a prueba: se ha quitado o
+// cambiado un administrador, se ha apagado la administración o hay claves nuevas
+void closeNode();
 // Lo guardado, no lo que está a prueba: con hold(true) cfg tiene los valores de antes; con
 // hold(false), otra vez los de prueba. Lo usa ConfigStore al escribir o enseñar la configuración.
 void hold(bool on);

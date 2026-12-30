@@ -11,7 +11,10 @@ enum : uint8_t { BAND_SUB = 1, BAND_2G4 = 2 };
 // Prueba en orden los chips compilados para la variante (USE_*) y se queda
 // con el primero que responde, igual que hace Meshtastic.
 bool begin();
-bool reconfigure();          // tras cambiar cfg.radio
+bool reconfigure();          // tras cambiar cfg.radio; false si el chip no lo admite
+// Al arrancar los ajustes guardados no valían: escucha con los de fábrica y no transmite (bandOk)
+bool rejected();
+void keepAlive();            // si la radio falla, la vuelve a arrancar de vez en cuando
 const char* chipName();
 bool ready();
 uint8_t bands();             // BAND_SUB | BAND_2G4

@@ -448,7 +448,7 @@ limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ej
 \label{sec:seguridad}
 \textbf{El PIN.} La primera vez que conectas un móvil o un ordenador por Bluetooth pide un PIN. De fábrica es
 \textbf{123456}: cámbialo en la web o en la app, porque con él cualquiera que esté cerca puede entrar en tu equipo.
-Vale también para aprs.fi y las demás apps. El equipo solo acepta móviles nuevos durante \textbf{3 minutos} después de
+Hasta que lo cambies, por Bluetooth no deja hacer nada más. Vale también para aprs.fi y las demás apps. El equipo solo acepta móviles nuevos durante \textbf{3 minutos} después de
 encenderlo o de pulsar su botón, y tras tres fallos hay que pulsarlo otra vez. Con pantalla puedes elegir que enseñe
 un código distinto cada vez. Si olvidas el PIN, pon otro por USB.
 
@@ -665,12 +665,13 @@ En la barra de arriba salen dos recuadros junto al del modo: el del \textbf{WiFi
 tercera línea va alternando cada 3~s el Bluetooth, la IP del WiFi y el estado del iGate.
 
 \subsection{Apps por la red: TNC KISS por TCP}
-Con \web{TNC KISS por TCP} (marcado de fábrica), el equipo hace de módem por la red en el
+Con \web{TNC KISS por TCP} (desmarcado de fábrica), el equipo hace de módem por la red en el
 \textbf{puerto 8001}, para dos programas a la vez: APRSdroid (\emph{Preferencias → Conexión}:
 protocolo KISS, conexión TCP/IP), Xastir, YAAC, PinPoint APRS… Pon la IP que sale en la web o en la
 página Sistema, o el nombre \texttt{chirptenna-xxxx.local} (las 4 últimas cifras son las del nombre
-Bluetooth). Lo que mandan respeta las mismas reglas que el equipo: sin indicativo, en solo escucha o con
-la batería baja no sale nada.
+Bluetooth). Lo que mandan respeta las mismas reglas que el equipo: sin indicativo, en solo escucha o la batería baja no sale nada.
+
+Este protocolo no tiene clave: cualquiera de tu red puede transmitir por él. Márcalo solo en una red de confianza.
 
 \subsection{Mandar mensajes desde otras webs: la API}
 Con \web{API HTTP} (marcado de fábrica), cualquier programa o web de tu red puede usar el equipo:
@@ -684,20 +685,21 @@ POST /api/raw \{"tnc2"\} & Manda un paquete en formato TNC2; el origen tiene que
 \end{tabularx}
 \end{center}
 Por ejemplo:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: CLAVE' -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
 Admite peticiones desde otras webs (CORS), así que una página como un receptor SDR web puede añadir un
 botón que mande mensajes por tu equipo.
 
 \begin{peligro}
-Cada petición lleva una clave en la cabecera \texttt{X-API-Key}: la \web{Clave de la API} (modo avanzado) o, si no
-has puesto ninguna, el \textbf{PIN} del equipo. Tras 5 fallos seguidos se bloquea un minuto. No abras el puerto 80 del equipo a internet.
+Cada petición lleva una clave en la cabecera \texttt{X-API-Key}: la \web{Clave de la WiFi y de la API}. La crea cada
+equipo y sale en la web, en \emph{Seguridad}, conectando por USB o Bluetooth; puedes poner otra en modo avanzado. Quien
+falla 5 veces seguidas espera un minuto. En tu red va sin cifrar. No abras el puerto 80 del equipo a internet.
 \end{peligro}
 
 \subsection{La app de Android por WiFi}
 La app de Chirptenna para Android (en las \emph{releases} de GitHub) se conecta por Bluetooth o,
 con las placas ESP32, \textbf{por WiFi}: el equipo y el móvil en la misma red, con \web{API HTTP}
 marcado. En la app, \emph{Config → Conexión → WiFi}, pon la IP del equipo (la de la web o la página
-Sistema; si antes la conectas por Bluetooth, la apunta sola) y la \web{Clave de la API} o, si no hay, el PIN.
+Sistema) y su clave; si antes la conectas por Bluetooth, apunta las dos sola. Por WiFi no se administran otros nodos.
 Va por el \textbf{puerto 81} (WebSocket, \texttt{ws://<ip>:81/}) con el mismo protocolo que la web, y
 admite dos apps a la vez.
 
@@ -705,7 +707,7 @@ admite dos apps a la vez.
 En la web, el botón \textbf{Conectar WiFi} abre el configurador sin cable ni Bluetooth, para cambiar
 ajustes, ver el monitor y mandar mensajes. Hace falta lo mismo que con la app: el equipo en la misma red
 que el ordenador o el móvil y la \textbf{API HTTP} activada. Pon la IP del equipo (o su nombre
-\texttt{.local}) y la clave de la API o el PIN. Chrome pide permiso para acceder a la \textbf{red local}:
+\texttt{.local}) y su clave (si antes lo conectas por USB o Bluetooth, la web la apunta sola). Chrome pide permiso para acceder a la \textbf{red local}:
 acéptalo. El firmware no se instala por WiFi: para eso, USB.
 
 % ==================================================================
@@ -934,8 +936,8 @@ Se abre con una \textbf{pulsación larga en el lector} (contesta al mensaje que 
 \emph{Responder} en el menú (contesta al último que te llegó). Las respuestas se cambian en la web
 (página~\pageref{sec:web-mensajes}). \emph{Cancelar}, o no tocar nada en 20~s, la cierra sin enviar.
 
-Como hacen las apps, el mensaje se \textbf{repite hasta que llega el acuse}, con esperas de 30~s,
-1~min y 2~min entre envíos (cuatro en total). Cuando el otro lo recibe, sale el aviso \emph{RECIBIDO} con su indicativo:
+Como hacen las apps, el mensaje se \textbf{repite hasta que llega el acuse}, con esperas de 45~s,
+minuto y medio y 3~min entre envíos (cuatro en total). Cuando el otro lo recibe, sale el aviso \emph{RECIBIDO} con su indicativo:
 
 \begin{center}\oled[0.42\linewidth]{aviso-recibido}{}\end{center}
 
@@ -1588,7 +1590,7 @@ ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apa
   de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
   T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo.
   Si está entrando un paquete, espera a que acabe antes de transmitir. \\
-ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y la WiFi. Administración de un nodo por radio con órdenes firmadas, desde la app.
+ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y clave propia para la WiFi. TNC KISS por TCP apagado de fábrica. Administración de un nodo por radio con órdenes firmadas, desde la app.
   Preguntas de estado, oídas y ping por radio. \\ \bottomrule
 \end{tabularx}
 \end{center}

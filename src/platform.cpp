@@ -8,6 +8,7 @@
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <soc/rtc_cntl_reg.h>
 #include <soc/soc_caps.h>
 
@@ -51,6 +52,18 @@ Wake wakeCause() {
     default: return Wake::Cold;
   }
 }
+
+bool startedByHand() {
+  esp_reset_reason_t r = esp_reset_reason();
+  return r == ESP_RST_POWERON || r == ESP_RST_EXT || wakeCause() == Wake::Button;
+}
+
+// Más que el envío más largo posible (SF12 con el ancho más estrecho: dos minutos y medio)
+void watchdog() {
+  esp_task_wdt_init(240, true);
+  enableLoopWDT();  // el núcleo avisa en cada vuelta de loop()
+}
+void feed() { esp_task_wdt_reset(); }
 
 bool canWakeByPin(int pin) { return pin >= 0 && esp_sleep_is_valid_wakeup_gpio((gpio_num_t)pin); }
 
@@ -126,6 +139,22 @@ Wake wakeCause() {
   }
   return (Wake)cause;
 }
+
+bool startedByHand() {
+  const uint32_t SOFT = POWER_RESETREAS_SREQ_Msk | POWER_RESETREAS_DOG_Msk | POWER_RESETREAS_LOCKUP_Msk;
+  return !(readResetReason() & SOFT) || wakeCause() == Wake::Button;
+}
+
+// Una vez en marcha no se puede parar ni cambiar, tampoco en el bootloader: 5 minutos, para no
+// cortar una actualización. Se para solo en System OFF
+void watchdog() {
+  if (NRF_WDT->RUNSTATUS) return;
+  NRF_WDT->CONFIG = (WDT_CONFIG_SLEEP_Run << WDT_CONFIG_SLEEP_Pos) | (WDT_CONFIG_HALT_Pause << WDT_CONFIG_HALT_Pos);
+  NRF_WDT->CRV = 300UL * 32768 - 1;
+  NRF_WDT->RREN = WDT_RREN_RR0_Msk;
+  NRF_WDT->TASKS_START = 1;
+}
+void feed() { NRF_WDT->RR[0] = WDT_RR_RR_Reload; }
 
 bool canWakeByPin(int pin) { return pin >= 0; }
 

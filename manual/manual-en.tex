@@ -433,8 +433,8 @@ by itself. Untick it \emph{only} if your module has no amplifier (for example E2
 \subsection{PIN, keys and radio administration}
 \label{sec:seguridad}
 \textbf{The PIN.} The first time you connect a phone or computer over Bluetooth it asks for a PIN. The factory one is
-\textbf{123456}: change it in the web page or the app, because with it anyone nearby can get into your device. It
-applies to aprs.fi and other apps too. The device only accepts new phones for \textbf{3 minutes} after turning it on
+\textbf{123456}: change it in the web page or the app, because with it anyone nearby can get into your device. Until
+you change it, it allows nothing else over Bluetooth. It applies to aprs.fi and other apps too. The device only accepts new phones for \textbf{3 minutes} after turning it on
 or pressing its button, and after three failures you must press it again. With a screen you can choose to show a
 different code each time. If you forget the PIN, set another over USB.
 
@@ -781,8 +781,8 @@ It opens with a \textbf{long press in the reader} (replies to the message you're
 (page~\pageref{sec:web-mensajes}). \emph{Cancel}, or not touching anything for 20~s, closes it
 without sending.
 
-Like the apps do, the message is \textbf{repeated until the ack arrives}, waiting 30~s, 1~min and
-2~min between sends (four in all). When the other station gets it, the \emph{RECEIVED} alert shows with its callsign:
+Like the apps do, the message is \textbf{repeated until the ack arrives}, waiting 45~s, a minute and
+a half and 3~min between sends (four in all). When the other station gets it, the \emph{RECEIVED} alert shows with its callsign:
 
 \begin{center}\oled[0.42\linewidth]{aviso-recibido}{}\end{center}
 

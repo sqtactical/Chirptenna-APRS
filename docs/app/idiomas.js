@@ -40,6 +40,8 @@ window.CHIRP_I18N.es = {
   "too slow": "demasiado lento",
   "LLCC68 cannot": "el LLCC68 no puede",
   "no valid callsign: listen only": "sin indicativo valido: solo escucha",
+  "invalid radio settings: keeping the previous ones": "ajustes de radio no validos: sigue con los de antes",
+  "other band: change it by hand": "otra banda: cambiala a mano"
 };
 
 window.CHIRP_I18N.en = {
@@ -224,7 +226,6 @@ window.CHIRP_I18N.en = {
   "Buscando…": "Searching…",
   "No se pudo buscar: {0}": "Could not search: {0}",
   "No ha contestado ningún equipo. Los TNC solo se anuncian con el servidor activado y en KISS; si no aparece, pon su IP.": "No device answered. TNCs only announce themselves with their server on and set to KISS; if yours does not show up, enter its IP.",
-  "Elegido {0}. Pon la clave de la API si tiene y pulsa Conectar.": "{0} selected. Enter the API key if it has one and tap Connect.",
   "Elegido {0}. Pulsa Conectar.": "{0} selected. Tap Connect.",
   "Con otros firmwares (CA2RXU, APRS LoRa+ de EA7JRS…), por su TNC de Bluetooth LE o de TCP, la app solo pasa paquetes y pone tu indicativo en tus mensajes y en la baliza. En su web, Bluetooth en modo <b>BLE</b> (en las ESP32 originales viene en clásico) y mejor con KISS; usa el mismo indicativo que el equipo para ver tu posición. En un <b>iGate por TCP</b>, para que transmita lo que mandas, activa en su web la transmisión LoRa y, si llevas su mismo indicativo, <b>Accept own frames</b> (<em>Aceptar mis propios paquetes</em>): las dos vienen apagadas (<a href=\"ayuda.html#otros\">más en la guía</a>):": "With other firmwares (CA2RXU, APRS LoRa+ by EA7JRS…), through their Bluetooth LE or TCP TNC, the app only passes packets and puts your callsign on your messages and beacon. On their web page, set Bluetooth to <b>BLE</b> mode (original ESP32 boards come set to classic), preferably with KISS; use the same callsign as the device to see your position. On an <b>iGate over TCP</b>, for it to transmit what you send, turn on LoRa transmission on its web page and, if you use its same callsign, <b>Accept own frames</b>: both are off by default (<a href=\"help.html#otros\">more in the guide</a>):",
   "Tu indicativo (otros firmwares)": "Your callsign (other firmwares)",
@@ -252,7 +253,6 @@ window.CHIRP_I18N.en = {
   "El TNC por TCP solo funciona en la app para Android.": "TNC over TCP only works in the Android app.",
   "Para iGates de CA2RXU o APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32: activa su servidor TNC (puerto 8001) y elige el mismo formato. Usa un SSID distinto del suyo: el iGate no transmite lo que lleva su propio indicativo.": "For CA2RXU or APRS LoRa+ iGates, the APRS LoRa+ tracker or Chirptenna's KISS over TCP on ESP32: turn on its TNC server (port 8001) and choose the same format. Use a different SSID from the iGate's: it does not transmit packets carrying its own callsign.",
   "Por WiFi solo funciona en la app para Android: el navegador no deja que una web https abra conexiones sin cifrar a tu red.": "WiFi only works in the Android app: browsers do not let an https page open unencrypted connections to your network.",
-  "Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red; si tiene clave, ponla aquí). La IP sale en la pantalla del equipo y en la web.": "ESP32 devices only, on the same WiFi network as the phone and with the HTTP API on (web → Network; if it has a key, enter it here). The IP is shown on the device's screen and on the web page.",
   "Última IP vista del equipo: {0}.": "Last IP seen for the device: {0}.",
 
   // ---- config: app
@@ -355,7 +355,6 @@ window.CHIRP_I18N.en = {
   "administración": "administration",
   "respuesta": "reply",
   "Firmada, sin cifrar": "Signed, not encrypted",
-  "Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red). La clave es la de la API o, si no le has puesto, el PIN del equipo. La IP sale en la pantalla del equipo y en la web.": "ESP32 devices only, on the same WiFi network as the phone and with the HTTP API on (web → Network). The key is the API key or, if you have not set one, the device PIN. The IP is shown on the device screen and in the web.",
   "Otra vez en {0} s": "Again in {0} s",
   "El PIN del equipo sigue siendo el de fábrica. Cámbialo en Config → Seguridad.": "The device still has the factory PIN. Change it in Config → Security.",
   "Conecta el equipo para verla.": "Connect the device to see it.",
@@ -374,7 +373,6 @@ window.CHIRP_I18N.en = {
   "Por WiFi solo se puede mirar. Para cambiar el PIN o las claves, conéctate por Bluetooth.": "Over WiFi you can only look. To change the PIN or the keys, connect over Bluetooth.",
   "PIN fijo": "Fixed PIN",
   "Código en pantalla": "Code on screen",
-  "El equipo enseña un código distinto cada vez que se empareja un móvil. El PIN sigue valiendo para la WiFi.": "The device shows a different code each time a phone is paired. The PIN is still used for WiFi.",
   "Con «Código en pantalla», el equipo enseña uno distinto cada vez. Es lo más seguro.": "With “Code on screen”, the device shows a different one each time. It is the safest option.",
   "PIN nuevo": "New PIN",
   "6 cifras": "6 digits",
@@ -554,7 +552,6 @@ window.CHIRP_I18N.en = {
   "Máximo de saltos": "Maximum hops",
   "Gráficas": "Charts",
   "PIN, claves y administración por radio": "PIN, keys and radio administration",
-  "Clave de la API o PIN": "API key or PIN",
 
   // ---- respuestas del firmware en castellano
   "solo por USB o Bluetooth": "only over USB or Bluetooth",
@@ -590,4 +587,24 @@ window.CHIRP_I18N.en = {
   "JSON no valido": "invalid JSON",
   "comando desconocido": "unknown command",
   "sin indicativo valido: solo escucha": "no valid callsign: listen only",
+  "ajustes de radio no validos: sigue con los de antes": "invalid radio settings: keeping the previous ones",
+  "otra banda: cambiala a mano": "other band: change it by hand",
+  "No queda sitio para guardar los datos de la app: lo nuevo se perderá al cerrarla. Exporta lo que quieras y pulsa «Borrar datos» en Config → App.": "There is no room left to store the app's data: anything new will be lost when you close it. Export what you want and tap “Delete data” in Config → App.",
+  "El equipo no ha confirmado que lo haya guardado: compruébalo": "The device has not confirmed that it saved it: please check",
+  "Elegido {0}. Pon su clave y pulsa Conectar.": "{0} selected. Enter its key and tap Connect.",
+  "Solo equipos ESP32, en la misma red WiFi que el móvil y con la API HTTP activada (web → Red). La clave la crea el equipo: conéctate una vez por Bluetooth y la app la apunta sola, o mírala en la web por USB. La IP sale en la pantalla del equipo y en la web.": "ESP32 devices only, on the same WiFi network as the phone and with the HTTP API on (web → Network). The device creates the key: connect once over Bluetooth and the app stores it, or look it up on the web page over USB. The IP is shown on the device screen and on the web page.",
+  "{0} tiene una clave distinta de la que recordaba la app (antes {1}, ahora {2}). Es normal si has creado claves nuevas o has cambiado de equipo. ¿Recordar la nueva?": "{0} has a different key from the one the app remembered (before {1}, now {2}). That is normal if you created new keys or changed device. Remember the new one?",
+  "Cambia el PIN para poder usar el equipo por Bluetooth.": "Change the PIN to be able to use the device over Bluetooth.",
+  "Pon tu propio PIN para empezar": "Set your own PIN to get started",
+  "Con el de fábrica, cualquiera que esté cerca podría entrar en tu equipo. Hasta que lo cambies, por Bluetooth no deja hacer nada más.": "With the factory one, anyone nearby could get into your device. Until you change it, it allows nothing else over Bluetooth.",
+  "El equipo enseña un código distinto cada vez que se empareja un móvil.": "The device shows a different code each time a phone is paired.",
+  "Clave de la WiFi": "WiFi key",
+  "La crea el equipo, distinta en cada uno, y la app la apunta sola. Hace falta para conectar por WiFi y para su API.": "The device creates it, a different one for each, and the app stores it. It is needed to connect over WiFi and for its API.",
+  "Copiar": "Copy",
+  "Copiada": "Copied",
+  "Por WiFi no se puede administrar por radio: conéctate por Bluetooth.": "Radio administration does not work over WiFi: connect over Bluetooth.",
+  "Estás conectado por WiFi": "You are connected over WiFi",
+  "Este nodo está en otra radio": "This node is on other radio settings",
+  "la última que le confirmaste desde esta app. Con la tuya no os oís.": "the last ones you confirmed from this app. With yours you cannot hear each other.",
+  "Ya no: olvidarla": "Not any more: forget them"
 };

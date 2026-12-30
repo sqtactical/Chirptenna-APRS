@@ -37,5 +37,7 @@ window.CHIRP_I18N.es = {
   "SF 7 to 12, CR 5 to 8": "SF de 7 a 12, CR de 5 a 8",
   "too slow": "demasiado lento",
   "LLCC68 cannot": "el LLCC68 no puede",
-  "no valid callsign: listen only": "sin indicativo valido: solo escucha"
+  "no valid callsign: listen only": "sin indicativo valido: solo escucha",
+  "invalid radio settings: keeping the previous ones": "ajustes de radio no validos: sigue con los de antes",
+  "other band: change it by hand": "otra banda: cambiala a mano"
 };

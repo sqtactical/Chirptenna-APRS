@@ -32,10 +32,11 @@ const I18N = (() => {
   const lang = elegir();
   // En español la página no se traduce; su catálogo solo traduce respuestas del firmware en inglés
   const cat = (window.CHIRP_I18N && window.CHIRP_I18N[lang]) || {};
+  const hay = (k) => Object.prototype.hasOwnProperty.call(cat, k);
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
 
   function T(clave, ...a) {
-    const s = cat[clave] || clave;
+    const s = (hay(clave) && cat[clave]) || clave;
     return a.length ? s.replace(/\{(\d+)\}/g, (m, i) => (a[+i] === undefined ? m : a[+i])) : s;
   }
 

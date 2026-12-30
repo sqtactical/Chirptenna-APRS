@@ -22,6 +22,12 @@ struct Packet {
 
 bool parse(const String& raw, Packet& p);  // acepta con o sin prefijo LoRa
 String toTnc2(const Packet& p);
+// Paquete de tercero («}ORIGEN>DESTINO,TCPIP,IGATE*:...», lo que un iGate pasa de Internet a radio):
+// el de dentro. Solo un nivel
+bool unwrap(const Packet& p, Packet& inner);
+// Sin saltos de línea ni ceros: uno en medio serían varias líneas en APRS-IS
+bool oneLine(const String& s);
+bool noCall(const String& src);  // NOCALL o N0CALL, con o sin SSID
 
 String compressedPosition(double lat, double lon, char table, char sym,
                           int courseDeg, float speedKmh, bool withCourse);
