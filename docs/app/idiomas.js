@@ -349,6 +349,9 @@ window.CHIRP_I18N.en = {
   // ---- seguridad, administración por radio y telemetría
   "no ha aceptado este móvil": "it did not accept this phone",
   "se ha cortado la conexión": "the connection dropped",
+  "Conexión recuperada a los {0} s": "Connection back after {0} s",
+  "El equipo no contesta: vuelvo a conectar": "The device is not answering: connecting again",
+  "El equipo se ha reiniciado hace {0} s ({1})": "The device restarted {0} s ago ({1})",
   "administración": "administration",
   "respuesta": "reply",
   "Firmada, sin cifrar": "Signed, not encrypted",

@@ -607,7 +607,25 @@ static uint32_t isHash() {
 }
 static uint32_t isCfgHash = 0;
 
+// La WiFi y el Bluetooth comparten la antena. Con la reconexión automática de Arduino, un equipo lejos
+// de su red la busca sin parar y el Bluetooth va a trompicones o se corta: se busca de vez en cuando,
+// y menos si hay un móvil conectado.
+static uint32_t wifiTry = 0;
+static uint8_t wifiFails = 0;
+
+static void wifiRetry() {
+  static const uint8_t WAIT_S[] = {15, 30, 60};
+  uint32_t wait = Comms::bleConnected() ? 180 : WAIT_S[min<uint8_t>(wifiFails, 2)];
+  if (millis() - wifiTry < wait * 1000UL) return;
+  wifiTry = millis();
+  if (wifiFails < 255) wifiFails++;
+  WiFi.disconnect();
+  WiFi.begin(cfg.wifi.ssid, cfg.wifi.pass);
+}
+
 static void wifiStart() {
+  wifiTry = millis();
+  wifiFails = 0;
   WiFi.disconnect(true);
   if (!wifiOn()) {
     WiFi.mode(WIFI_OFF);
@@ -615,7 +633,7 @@ static void wifiStart() {
   }
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(host);
-  WiFi.setAutoReconnect(true);
+  WiFi.setAutoReconnect(false);  // lo hace wifiRetry()
   WiFi.begin(cfg.wifi.ssid, cfg.wifi.pass);
   Comms::log(String(TR("WiFi: conectando a ", "WiFi: connecting to ")) + cfg.wifi.ssid);
 }
@@ -648,10 +666,15 @@ void poll() {
   bool up = wifiUp();
   if (up != wasUp) {
     wasUp = up;
+    wifiTry = millis();
+    wifiFails = 0;
     Comms::log(up ? String(TR("WiFi: conectado, IP ", "WiFi: connected, IP ")) + WiFi.localIP().toString() + " (" + host + ".local)"
                   : String(TR("WiFi: desconectado", "WiFi: disconnected")));
   }
-  if (!up) return;
+  if (!up) {
+    if (wifiOn()) wifiRetry();
+    return;
+  }
   startServices();
   http.handleClient();
   kissPoll();

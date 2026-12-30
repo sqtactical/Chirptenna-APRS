@@ -163,6 +163,15 @@ void statusJson(JsonObject d) {
   c["digi"] = st.digi;
   c["gpsSkipped"] = st.gpsSkipped;
   if (Net::SUPPORTED) Net::statusJson(d["net"].to<JsonObject>());
+#if defined(CHIRP_ESP32)
+  // Para distinguir un corte del Bluetooth de un reinicio del equipo
+  static const char* WHY[] = {"?", "power", "pin", "sw", "panic", "wdt", "wdt", "wdt", "sleep", "brownout", "sdio"};
+  int r = esp_reset_reason();
+  JsonObject y = d["sys"].to<JsonObject>();
+  y["reset"] = r >= 0 && r <= 10 ? WHY[r] : "?";
+  y["heap"] = ESP.getFreeHeap();
+  y["heapMin"] = ESP.getMinFreeHeap();
+#endif
 }
 
 void emitStatus() {

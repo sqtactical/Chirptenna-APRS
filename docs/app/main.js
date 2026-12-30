@@ -214,11 +214,13 @@ const nativeBle = {
     dropped.catch(() => {});
     await B.connect(d.id, () => { this.up = false; cut(new Error(T('se ha cortado la conexión'))); onDrop(); }, { timeout: 15000 });
     this.up = true;
-    const list = (await B.getServices(d.id)).map((s) => ({
+    const pick = async () => pickProto((await B.getServices(d.id)).map((s) => ({
       uuid: s.uuid.toLowerCase(),
       chars: s.characteristics.map((c) => ({ uuid: c.uuid.toLowerCase(), notify: !!(c.properties.notify || c.properties.indicate), write: !!c.properties.write, wnr: !!c.properties.writeWithoutResponse })),
-    }));
-    const r = pickProto(list);
+    })));
+    let r = await pick();
+    // Android se guarda los servicios del equipo: tras actualizar el firmware pueden ser otros
+    if (!r) { await B.discoverServices(d.id).catch(() => {}); r = await pick(); }
     if (!r) { this.close(); throw new Error(NO_SVC); }
     this.svc = r.svc; this.w = r.w;
     await this.listen(d.id, r, onData, dropped);
@@ -229,13 +231,16 @@ const nativeBle = {
   // lo repite solo. Si no, se le pide el emparejamiento y se prueba otra vez
   async listen(id, r, onData, dropped) {
     const B = ChirpNative.BleClient;
-    const go = () => Promise.race([B.startNotifications(id, r.svc, r.n.uuid, (v) => onData(v), { timeout: 60000 }), dropped]);
+    const known = r.proto === 'chirp' && await B.isBonded(id).catch(() => false);
+    // El plazo largo es para escribir el PIN. Si se corta, el plugin no atiende otra cosa hasta que vence
+    const wait = known || r.proto !== 'chirp' ? 15000 : 60000;
+    const go = () => Promise.race([B.startNotifications(id, r.svc, r.n.uuid, (v) => onData(v), { timeout: wait }), dropped]);
     if (r.proto !== 'chirp') return go();
-    const known = await B.isBonded(id).catch(() => false);
     try { return await go(); } catch (e) {
       try {
         if (!this.up) throw e;
         if (!(await B.isBonded(id).catch(() => false))) await Promise.race([B.createBond(id, { timeout: 60000 }), dropped]);
+        else await Promise.race([B.discoverServices(id), dropped]);  // no era el PIN: servicios de otro firmware
         return await go();
       } catch {
         this.close();
@@ -332,7 +337,7 @@ const tcpSock = {
 
 const link = {
   t: NATIVE ? nativeBle : webBle, dev: null, chunk: 20, enc: new TextEncoder(), wanted: false, writing: Promise.resolve(),
-  opening: false, pairFails: 0,
+  opening: false, pairFails: 0, got: 0, dropT: 0,
   proto: null, fw: '', name: '',  // proto: chirp (JSON), kiss o tnc2 (otros firmwares)
 
   // Bluetooth o WiFi, según Config → Conexión
@@ -387,6 +392,7 @@ const link = {
     let buf = '';
     try {
       const r = await this.t.open(this.dev, (v) => {
+        this.got++;
         const u8 = v instanceof Uint8Array ? v : new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
         if (this.proto === 'kiss') return kiss.feed(u8);
         buf += dec.decode(u8, { stream: true });
@@ -398,6 +404,8 @@ const link = {
         }
         if (buf.length > 8192) buf = '';
       }, () => this.onDrop());
+      // Cortado justo al final: onDrop() no hace caso mientras se abre, y se quedaría «conectada» sin estarlo
+      if (!this.t.connected()) throw new Error(T('se ha cortado la conexión'));
       Object.assign(this, { chunk: r.chunk, proto: r.proto, fw: r.fw || '', name: r.name || '' });
       kiss.reset();
       if (r.proto !== 'chirp' && !tnc.call()) {
@@ -409,10 +417,12 @@ const link = {
       this.pairFails = 0;
       ui.conn('on');
       this.everUp = true;
+      if (this.dropT) raw.add('log', T('Conexión recuperada a los {0} s', Math.round((now() - this.dropT) / 1000)));
       auto.sync(true);
       await dev.onConnected();
     } catch (e) {
       this.opening = false;
+      this.t.close();  // si queda abierta a medias, retry() la da por buena y no vuelve a conectar nunca
       ui.conn('off');
       if (e.pair && this.wanted && (!e.known || !this.everUp || ++this.pairFails >= 4)) {
         this.wanted = false;
@@ -432,6 +442,7 @@ const link = {
 
   onDrop() {
     if (this.opening) return;
+    if (this.wanted && !this.dropT) { this.dropT = now(); raw.add('log', T('Se ha cortado la conexión con tu equipo')); }
     dev.onDisconnected();
     if (this.wanted && store.prefs.auto) this.retry();
     else { ui.conn('off'); auto.sync(false); }
@@ -441,6 +452,7 @@ const link = {
 
   disconnect() {
     this.wanted = false;
+    this.dropT = 0;
     clearTimeout(this.retryT);
     this.t.close();
     cfg.beaconDone(false);
@@ -544,7 +556,7 @@ const native = {
 
 // ------------------------------------------------------------------ el equipo
 const dev = {
-  hello: null, config: null, status: null, pollT: null,
+  hello: null, config: null, status: null, pollT: null, fresh: null, silent: 0, seen: 0,
 
   myCall() {
     if (link.proto && !link.chirp()) return tnc.call();
@@ -570,11 +582,39 @@ const dev = {
       if (!tnc.call()) toast(T('Conectado como TNC. Pon tu indicativo en Config → Conexión para enviar mensajes.'));
       return;
     }
+    this.fresh = {};
+    this.silent = 0;
+    this.seen = link.got;
     await link.send({ cmd: 'hello' });
     await link.send({ cmd: 'get' });
     await link.send({ cmd: 'status' });
     clearInterval(this.pollT);
-    this.pollT = setInterval(() => link.send({ cmd: 'status' }), 15000);
+    this.pollT = setInterval(() => this.poll(), 15000);
+  },
+
+  // Cada 15 s se pide el estado. Se cuentan las preguntas sin respuesta y no el tiempo: con la
+  // pantalla apagada Android retrasa los temporizadores
+  poll() {
+    this.silent = link.got === this.seen ? this.silent + 1 : 0;
+    this.seen = link.got;
+    if (this.silent >= 3) {  // hay conexión, pero el equipo no contesta: otra desde cero
+      raw.add('log', T('El equipo no contesta: vuelvo a conectar'));
+      clearInterval(this.pollT);
+      link.t.close();
+      return link.onDrop();
+    }
+    if (!this.fresh.hello) link.send({ cmd: 'hello' });  // se perdió la respuesta
+    if (!this.fresh.config) link.send({ cmd: 'get' });
+    return link.send({ cmd: 'status' });
+  },
+
+  // Tras un corte: ¿ha sido el Bluetooth o se ha reiniciado el equipo?
+  afterDrop(m) {
+    const t = link.dropT;
+    if (!t) return;
+    link.dropT = 0;
+    if (m.uptime == null || m.uptime * 1000 > now() - t + 5000) return;
+    raw.add('log', T('El equipo se ha reiniciado hace {0} s ({1})', m.uptime, m.sys?.reset || '?'));
   },
 
   onDisconnected() {
@@ -592,13 +632,13 @@ const dev = {
     try { m = JSON.parse(line); } catch { return; }
     switch (m.evt) {
       case 'hello':
-        this.hello = m; ui.devLine(); cfg.limits();
+        this.hello = m; if (this.fresh) this.fresh.hello = true; ui.devLine(); cfg.limits();
         if (m.admin) { link.send({ cmd: 'sec' }); link.send({ cmd: 'adm', op: 'state' }); } else sec.off();
         break;
       case 'sec': sec.on(m); break;
       case 'adm': adm.on(m); break;
-      case 'config': this.config = m.config; sec.remember(); cfg.fill(m.config); ui.devLine(); chat.render(); break;
-      case 'status': this.status = m; ui.status(m); this.ownPosition(); conn.seen(m); break;
+      case 'config': this.config = m.config; if (this.fresh) this.fresh.config = true; sec.remember(); cfg.fill(m.config); ui.devLine(); chat.render(); break;
+      case 'status': this.status = m; this.afterDrop(m); ui.status(m); this.ownPosition(); conn.seen(m); break;
       case 'rx': onRx(m.pkt, m.rssi, m.snr); break;
       case 'tx': onTx(m.pkt, m.kind); break;
       case 'log': raw.add('log', m.msg); break;

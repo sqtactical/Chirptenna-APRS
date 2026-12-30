@@ -2,6 +2,7 @@
 # Prueba en el PC, con el código real del firmware:  python tools/prueba_admin.py
 #   prueba_admin.cpp   firma y sesión de la administración por radio, con un atacante
 #   prueba_vault.cpp   claves guardadas en dos copias, cortando la corriente en cada escritura
+#   prueba_ble.cpp     envío por Bluetooth sin perder trozos
 # Vale g++, clang++ o Visual Studio (Build Tools).
 import glob
 import os
@@ -12,7 +13,7 @@ import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(AQUI, "..", "src")
-PRUEBAS = {"prueba_admin.cpp": ["crypto.cpp", "admin_link.cpp"], "prueba_vault.cpp": ["crypto.cpp"]}
+PRUEBAS = {"prueba_admin.cpp": ["crypto.cpp", "admin_link.cpp"], "prueba_vault.cpp": ["crypto.cpp"], "prueba_ble.cpp": []}
 
 
 def compila(fuentes, exe, tmp):

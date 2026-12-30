@@ -3,6 +3,7 @@
 // Bluetooth LE en ESP32 (NimBLE-Arduino), con los mismos servicios que en nRF52
 #include "platform.h"
 #if defined(CHIRP_ESP32)
+#include "ble_flow.h"
 #include "ble_link.h"
 #include <NimBLEDevice.h>
 
@@ -19,39 +20,28 @@ static NimBLEServer* server = nullptr;
 static NimBLECharacteristic *nusTx = nullptr, *kissRx = nullptr;
 static bool kissOn = false;
 
-// Lo que escriben la web o la app llega en la tarea de NimBLE: se guarda en un anillo y se
-// lee en el bucle principal
-struct Ring {
-  uint8_t buf[1024];
-  volatile uint16_t head = 0, tail = 0;
-  void put(const uint8_t* d, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-      uint16_t next = (head + 1) % sizeof(buf);
-      if (next == tail) return;  // lleno: se pierde el resto
-      buf[head] = d[i];
-      head = next;
-    }
-  }
-  int get() {
-    if (tail == head) return -1;
-    uint8_t b = buf[tail];
-    tail = (tail + 1) % sizeof(buf);
-    return b;
-  }
-};
-static Ring uartIn, kissIn;
+// Lo que escriben la web o la app llega en la tarea de NimBLE y se lee en el bucle principal
+static BleFlow::Ring<4608> uartIn;
+static BleFlow::Ring<1024> kissIn;
+static BleFlow::Sender uartTx('\n'), kissTxq(0xC0);
 
+template <class R>
 class WriteTo : public NimBLECharacteristicCallbacks {
  public:
-  explicit WriteTo(Ring& r) : ring(r) {}
+  explicit WriteTo(R& r) : ring(r) {}
   void onWrite(NimBLECharacteristic* c) override {
     std::string v = c->getValue();
     ring.put((const uint8_t*)v.data(), v.size());
   }
 
  private:
-  Ring& ring;
+  R& ring;
 };
+
+// La conexión se sigue aquí: las listas de NimBLEServer las toca otra tarea mientras se leen
+static volatile bool up = false;
+static volatile uint16_t conn = 0;
+static volatile uint32_t session = 0;
 
 static bool screenCode = false;
 static volatile bool isOpen = false;
@@ -61,9 +51,15 @@ static volatile bool evCode = false, evDone = false, evFail = false;
 class ServerCb : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, ble_gap_conn_desc* d) override {
     connectedAt = millis() | 1;
+    conn = d->conn_handle;
+    session = session + 1;
+    up = true;
     NimBLEDevice::startSecurity(d->conn_handle);  // el móvil pregunta el PIN nada más conectar
   }
-  void onDisconnect(NimBLEServer*) override { NimBLEDevice::startAdvertising(); }
+  void onDisconnect(NimBLEServer*, ble_gap_conn_desc* d) override {
+    if (d->conn_handle == conn) up = false;
+    NimBLEDevice::startAdvertising();
+  }
   // El código que se enseña: el PIN o, con código en pantalla, otro al azar cada vez
   uint32_t onPassKeyRequest() override {
     code = screenCode ? esp_random() % 1000000 : pinNow;
@@ -102,13 +98,13 @@ void begin(const char* name, bool kiss, bool onScreen) {
   NimBLEService* nus = server->createService(NUS_SVC);
   nusTx = nus->createCharacteristic(NUS_TX, NIMBLE_PROPERTY::NOTIFY | SEC);
   NimBLECharacteristic* rx = nus->createCharacteristic(NUS_RX, WR);
-  rx->setCallbacks(new WriteTo(uartIn));
+  rx->setCallbacks(new WriteTo<decltype(uartIn)>(uartIn));
   nus->start();
 
   if (kiss) {
     NimBLEService* ks = server->createService(KISS_SVC);
     NimBLECharacteristic* kt = ks->createCharacteristic(KISS_TX, WR);
-    kt->setCallbacks(new WriteTo(kissIn));
+    kt->setCallbacks(new WriteTo<decltype(kissIn)>(kissIn));
     kissRx = ks->createCharacteristic(KISS_RX, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ | SEC);
     ks->start();
   }
@@ -121,20 +117,26 @@ void begin(const char* name, bool kiss, bool onScreen) {
   adv->start();
 }
 
-static bool linked() { return server && server->getConnectedCount() > 0; }
 bool connected() {
-  if (!linked()) return false;
-  NimBLEConnInfo i = server->getPeerInfo(0);
-  return i.isEncrypted() && i.isAuthenticated();
+  ble_gap_conn_desc d;
+  return up && ble_gap_conn_find(conn, &d) == 0 && d.sec_state.encrypted && d.sec_state.authenticated;
 }
 void poll() {
-  if (linked() && !connected() && millis() - connectedAt > 60000) {
-    connectedAt = millis();
-    server->disconnect(server->getPeerInfo(0).getConnHandle());
+  static uint32_t advTry = 0;
+  if (up) {
+    advTry = millis();
+    if (!connected() && millis() - connectedAt > 60000) {
+      connectedAt = millis();
+      server->disconnect(conn);
+    }
+  } else if (millis() - advTry > 5000) {
+    advTry = millis();
+    // Si no ha vuelto a anunciarse, nadie lo encontraría
+    if (!NimBLEDevice::getAdvertising()->isAdvertising()) NimBLEDevice::startAdvertising();
   }
 }
 void forget() {
-  if (linked()) server->disconnect(server->getPeerInfo(0).getConnHandle());
+  if (up) server->disconnect(conn);
   NimBLEDevice::deleteAllBonds();
 }
 PairEvent pairEvent(uint32_t& c) {
@@ -144,25 +146,40 @@ PairEvent pairEvent(uint32_t& c) {
   return PairEvent::None;
 }
 
-// Trozos del tamaño del MTU negociado (menos la cabecera de 3 bytes)
-static void notifyChunks(NimBLECharacteristic* c, const uint8_t* data, size_t len) {
-  size_t chunk = 20;
-  if (server->getConnectedCount()) {
-    uint16_t mtu = server->getPeerMTU(server->getPeerInfo(0).getConnHandle());
-    if (mtu > 23) chunk = mtu - 3;
+// NimBLE se queda sin memoria para avisos con unos pocos esperando y los tira. Se le dejan libres
+// algunos huecos, que también necesita para lo que llega y para emparejar.
+static void notifyAll(BleFlow::Sender& tx, uint32_t& seen, NimBLECharacteristic* c, const uint8_t* data, size_t len) {
+  using BleFlow::Put;
+  const uint32_t s = session;
+  if (seen != s) {
+    seen = s;
+    tx.reset();
   }
-  for (size_t i = 0; i < len; i += chunk) {
-    c->setValue(data + i, min(chunk, len - i));
-    c->notify();
-  }
+  const uint16_t h = c->getHandle(), mtu = ble_att_mtu(conn);
+  tx.send(data, len, mtu > 23 ? min(mtu - 3, 244) : 20,
+          [&](const uint8_t* p, size_t n) {
+            if (!up || session != s) return Put::Gone;
+            if (os_msys_num_free() <= 5) return Put::Busy;
+            os_mbuf* om = ble_hs_mbuf_from_flat(p, n);
+            if (!om) return Put::Busy;
+            int rc = ble_gattc_notify_custom(conn, h, om);  // om ya no es nuestro, vaya bien o mal
+            return rc == 0 ? Put::Ok : rc == BLE_HS_ENOTCONN ? Put::Gone : Put::Busy;
+          },
+          [] { return (uint32_t)millis(); }, [] { delay(2); });
 }
 
 bool uartReady() { return connected() && nusTx->getSubscribedCount() > 0; }
-void uartWrite(const uint8_t* data, size_t len) { notifyChunks(nusTx, data, len); }
+void uartWrite(const uint8_t* data, size_t len) {
+  static uint32_t seen = 0;
+  notifyAll(uartTx, seen, nusTx, data, len);
+}
 int uartRead() { return uartIn.get(); }
 
 bool kissReady() { return kissOn && connected() && kissRx->getSubscribedCount() > 0; }
-void kissWrite(const uint8_t* data, size_t len) { notifyChunks(kissRx, data, len); }
+void kissWrite(const uint8_t* data, size_t len) {
+  static uint32_t seen = 0;
+  notifyAll(kissTxq, seen, kissRx, data, len);
+}
 int kissRead() { return kissIn.get(); }
 
 }  // namespace Ble

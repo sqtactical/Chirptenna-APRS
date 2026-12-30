@@ -3,6 +3,7 @@
 // Bluetooth LE en nRF52840 (Adafruit Bluefruit)
 #include "platform.h"
 #if defined(CHIRP_NRF52)
+#include "ble_flow.h"
 #include "ble_link.h"
 #include <bluefruit.h>
 
@@ -25,26 +26,11 @@ static const uint8_t KTS_RX[16] = {0xbb, 0x68, 0x1f, 0x96, 0xb0, 0x01, 0x49, 0xa
 static BLEService nusSvc(NUS_SERVICE), kissSvc(KTS_SERVICE);
 static BLECharacteristic nusRx(NUS_RX), nusTx(NUS_TX), kissTx(KTS_TX), kissRx(KTS_RX);
 static bool started = false, kissOn = false;
-// Lo que escribe la app llega en la tarea BLE: se guarda aquí y se lee en el bucle
-struct Ring {
-  uint8_t buf[2048];
-  volatile uint16_t head = 0, tail = 0;
-  void put(const uint8_t* d, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-      uint16_t next = (head + 1) % sizeof(buf);
-      if (next == tail) return;  // lleno: se pierde el resto (la app reenviará)
-      buf[head] = d[i];
-      head = next;
-    }
-  }
-  int get() {
-    if (tail == head) return -1;
-    uint8_t b = buf[tail];
-    tail = (tail + 1) % sizeof(buf);
-    return b;
-  }
-};
-static Ring uartIn, kissIn;
+// Lo que escribe la app llega en la tarea BLE y se lee en el bucle
+static BleFlow::Ring<4608> uartIn;
+static BleFlow::Ring<2048> kissIn;
+static BleFlow::Sender uartTx('\n'), kissTxq(0xC0);
+static volatile uint32_t session = 0;
 
 static char pinText[7] = "000000";
 static bool screenCode = false;
@@ -56,6 +42,7 @@ static void onUartWrite(uint16_t, BLECharacteristic*, uint8_t* data, uint16_t le
 
 static void onConnect(uint16_t h) {
   connectedAt = millis() | 1;
+  session = session + 1;
   // Se pide ya: si no, unos móviles preguntan el PIN al primer intento y otros solo fallan
   BLEConnection* c = Bluefruit.Connection(h);
   if (c) c->requestPairing();
@@ -97,6 +84,8 @@ void begin(const char* name, bool kiss, bool onScreen) {
   Bluefruit.Security.setMITM(true);
   window(false, random(1000000));  // hasta el primer window()
   Bluefruit.Periph.setConnectCallback(onConnect);
+  // De serie propone cortar a los 2 s sin oírse: basta con alejarse o taparlo un momento
+  Bluefruit.Periph.setConnSupervisionTimeoutMS(6000);
   nusSvc.begin();
   nusTx.setProperties(CHR_PROPS_NOTIFY);
   nusTx.setPermission(SECMODE_ENC_WITH_MITM, SECMODE_NO_ACCESS);  // vale también para suscribirse
@@ -135,6 +124,7 @@ void begin(const char* name, bool kiss, bool onScreen) {
 
 void stop() {
   if (!started) return;
+  started = false;
   Bluefruit.Advertising.restartOnDisconnect(false);
   Bluefruit.Advertising.stop();
   for (uint16_t h = 0; h < BLE_MAX_CONNECTION; ++h)
@@ -152,6 +142,13 @@ bool connected() {
 void poll() {
   BLEConnection* c = link();
   if (c && !c->secured() && millis() - connectedAt > 60000) c->disconnect();
+  static uint32_t advTry = 0;
+  if (c || !started || Bluefruit.Advertising.isRunning()) {
+    advTry = millis();
+  } else if (millis() - advTry > 5000) {  // no ha vuelto a anunciarse: nadie lo encontraría
+    advTry = millis();
+    Bluefruit.Advertising.start(0);
+  }
 }
 void forget() {
   BLEConnection* c = link();
@@ -165,16 +162,36 @@ PairEvent pairEvent(uint32_t& c) {
   return PairEvent::None;
 }
 
-// notify() recorta a maxLen (244) antes de trocear según el MTU: los trozos, aquí
-static void notifyAll(BLECharacteristic& ch, const uint8_t* data, size_t len) {
-  for (size_t i = 0; i < len; i += 244) ch.notify(data + i, min((size_t)244, len - i));
+// Un aviso por trozo (notify() recorta a maxLen y, si no hay hueco en 100 ms, deja el resto sin mandar)
+static void notifyAll(BleFlow::Sender& tx, uint32_t& seen, BLECharacteristic& ch, const uint8_t* data, size_t len) {
+  using BleFlow::Put;
+  const uint32_t s = session;
+  if (seen != s) {
+    seen = s;
+    tx.reset();
+  }
+  BLEConnection* c = link();
+  if (!c) return;
+  const uint16_t mtu = c->getMtu();
+  tx.send(data, len, mtu > 23 ? min(mtu - 3, 244) : 20,
+          [&](const uint8_t* p, size_t n) {
+            if (!connected() || session != s) return Put::Gone;
+            return ch.notify(p, n) ? Put::Ok : Put::Busy;
+          },
+          [] { return (uint32_t)millis(); }, [] { delay(2); });
 }
 bool uartReady() { return connected() && nusTx.notifyEnabled(); }
-void uartWrite(const uint8_t* data, size_t len) { notifyAll(nusTx, data, len); }
+void uartWrite(const uint8_t* data, size_t len) {
+  static uint32_t seen = 0;
+  notifyAll(uartTx, seen, nusTx, data, len);
+}
 int uartRead() { return uartIn.get(); }
 
 bool kissReady() { return kissOn && connected() && kissRx.notifyEnabled(); }
-void kissWrite(const uint8_t* data, size_t len) { notifyAll(kissRx, data, len); }
+void kissWrite(const uint8_t* data, size_t len) {
+  static uint32_t seen = 0;
+  notifyAll(kissTxq, seen, kissRx, data, len);
+}
 int kissRead() { return kissIn.get(); }
 
 }  // namespace Ble
