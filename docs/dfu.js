@@ -105,6 +105,11 @@ const NrfDfu = (() => {
     await port.close();
   }
 
+  // ¿Está entero lo descargado? El .dat acaba con el CRC16 del .bin. Se mira antes de borrar nada
+  function check(bin, dat) {
+    return bin.length > 4096 && dat.length >= 12 && (dat[dat.length - 2] | (dat[dat.length - 1] << 8)) === crc16(bin);
+  }
+
   async function flash(port, bin, dat, onProgress = () => {}) {
     seq = 0;
     const link = new Link(port);
@@ -132,5 +137,5 @@ const NrfDfu = (() => {
     }
   }
 
-  return { enterBootloader, flash };
+  return { enterBootloader, flash, check };
 })();

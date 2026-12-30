@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Chirptenna LoRa APRS · Configurador</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
 <link rel="apple-touch-icon" href="img/icono-192.png">
 <meta name="theme-color" content="#14163a">
-<script>/* tema guardado antes de pintar, para que no parpadee */
-try { const t = localStorage.getItem('tema'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+<script src="tema.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,9 +44,10 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
     <p class="hint" data-t>El equipo tiene que estar en tu misma red, con la WiFi y la <b>API HTTP</b> activadas
       (Configurar → WiFi e iGate). Su IP sale en la pantalla, en el Monitor o en tu router.</p>
     <label>IP o nombre <input id="wifiHost" required placeholder="192.168.1.50" autocomplete="off" spellcheck="false"></label>
-    <label>Clave de la API <input id="wifiKey" type="password" placeholder="(sin clave)" autocomplete="off"></label>
+    <label>Clave de la API <input id="wifiKey" type="password" autocomplete="off"></label>
     <p class="hint" data-t>Chrome pedirá permiso para acceder a la <b>red local</b>: acéptalo. Por WiFi se configura,
-      se ve el monitor y se mandan mensajes; para instalar o actualizar el firmware hace falta el USB.</p>
+      se ve el monitor y se mandan mensajes; para instalar o actualizar el firmware hace falta el USB. La clave la crea
+      el equipo (firmware 0.3.0 o posterior): conéctalo antes por USB o Bluetooth y esta web la apunta sola.</p>
     <div class="dlg-btns">
       <button type="button" id="wifiCancel">Cancelar</button>
       <button type="submit" class="primary" value="ok">Conectar</button>
@@ -151,7 +152,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
 <!-- ======================= CONFIGURAR ======================= -->
 <section id="tab-config" class="tab">
   <div class="notice" id="needConn">Conecta la placa por USB, Bluetooth o WiFi para leer su configuración.</div>
-  <form id="cfgForm" class="disabled">
+  <form id="cfgForm" class="disabled" novalidate>
     <div class="toolbar">
       <label class="switch"><input type="checkbox" id="advanced"> Modo avanzado</label>
       <span id="devInfo" class="muted"></span>
@@ -230,7 +231,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         </label>
         <label>SF<select name="radio.sf"></select></label>
         <label>CR 4/<select name="radio.cr"><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
-        <label>Preámbulo<input name="radio.preamble" type="number" min="6" max="65535"></label>
+        <label>Preámbulo<input name="radio.preamble" type="number" min="6" max="64"></label>
         <label>Sync word (hex)<input name="radio.sync" data-hex maxlength="4"></label>
         <label class="check"><input type="checkbox" name="radio.boosted"> RX ganancia alta (SX126x)</label>
       </div>
@@ -244,7 +245,7 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
         </label>
         <label class="wide">Comentario<input name="tracker.comment" maxlength="47"></label>
         <label class="check"><input type="checkbox" name="tracker.smart"> SmartBeaconing (recomendado)</label>
-        <label data-when="!tracker.smart">Intervalo fijo (s)<input name="tracker.interval" type="number" min="30"></label>
+        <label data-when="!tracker.smart">Intervalo fijo (s)<input name="tracker.interval" type="number" min="60" max="65535"></label>
         <label class="check wide"><input type="checkbox" name="tracker.autoSymbol"> Cambiar el símbolo según la velocidad (el SSID no cambia)</label>
         <label data-when="tracker.autoSymbol">Andando<select name="tracker.symWalk" data-symbol="walk"></select></label>
         <label data-when="tracker.autoSymbol">En bici (desde km/h)
@@ -253,8 +254,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           <span class="inline"><select name="tracker.symCar" data-symbol="car"></select><input name="tracker.carKmh" type="number" min="2" max="200" style="width:5em"></span></label>
       </div>
       <div class="grid adv">
-        <label>Lento (s)<input name="tracker.slowRate" type="number"></label>
-        <label>Rápido (s)<input name="tracker.fastRate" type="number"></label>
+        <label>Lento (s)<input name="tracker.slowRate" type="number" min="60" max="65535"></label>
+        <label>Rápido (s)<input name="tracker.fastRate" type="number" min="30" max="65535"></label>
         <label>Vel. baja (km/h)<input name="tracker.lowSpeed" type="number"></label>
         <label>Vel. alta (km/h)<input name="tracker.highSpeed" type="number"></label>
         <label>Giro mín. (°)<input name="tracker.turnMin" type="number"></label>
@@ -294,19 +295,47 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           <textarea name="digi.block" rows="3" spellcheck="false" autocapitalize="characters" placeholder="EA1ABC, EB2XYZ-7"></textarea></label>
         <p class="hint full" id="digiBlockHint">Hasta 64 indicativos, separados por comas. Sin SSID vale para todos los del indicativo. Sus SOS sí se repiten.</p>
       </div>
+      <div class="grid" data-admin hidden>
+        <label class="check wide"><input type="checkbox" name="digi.on"> Digi en marcha (parado no repite ni manda balizas, pero sigue contestando)</label>
+      </div>
       <div class="grid adv">
         <label>Ventana duplicados (s)<input name="digi.dupeSec" type="number"></label>
         <label>Retardo (ms)<input name="digi.delayMs" type="number"></label>
         <label>Alias<input name="digi.alias" maxlength="9"></label>
-        <label data-show="digi">Intervalo baliza (s)<input name="digi.interval" type="number" min="600"></label>
+        <label data-show="digi">Intervalo baliza (s)<input name="digi.interval" type="number" min="600" max="65535"></label>
         <label class="check" data-show="digi" title="Promedia 2 min y congela la posición; sólo la actualiza si el equipo se mueve más de 200 m durante 5 min"><input type="checkbox" name="digi.useGps"> Posición del GPS (promediada y fija)</label>
       </div>
       <div class="grid" data-show="digi">
         <label class="check wide"><input type="checkbox" name="digi.telem">
           <span data-t><b>Telemetría</b>: manda batería, temperatura, paquetes oídos y repetidos y uso del canal en
           formato APRS estándar; aprs.fi lo dibuja en gráficas (en <code>aprs.fi/telemetry/a/</code> + tu indicativo).</span></label>
-        <label data-when="digi.telem">Telemetría cada (s)<input name="digi.telemInterval" type="number" min="600"></label>
+        <label data-when="digi.telem">Telemetría cada (s)<input name="digi.telemInterval" type="number" min="600" max="65535"></label>
       </div>
+    </div>
+
+    <div class="card" id="cardSec" hidden>
+      <h2>Seguridad y administración por radio</h2>
+      <p class="hint warn" id="secWarn"></p>
+      <div class="grid">
+        <label>PIN nuevo (6 cifras)<input id="secPin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+        <button type="button" id="btnPin">Cambiar el PIN</button>
+        <p class="hint full">Lo pide el Bluetooth al emparejar un móvil o un ordenador. Se guarda al momento.</p>
+        <label class="check full" id="secCodeL"><input type="checkbox" id="secCode"> Al emparejar, enseñar en la pantalla un código distinto cada vez (se aplica al reiniciar)</label>
+        <label class="check full"><input type="checkbox" id="secRemote"> Permitir la administración por radio a los equipos de esta lista</label>
+        <label class="check full"><input type="checkbox" name="query.on"> Contestar por radio a «estado», «oídas» y «ping» de cualquiera (?APRSS, ?APRSD, ?PING?)</label>
+      </div>
+      <p class="hint" id="secWifi"></p>
+      <p class="hint" id="secKeys"></p>
+      <div id="secPeers"></div>
+      <div class="grid">
+        <label>Añadir como<select id="secRole"><option value="admin">Administrador de este equipo</option><option value="node">Nodo que administra este equipo</option></select></label>
+        <label class="wide">Indicativo y clave pública<input id="secAdd" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="EA1ABC-7 mT4xQ9vL…"></label>
+        <button type="button" id="btnPeer">Añadir</button>
+        <button type="button" id="btnCopyKey">Copiar la clave de este equipo</button>
+        <button type="button" id="btnUnpair">Olvidar los móviles emparejados</button>
+        <button type="button" id="btnNewKeys" hidden>Crear claves nuevas</button>
+      </div>
+      <p class="hint">Las órdenes van en claro y firmadas: cualquiera puede leerlas y nadie más puede darlas. Se mandan desde la app.</p>
     </div>
 
     <div class="card">
@@ -356,13 +385,14 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
       </div>
       <div class="grid">
         <label class="check wide"><input type="checkbox" name="net.kissTcp">
-          <span data-t><b>TNC KISS por TCP</b> (puerto 8001): APRSdroid, Xastir, YAAC, PinPoint… por la red.</span></label>
+          <span data-t><b>TNC KISS por TCP</b> (puerto 8001): APRSdroid, Xastir, YAAC, PinPoint… por la red. No
+          pide clave: cualquiera de tu red puede transmitir por él. Viene apagado.</span></label>
         <label class="check wide"><input type="checkbox" name="net.http">
           <span data-t><b>API HTTP</b> (puerto 80): otras webs mandan mensajes por radio con <code>POST /api/msg</code>.</span></label>
-        <label class="adv">Clave de la API <input name="net.apiKey" type="password" maxlength="32" autocomplete="new-password" placeholder="(sin clave)"></label>
-        <p class="hint full" data-t>Ejemplo: <code>curl -X POST http://IP/api/msg -d '{"to":"EA1ABC-7","text":"hola"}'</code>
-          (con clave, añade la cabecera <code>X-API-Key</code>). Sin clave, cualquiera de tu red local puede transmitir con tu
-          indicativo: pon una si la red no es solo tuya.</p>
+        <label class="adv">Clave de la API <input name="net.apiKey" type="password" maxlength="32" autocomplete="new-password" placeholder="(la crea el equipo)"></label>
+        <p class="hint full" data-t>Ejemplo: <code>curl -X POST http://IP/api/msg -H 'X-API-Key: CLAVE' -d '{"to":"EA1ABC-7","text":"hola"}'</code>.
+          La clave la crea el equipo y sale en «Seguridad»; si la dejas vacía, crea otra. Con un firmware anterior al
+          0.3.0, si no le pones clave, cualquiera de tu red local puede transmitir con tu indicativo.</p>
       </div>
     </div>
 
@@ -389,7 +419,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           el puerto vuelve a la configuración hasta que reinicies el equipo.</p>
         <label class="check wide"><input type="checkbox" name="battery.lowCut">
           <span data-t><b>Protección de batería baja</b>: deja de transmitir si la batería baja del umbral y no vuelve
-          hasta que sube del de reanudar (para equipos con placa solar). Sigue escuchando; el SOS sale igual.</span></label>
+          hasta que sube del de reanudar (para equipos con placa solar). Un digipeater apaga además el GPS y los sensores;
+          un tracker pone el GPS en ahorro. Sigue escuchando; el SOS sale igual.</span></label>
         <label data-when="battery.lowCut">Dejar de transmitir por debajo de (V)<input name="battery.lowV" type="number" step="0.05" min="2.8" max="4"></label>
         <label data-when="battery.lowCut">Volver a transmitir por encima de (V)<input name="battery.resumeV" type="number" step="0.05" min="2.9" max="4.2"></label>
         <div class="full" id="lowSteps" data-when="battery.lowCut">

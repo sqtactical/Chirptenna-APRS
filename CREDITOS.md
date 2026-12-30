@@ -16,7 +16,7 @@ permisivas (MIT, BSD) o LGPL.
 | [Meshtastic](https://github.com/meshtastic/firmware) | GPL-3.0 | `variant.h`, `variant.cpp` y `rfswitch.h` de cada placa, **sin modificar** (se descargan al compilar, de un commit fijo); definiciones de placa `boards/*.json` | `tools/fetch_meshtastic_variant.py` → `variants/`, `boards/` (no se guardan en el repo) |
 | Meshtastic | GPL-3.0 | Lógica de lectura de batería y curva OCV LiPo por defecto; nombres de las macros de placa (`PIN_GPS_EN`, `BATTERY_PIN`, `ADC_MULTIPLIER`, `USE_SX1262`…) | `src/battery.cpp`, `src/board.h` |
 | [Jentastic](https://github.com/derpyspike/jentastic) | AGPL-3.0 | Variantes de las placas con LR2021 (`rak3401_lr2021`, `nrf52_promicro_diy_nicerf_lr2021`), sin modificar | `variants/` (descargadas al compilar) |
-| Jentastic | AGPL-3.0 | Script del parche DIO7 de RadioLib para el PA de 2,4 GHz del NiceRF LR2021, **copiado sin cambios** | `tools/apply_radiolib_dio7_paen.py` |
+| Jentastic | AGPL-3.0 | Script del parche DIO7 de RadioLib para el PA de 2,4 GHz del NiceRF LR2021, copiado con un cambio: si la placa lo necesita y no se puede poner, no se compila | `tools/apply_radiolib_dio7_paen.py` |
 | Jentastic | AGPL-3.0 | Secuencia de arranque del LR2021 (IRQ por DIO, TCXO con reintento, XOSC en standby, tabla RF, ganancia RX), conmutadores de banda del LR11x0, ajustes del SX1280 (RXEN/TXEN, CRC) y potencias máximas por banda, **adaptados** de `src/mesh/LR20x0Interface.cpp`, `LR11x0Interface.cpp` y `SX128xInterface.cpp` | `src/radio.cpp`, `src/board.h` |
 | Jentastic | AGPL-3.0 | Commit fijado de RadioLib (`5878f990`) | `platformio.ini` |
 
@@ -48,9 +48,21 @@ APRS) vienen de especificaciones públicas:
 | [U8g2](https://github.com/olikraus/u8g2) (Oliver Kraus) | BSD-2-Clause; fuentes con su propia licencia libre (Helvetica de X11/Adobe, 6x10 de dominio público) |
 | [TinyGPSPlus](https://github.com/mikalhart/TinyGPSPlus) (Mikal Hart) | LGPL-2.1 |
 | [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (Benoît Blanchon) | MIT |
-| Adafruit Unified Sensor, BME280, BMP280 y BME680 | BSD |
+| Adafruit Unified Sensor, BME280, BMP280, BME680, BusIO, GFX y SSD1306 | BSD (Unified Sensor, Apache-2.0; BusIO, MIT) |
+| [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (h2zero, sobre Apache Mynewt NimBLE), en las ESP32-S3 | Apache-2.0 |
+| [XPowersLib](https://github.com/lewisxhe/XPowersLib) (Lewis He), en las ESP32 | MIT |
+| [GxEPD2](https://github.com/meshtastic/GxEPD2) (Jean-Marc Zingg; copia de Meshtastic), en las placas e-ink | GPL-3.0 |
+| [Arduino-ESP32](https://github.com/espressif/arduino-esp32) (Espressif) | LGPL-2.1 y Apache-2.0 según el componente |
 | [Adafruit nRF52 Arduino](https://github.com/adafruit/Adafruit_nRF52_Arduino) (núcleo, Bluefruit, LittleFS, TinyUSB) | LGPL-2.1 / BSD / MIT según el componente |
 | [uf2conv](https://github.com/microsoft/uf2) (Microsoft), solo en la CI para generar los `.uf2` | MIT |
+
+## Bibliotecas de la web y de la app
+
+| Biblioteca | Licencia |
+|---|---|
+| [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.5.2, copia en `docs/vendor/esp-web-tools` | Apache-2.0 |
+| [Leaflet](https://leafletjs.com) 1.9.4 (Volodymyr Agafonkin), el mapa de la app | BSD-2-Clause |
+| [Capacitor](https://capacitorjs.com) y sus plugins [bluetooth-le](https://github.com/capacitor-community/bluetooth-le) y [foreground-service](https://github.com/capawesome-team/capacitor-plugins), en el APK | MIT |
 
 ## Firmwares precompilados
 

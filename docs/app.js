@@ -176,7 +176,14 @@ class BleTransport {
       let i;
       while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
     });
-    await tx.startNotifications();
+    // Desde la 0.3.0 hay que emparejarse: aquí sale la ventana del PIN. A veces el primer intento falla
+    try { await tx.startNotifications(); } catch (e) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      try { await tx.startNotifications(); } catch {
+        gatt.disconnect();
+        throw new Error(T('el equipo no ha aceptado el emparejamiento. El PIN de fábrica es 123456. Solo admite equipos nuevos 3 minutos después de encenderlo o de pulsar su botón. Si ya estaba emparejado, quítalo en los ajustes de Bluetooth y prueba otra vez.'));
+      }
+    }
     this.enc = new TextEncoder();
   }
   async send(line) {
@@ -198,6 +205,7 @@ class WifiTransport {
     await new Promise((resolve, reject) => {
       let ws, opened = false;
       try { ws = new WebSocket(url); } catch (e) { return reject(e); }
+      ws.binaryType = 'arraybuffer';  // así llegan las líneas que no son UTF-8 válido
       const tm = setTimeout(() => { if (!opened) ws.close(); }, 8000);
       ws.onopen = () => { opened = true; clearTimeout(tm); this.ws = ws; resolve(); };
       ws.onmessage = (e) => {
@@ -275,6 +283,9 @@ const app = {
     if (!this.t) return;
     this.t = null;
     this.config = null;
+    this.net = null;
+    this.espera?.(null);
+    sec.on(null);
     this.setConn(false);
     avisar('desconectado');
   },
@@ -294,6 +305,21 @@ const app = {
     await this.t.send(JSON.stringify(obj));
   },
 
+  // Manda la configuración y espera a que el equipo diga que la ha guardado: la 0.3.0 con «saved» y las
+  // de antes al devolverla. El motivo de un error ya lo enseña onLine
+  async saveCfg(config) {
+    let fin;
+    const p = new Promise((ok) => (fin = ok));
+    this.espera = fin;
+    await this.cmd({ cmd: 'set', config });
+    const tm = setTimeout(() => fin(null), 8000);
+    const r = await p;
+    clearTimeout(tm);
+    this.espera = null;
+    if (r === null) toast('✖ ' + T('El equipo no ha confirmado que lo haya guardado: compruébalo'), true);
+    return r === true;
+  },
+
   onLine(line) {
     line = line.trim();
     if (!line.startsWith('{')) return;
@@ -309,6 +335,7 @@ const app = {
         updateGps();
         $('#fwLang').value = m.lang === 'en' ? 'en' : 'es';  // actualizar sin cambiarle el idioma
         selectBoardFromDevice(m.board);
+        if (m.admin) this.cmd({ cmd: 'sec' }); else sec.on(null);
         $('#cardNet').hidden = !m.wifi;  // WiFi e iGate: solo ESP32
         $('#btClassicHint').hidden = !m.btClassic;  // ESP32 original: KISS también por SPP
         $('#fwLang').dispatchEvent(new Event('change'));
@@ -316,17 +343,96 @@ const app = {
       case 'config': {
         const first = !this.config;
         this.config = m.config; form.fill(m.config);
+        if (!this.hello?.admin) this.espera?.(true);
         if (first) avisar('conectado', { callOk: form.callsignOk() });
         if (first) backup.offer();
         break;
       }
-      case 'status': monitor.status(m); netStatus(m.net); this.onStatus?.(m); break;
+      case 'saved': this.espera?.(true); break;
+      case 'sec': sec.on(m); break;
+      case 'status': this.net = m.net; sec.learnKey(); monitor.status(m); netStatus(m.net); this.onStatus?.(m); break;
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
       case 'ok': toast('✔ ' + T(m.msg || 'hecho')); break;
-      case 'error': toast('✖ ' + T(m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
+      case 'error': this.espera?.(false); sec.fail(); toast('✖ ' + T(m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
     }
+  },
+};
+
+// PIN, claves y quién puede administrar (firmware 0.3.0). Cada cosa se guarda al momento, aparte
+// del formulario; por WiFi el equipo solo deja mirar
+const sec = {
+  d: null, said: '',
+  on(m) {
+    this.d = m;
+    $('#cardSec').hidden = !m;
+    for (const el of $$('[data-admin]')) el.hidden = !m;
+    if (!m) { this.said = ''; this.asked = false; return; }
+    if (this.said) { toast('✔ ' + this.said); this.said = ''; $('#secPin').value = $('#secAdd').value = ''; }
+    const wifi = app.t instanceof WifiTransport, w = $('#secWarn');
+    w.textContent = m.damaged ? T('Las claves del equipo están dañadas. Si apagar y encender no lo arregla, crea otras: habrá que emparejar los móviles de nuevo y repartir la clave nueva.')
+      : m.mustPin ? T('Pon tu propio PIN para empezar: hasta que lo cambies, por Bluetooth el equipo no deja hacer nada más.')
+      : m.pinDefault ? T('El PIN sigue siendo el de fábrica, 123456. Hasta que lo cambies no se puede encender la administración por radio.')
+      : wifi ? T('Por WiFi solo se puede mirar: para cambiar algo de esta tarjeta, conecta por USB o Bluetooth.') : '';
+    w.hidden = !w.textContent;
+    if (m.mustPin && !this.asked) {
+      this.asked = true;
+      $('.tabs button[data-tab="config"]').click();
+      $('#cardSec').scrollIntoView({ block: 'center' });
+      $('#secPin').focus();
+    }
+    $('#secWifi').textContent = m.wifiKey && !wifi ? T('Clave de la WiFi y de la API (la crea el equipo, distinta en cada uno): {0}', m.wifiKey) : '';
+    this.learnKey();
+    $('#secCodeL').hidden = !m.screen;
+    $('#secCode').checked = m.code;
+    $('#secRemote').checked = m.remote;
+    for (const id of ['#btnPin', '#secCode', '#btnPeer', '#btnUnpair', '#btnNewKeys']) $(id).disabled = wifi;
+    $('#secRemote').disabled = wifi || (m.pinDefault && !m.remote);
+    $('#btnNewKeys').hidden = !m.damaged;
+    $('#btnCopyKey').hidden = !m.pub;
+    $('#secKeys').textContent = m.fp ? T('Huella de la clave de este equipo: {0}', m.fp) : '';
+    const rows = [...m.admins.map((p) => ['admin', p]), ...m.nodes.map((p) => ['node', p])].map(([role, p]) => {
+      const r = document.createElement('p'), b = document.createElement('button');
+      r.className = 'secrow';
+      r.append(`${p.call} · ${role === 'admin' ? T('administra este equipo') : T('lo administra este equipo')} · ${p.fp} `);
+      b.type = 'button';
+      b.textContent = T('Quitar');
+      b.disabled = wifi;
+      b.onclick = () => confirm(T('¿Quitar {0}?', p.call)) && this.send({ cmd: 'peer', op: 'del', role, call: p.call }, T('Quitado: {0}', p.call));
+      r.append(b);
+      return r;
+    });
+    $('#secPeers').replaceChildren(...rows);
+  },
+  // Por USB o Bluetooth se apunta la clave con la dirección del equipo, para conectar luego por WiFi
+  learnKey() {
+    const n = app.net, k = this.d?.wifiKey;
+    if (!k || !n || app.t instanceof WifiTransport) return;
+    for (const h of [n.wifi?.up && n.wifi.ip, n.host]) if (h) wifiMem.set(h, k);
+  },
+  fail() { if (this.d) { this.said = ''; this.on(this.d); } },
+  send(o, said) { this.said = said; return app.cmd(o); },
+  init() {
+    $('#btnPin').onclick = () => {
+      const p = $('#secPin').value.trim();
+      if (!/^\d{6}$/.test(p)) return alert(T('El PIN son 6 cifras.'));
+      if (/^(\d)\1{5}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)) return alert(T('Ese PIN es demasiado fácil.'));
+      this.send({ cmd: 'pin', pin: p }, T('PIN cambiado'));
+    };
+    $('#secCode').onchange = (e) => this.send({ cmd: 'pincode', screen: e.target.checked }, T('Guardado'));
+    $('#secRemote').onchange = (e) => this.send({ cmd: 'remote', on: e.target.checked }, e.target.checked ? T('Administración por radio encendida') : T('Administración por radio apagada'));
+    $('#btnPeer').onclick = () => {
+      const m = /^\s*([A-Za-z0-9]{3,6}(?:-\d{1,2})?)\s+([A-Za-z0-9_-]{43})\s*$/.exec($('#secAdd').value);
+      if (!m) return alert(T('Pon el indicativo y la clave, separados por un espacio.'));
+      this.send({ cmd: 'peer', op: 'add', role: $('#secRole').value, call: m[1].toUpperCase(), pub: m[2] }, T('Añadido: {0}. Compara la huella con la que enseña ese equipo.', m[1].toUpperCase()));
+    };
+    $('#btnCopyKey').onclick = () => {
+      const c = app.config, call = c?.callsign ? c.callsign + (c.ssid ? '-' + c.ssid : '') : '';
+      navigator.clipboard.writeText(`${call} ${this.d.pub}`.trim()).then(() => toast(T('Copiada')), () => toast(T('No se pudo copiar'), true));
+    };
+    $('#btnUnpair').onclick = () => confirm(T('¿Olvidar todos los móviles y ordenadores emparejados por Bluetooth?')) && this.send({ cmd: 'unpair' }, T('Olvidados'));
+    $('#btnNewKeys').onclick = () => confirm(T('¿Crear claves nuevas? Las de ahora dejan de valer.')) && this.send({ cmd: 'newkeys' }, T('Claves nuevas creadas'));
   },
 };
 
@@ -431,7 +537,20 @@ const form = {
       }, (e) => alert(T('No se pudo obtener la ubicación: {0}', e.message)));
     });
     $('#btnCal').addEventListener('click', calibrarBateria);
-    this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
+    sec.init();
+    this.el.addEventListener('submit', (e) => { e.preventDefault(); if (this.valid()) this.save(); });
+  },
+
+  // Un campo oculto fuera de límites no puede impedir guardar sin decir por qué: se lleva a su límite.
+  // Los que se ven se señalan
+  valid() {
+    for (const el of $$('input[type="number"]', this.el)) {
+      const v = el.validity;
+      if (!v.rangeUnderflow && !v.rangeOverflow && !v.badInput) continue;
+      if (el.offsetParent !== null) { el.reportValidity(); return false; }
+      if (!v.badInput) el.value = v.rangeUnderflow ? el.min : el.max;
+    }
+    return true;
   },
 
   input(name) { return this.el.querySelector(`[name="${name}"]`); },
@@ -454,6 +573,9 @@ const form = {
       }
     };
     walk(c, '');
+    // Un firmware (o una copia) anterior a la 0.3.0 no los trae: valen lo de fábrica, no apagados
+    if (c.digi.on === undefined) this.set('digi.on', true);
+    if (c.query?.on === undefined) this.set('query.on', true);
     this.set('digi.block', (c.digi.block || '').split(',').join(', '));
     const mode = c.tx ? c.mode : 'rx';
     $(`[name="opmode"][value="${mode}"]`).checked = true;
@@ -506,6 +628,8 @@ const form = {
     for (const el of $$('[name]', this.el)) {
       if (!el.name.includes('.') && !['callsign', 'ssid', 'path'].includes(el.name)) continue;
       let v;
+      // Vacío no es cero: un intervalo de 0 s sería transmitir sin parar. Se queda como estaba
+      if (el.type === 'number' && el.value === '' && +el.min > 0) continue;
       if (el.type === 'checkbox') v = el.checked;
       else if (el.dataset.hex !== undefined) v = parseInt(el.value, 16) || 0x12;
       else if (el.dataset.symbol !== undefined) v = el.value;  // "/[" etc.
@@ -545,7 +669,7 @@ const form = {
     // con margen: 3.4 - 0.1 no da exactamente 3.3
     if (c.battery.lowCut && c.battery.steps === 2 && !(c.battery.sleepV <= c.battery.lowV - 0.0999))
       return alert(T('El umbral para dormir tiene que ser al menos 0,1 V más bajo que el de dejar de transmitir.'));
-    await app.cmd({ cmd: 'set', config: c });
+    if (!(await app.saveCfg(c))) return;
     toast(T('Configuración guardada'));
     avisar('guardado');
   },
@@ -624,7 +748,7 @@ const BOARD_INFO = {
   'tlora-pager': ['LilyGO T-LoRa Pager', 'k', 1],
 };
 const boardInfo = (b) => BOARD_INFO[b.name] || [b.label || b.name, '', 0];
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // En la lista: el nombre y, si la tiene, qué pantalla especial lleva
 function boardLabel(b) {
@@ -784,7 +908,7 @@ async function loadBoards() {
   }
 }
 
-// ESP32: se instala con ESP Web Tools (de Espressif, se carga solo al elegir una placa ESP32).
+// ESP32: se instala con ESP Web Tools (copia fija en vendor/, se carga solo al elegir una placa ESP32).
 // El manifiesto se hace aquí con la URL completa del .factory.bin, que va en la dirección 0x0.
 // Sin «Erase device» solo se escribe hasta el final del firmware: la configuración (LittleFS,
 // más adelante en la flash) se conserva.
@@ -808,7 +932,7 @@ function espSetup(b, f) {
   if (espManifestUrl) URL.revokeObjectURL(espManifestUrl);
   espManifestUrl = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/json' }));
   $('#espInstall').setAttribute('manifest', espManifestUrl);
-  espTools ??= import('https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module')
+  espTools ??= import('./vendor/esp-web-tools/install-button.js')
     .catch(() => { espTools = null; toast(T('No se pudo cargar el instalador de ESP32 (¿sin Internet?)'), true); });
 }
 
@@ -830,6 +954,11 @@ const updater = {
     if (p != null) $('#updBar').value = p;
     $('#updMsg').textContent = msg;
   },
+  async get(f) {
+    const r = await fetch(fwBase + f, { cache: 'no-store' });
+    if (!r.ok) throw new Error(T('no se ha podido descargar {0} ({1})', f, r.status));
+    return new Uint8Array(await r.arrayBuffer());
+  },
   // Paso 1: descarga el firmware y reinicia la placa en el bootloader serie
   async start() {
     if (!('serial' in navigator)) return alert(T('Necesitas Chrome o Edge en escritorio (Web Serial).'));
@@ -842,8 +971,8 @@ const updater = {
       return;
     try {
       this.setMsg(0, T('Descargando firmware…'));
-      const [bin, dat] = await Promise.all([b.bin, b.dat].map(async (f) =>
-        new Uint8Array(await (await fetch(fwBase + f, { cache: 'no-store' })).arrayBuffer())));
+      const [bin, dat] = await Promise.all([this.get(b.bin), this.get(b.dat)]);
+      if (!NrfDfu.check(bin, dat)) throw new Error(T('el firmware descargado está incompleto; no se ha tocado la placa. Prueba otra vez'));
       this.firmware = { bin, dat };
       if (clean) {
         backup.save(app.config, app.hello?.board);
@@ -908,7 +1037,7 @@ const backup = {
       if (confirm(T('¿Descartar esa copia? (El .json descargado sigue en tu ordenador.)'))) this.clear();
       return;
     }
-    await app.cmd({ cmd: 'set', config: b.config });
+    if (!(await app.saveCfg(b.config))) return;  // la copia se queda: se ofrecerá otra vez
     this.clear();
     $('#btnRestore').hidden = true;
     toast(T('Ajustes restaurados'));
@@ -931,21 +1060,38 @@ if (MOVIL) {
   $('#btnBle').classList.add('primary');
   $('#btnWifi').after($('#btnSerial'));
 }
-// WiFi: IP (o nombre .local) y clave de la API; se recuerdan en este navegador
-const WIFI_KEY = 'chirp.wifi';
+// WiFi: la última IP (o nombre .local) y la clave de cada equipo; se recuerdan en este navegador
+const wifiMem = {
+  KEY: 'chirp.wifi',
+  id: (h) => String(h || '').trim().toLowerCase().replace(/^\w+:\/\//, '').replace(/\/.*$/, '').replace(/:81$/, ''),
+  load() {
+    let w = {};
+    try { w = JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch {}
+    const keys = Object.assign(Object.create(null), w.keys);
+    if (w.key && w.host) keys[this.id(w.host)] ??= w.key;  // antes se guardaba una sola
+    return { host: w.host || '', keys };
+  },
+  get(h) { return this.load().keys[this.id(h)] || ''; },
+  set(h, key, last) {
+    const w = this.load();
+    if (key) w.keys[this.id(h)] = key; else delete w.keys[this.id(h)];
+    if (last) w.host = h;
+    try { localStorage.setItem(this.KEY, JSON.stringify(w)); } catch {}
+  },
+};
 $('#btnWifi').onclick = () => {
-  let w = {};
-  try { w = JSON.parse(localStorage.getItem(WIFI_KEY)) || {}; } catch {}
-  $('#wifiHost').value = w.host || '';
-  $('#wifiKey').value = w.key || '';
+  const { host } = wifiMem.load();
+  $('#wifiHost').value = host;
+  $('#wifiKey').value = wifiMem.get(host);
   $('#wifiDlg').showModal();
 };
+$('#wifiHost').onchange = (e) => ($('#wifiKey').value = wifiMem.get(e.target.value));
 $('#wifiCancel').onclick = () => $('#wifiDlg').close();
 $('#wifiForm').onsubmit = (e) => {
   e.preventDefault();
-  const host = $('#wifiHost').value.trim(), key = $('#wifiKey').value;
+  const host = $('#wifiHost').value.trim(), key = $('#wifiKey').value.trim();
   if (!host) return;
-  try { localStorage.setItem(WIFI_KEY, JSON.stringify({ host, key })); } catch {}
+  wifiMem.set(host, key, true);
   $('#wifiDlg').close();
   app.connect('wifi', host, key);
 };
@@ -966,7 +1112,7 @@ $('#btnExport').onclick = () => {
 };
 $('#importFile').onchange = async (e) => {
   const f = e.target.files[0];
-  if (f) form.fill(JSON.parse(await f.text()));
+  if (f) try { form.fill(JSON.parse(await f.text())); } catch { alert(T('Ese fichero no es una configuración de Chirptenna.')); }
 };
 $('#msgForm').onsubmit = (e) => {
   e.preventDefault();

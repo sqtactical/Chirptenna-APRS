@@ -14,7 +14,7 @@ const out = join(here, 'www');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'img'), { recursive: true });
-for (const f of ['index.html', 'ayuda.html', 'help.html', 'app.css', 'idiomas.js', 'aprs.js', 'main.js']) cpSync(join(src, f), join(out, f));
+for (const f of ['index.html', 'ayuda.html', 'help.html', 'app.css', 'idiomas.js', 'aprs.js', 'admin.js', 'main.js']) cpSync(join(src, f), join(out, f));
 cpSync(join(src, '..', 'i18n.js'), join(out, 'i18n.js'));
 for (const f of ['icono-192.png', 'icono-512.png', 'favicon-32.png']) cpSync(join(img, f), join(out, 'img', f));
 cpSync(join(here, 'node_modules', 'leaflet', 'dist'), join(out, 'vendor', 'leaflet'), { recursive: true });

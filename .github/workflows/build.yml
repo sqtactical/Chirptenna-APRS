@@ -7,10 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Solo lectura. Cada trabajo que publica pide lo suyo
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 jobs:
   boards:
@@ -18,9 +17,27 @@ jobs:
     outputs:
       list: ${{ steps.b.outputs.list }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      - name: La etiqueta es la versión del firmware
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
+          [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta es $GITHUB_REF_NAME y platformio.ini dice v$V"; exit 1; }
       - id: b
         run: echo "list=$(jq -c '[.[].name]' tools/boards.json)" >> "$GITHUB_OUTPUT"
+
+  # Lo que se puede probar sin placa: firma y sesión, claves, Bluetooth, APRS y la app. Sin esto no se publica
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      # La estable aún no trae estas pruebas (llegan con la 0.3.0)
+      - if: hashFiles('tools/prueba_admin.py') != ''
+        run: python3 tools/prueba_admin.py
+      - run: shopt -s nullglob; for t in tools/prueba_*.js; do echo "== $t"; node "$t" || exit 1; done
+      - run: for f in docs/*.js docs/idiomas/*.js docs/app/*.js; do node --check "$f" || exit 1; done
 
   build:
     needs: boards
@@ -35,15 +52,16 @@ jobs:
       PLATFORMIO_BUILD_FLAGS: ${{ matrix.lang == 'en' && '-DCHIRP_LANG_EN' || '' }}
       FW: chirptenna-aprs-${{ matrix.board }}${{ matrix.lang == 'en' && '-en' || '' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with: { python-version: "3.12" }
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
         with:
           path: ~/.platformio
           key: pio-${{ hashFiles('platformio.ini') }}
       - name: Instalar PlatformIO
-        run: pip install -U platformio intelhex  # intelhex: bootloader de ESP32
+        run: pip install platformio==6.2.0 intelhex==2.3.0  # intelhex: bootloader de ESP32
       - name: Descargar variantes de Meshtastic
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: python tools/fetch_meshtastic_variant.py --all --only ${{ matrix.board }}
@@ -72,20 +90,21 @@ jobs:
                   if n.endswith(ext):
                       open(sys.argv[2] + ext, "wb").write(z.read(n))
           EOF
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: fw-${{ matrix.board }}-${{ matrix.lang }}
           path: out/*
 
   # En cada versión (tag v*, sin contar las betas), copia los .uf2 a firmware/ en main, para tenerlos también en el repo
   firmware-repo:
-    needs: build
+    needs: [build, pruebas]
+    permissions: { contents: write }
     if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with: { ref: main }
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with: { path: fw, merge-multiple: true }
       - name: Actualizar firmware/ y subirlo a main
         run: |
@@ -101,7 +120,8 @@ jobs:
 
   # La web se publica desde main (el entorno github-pages no deja desplegar desde tags)
   pages:
-    needs: build
+    needs: [build, pruebas]
+    permissions: { contents: read, pages: write, id-token: write }
     if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     # Un despliegue cada vez: si llegan dos pushes seguidos, el segundo espera al primero
@@ -110,8 +130,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with: { path: fw, pattern: fw-*, merge-multiple: true }
       - name: Montar web + manifest
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
@@ -124,16 +145,16 @@ jobs:
           cp manual/manual-esp32-en.pdf docs/manual-esp32-en.pdf
           VERSION=$(grep -oP 'CHIRP_FW_VERSION=\\"\K[^\\]+' platformio.ini)
           python3 tools/web_firmware.py docs/firmware "$VERSION"  # y la última beta, si es más nueva
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6
       # Un nombre por intento: al relanzar el job no se juntan dos «github-pages» en la misma ejecución
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5
         with: { path: docs, name: "github-pages-${{ github.run_attempt }}" }
       # La API de artefactos tarda unos segundos en ver el paquete recién subido: se espera y, si
       # aun así falla, se reintenta una vez
       - name: Esperar a que GitHub registre el paquete
         run: sleep 15
       - id: deploy1
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5
         continue-on-error: true
         with: { artifact_name: "github-pages-${{ github.run_attempt }}" }
       - name: Reintento (espera 30 s)
@@ -141,19 +162,28 @@ jobs:
         run: sleep 30
       - id: deploy2
         if: steps.deploy1.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5
         with: { artifact_name: "github-pages-${{ github.run_attempt }}" }
 
   release:
-    needs: build
+    needs: [build, pruebas]
+    permissions: { contents: write, id-token: write, attestations: write }
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with: { path: docs/firmware, pattern: fw-*, merge-multiple: true }
+      # Se comprueba con: gh attestation verify <fichero> -R sqtactical/Chirptenna-APRS
+      - name: Registro de procedencia
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4
+        with:
+          subject-path: |
+            docs/firmware/*.uf2
+            docs/firmware/*.factory.bin
       - name: Publicar release (con guion, p. ej. v0.1.1-beta.1, sale como pre-release)
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true

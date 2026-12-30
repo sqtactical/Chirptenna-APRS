@@ -103,7 +103,7 @@
       case 'digi.telem':
         return el.checked ? { id: 'telem', img: 'portatil', texto: T('Con telemetría verás desde casa la batería y el tráfico del digi en las gráficas de aprs.fi. Son 1 paquete cada intervalo y 4 más de vez en cuando.') } : null;
       case 'battery.lowCut':
-        return el.checked ? { id: 'lowcut', img: 'cara-consejo', texto: T('Para una LiPo con placa solar van bien 3,2 V para cortar y 3,4 V para volver: así no se enciende y apaga cada vez que pasa una nube.') } : null;
+        return el.checked ? { id: 'lowcut', img: 'cara-consejo', texto: T('Para una LiPo con placa solar van bien 3,4 V para cortar y 3,6 V para volver: así no se enciende y apaga cada vez que pasa una nube.') } : null;
       case 'gps.mode':
         return +el.value === 0 && modo() !== 'digi' ? { id: 'gps-off', img: 'cara-aviso', texto: T('Sin GPS el tracker no sabe dónde estás y no enviará posición.') } : null;
       case 'advanced':

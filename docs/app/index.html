@@ -5,6 +5,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Lo que llega por radio no puede ejecutar nada: solo scripts de la app (y el mapa, con su huella) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Chirptenna APRS</title>
 <meta name="description" content="App de Chirptenna APRS: chat, mapa, estaciones oídas y configuración por Bluetooth.">
 <meta name="theme-color" content="#14163a">
@@ -81,9 +83,12 @@
       <div class="sheethead"><div id="sheetAvatar"></div><div class="who"><b id="sheetCall"></b><span id="sheetSub"></span></div><div id="sheetHow"></div></div>
       <p class="sheetnote" id="sheetNote"></p>
       <div class="tiles four" id="sheetTiles"></div>
-      <div class="row-btns">
-        <button class="btn grow" id="sheetMsg">Mensaje</button>
-        <button class="btn ghost grow" id="sheetRaw">Paquetes</button>
+      <button class="btn" id="sheetAdm" hidden>Administrar</button>
+      <div class="sheetbtns">
+        <button class="btn" id="sheetMsg">Mensaje</button>
+        <button class="btn ghost" id="sheetAsk" hidden>Pedir estado</button>
+        <button class="btn ghost" id="sheetTele" hidden>Gráficas</button>
+        <button class="btn ghost" id="sheetRaw">Paquetes</button>
       </div>
     </div>
   </section>
@@ -162,7 +167,7 @@
           <option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1</option>
           <option value="">(ninguno)</option>
         </select></label>
-        <label>Intervalo fijo (s)<input type="number" name="interval" min="30" max="3600"></label>
+        <label>Intervalo fijo (s)<input type="number" name="interval" min="60" max="3600"></label>
       </div>
       <div class="field"><span class="between">Potencia<b id="pwrOut"></b></span><input type="range" name="power" min="-9" max="22" aria-label="Potencia"></div>
       <label class="switch"><span><span>SmartBeaconing</span><small>Baliza según velocidad y giros</small></span><input type="checkbox" name="smart" role="switch"></label>
@@ -172,6 +177,11 @@
         <a class="btn ghost" id="btnMore" href="../" target="_blank" rel="noopener">Más ajustes</a>
       </div>
     </form>
+    <div class="card">
+      <h2>Seguridad</h2>
+      <p class="muted" id="secLine"></p>
+      <button class="btn ghost" id="btnSec">PIN, claves y administración por radio</button>
+    </div>
     <div class="card">
       <h2>Conexión</h2>
       <div class="seg two" id="viaSeg" role="radiogroup" aria-label="Conectar por">
@@ -185,7 +195,7 @@
         </div>
         <div class="grid2">
           <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
-          <label id="keyLbl">Clave de la API<input id="wifiKey" type="password" placeholder="(si tiene)" autocomplete="off"></label>
+          <label id="keyLbl">Clave de la WiFi<input id="wifiKey" type="password" placeholder="" autocomplete="off"></label>
         </div>
         <div class="grid2" id="tcpLbl" hidden>
           <label>Puerto<input id="tcpPort" type="number" min="1" max="65535" inputmode="numeric"></label>
@@ -250,6 +260,16 @@
       <p class="muted small" id="appVer"></p>
     </div>
   </section>
+
+  <!-- ============================== páginas encima de las pestañas (admin.js) -->
+  <section id="page" class="page" hidden>
+    <div class="chathead">
+      <button class="iconbtn" id="pageBack" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b id="pageTitle"></b><span id="pageSub"></span></div>
+      <div id="pageRight"></div>
+    </div>
+    <div class="pagebody" id="pageBody"></div>
+  </section>
 </main>
 
 <nav class="tabs" id="tabs">
@@ -286,6 +306,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="aprs.js"></script>
+<script src="admin.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

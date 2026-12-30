@@ -66,6 +66,9 @@
   <a href="#mensajes">Mensajes y acuses</a>
   <a href="#general">El canal General</a>
   <a href="#sos">Cuando llega un SOS</a>
+  <a href="#seguridad">PIN y claves</a>
+  <a href="#administrar">Administrar por radio</a>
+  <a href="#graficas">Gráficas</a>
   <a href="#otros">Otros firmwares</a>
   <a href="#permisos">Permisos y batería</a>
   <a href="#problemas">Problemas frecuentes</a>
@@ -89,13 +92,14 @@
 <h2 id="conectar">Conectar</h2>
 <h3>Por Bluetooth</h3>
 <p>Pulsa <span class="ui">Conectar</span> (arriba a la derecha) y elige el equipo: <em>EA1ABC-7 Chirptenna</em> (tu indicativo), <em>Chirptenna APRS-XXXX</em> con el firmware 0.2.7 o anterior, o el nombre que tenga tu tracker. Desde entonces se conecta sola al abrir la app y vuelve a conectar si se corta (<span class="ui">Config → App → Reconectar si se corta</span>). Con Chirptenna no hace falta tener marcado el TNC KISS por Bluetooth.</p>
+<p>Desde el firmware 0.3.0, la primera vez el móvil pide un <b>PIN</b>: de fábrica es <code>123456</code>. Si el equipo enseña un código en la pantalla, escribe ese. Solo acepta móviles nuevos durante 3 minutos después de encenderlo o de pulsar su botón. Lo mismo vale para aprs.fi, PocketPacket y las demás apps.</p>
 <p>Mientras está conectada, Android enseña un <b>aviso fijo</b> «Chirptenna APRS» con el botón <em>Desconectar</em>: es lo que la mantiene escuchando con la pantalla apagada. El botón Atrás del móvil no la cierra, solo la manda al fondo. Para dejar de escuchar, desconecta.</p>
 
 <h3>Por WiFi</h3>
 <p>En <span class="ui">Config → Conexión → WiFi</span> hay dos maneras:</p>
 <table>
   <tr><th>Opción</th><th>Para qué</th></tr>
-  <tr><td>Chirptenna (ESP32)</td><td>Placas ESP32 con Chirptenna. El equipo y el móvil en la misma red y, en la web del equipo, <em>API HTTP</em> marcada. Pon la IP del equipo (si antes conectas por Bluetooth, la app la recoge sola) y la clave de la API, si tiene. Es lo mismo que por Bluetooth.</td></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>Placas ESP32 con Chirptenna. El equipo y el móvil en la misma red y, en la web del equipo, <em>API HTTP</em> marcada. Pon la IP del equipo (si antes conectas por Bluetooth, la app la recoge sola) y su clave. Desde el firmware 0.3.0 la crea cada equipo: conéctate antes por Bluetooth y la app la apunta sola. Es lo mismo que por Bluetooth, menos el PIN y las claves, que solo se pueden mirar, y la administración de otros nodos, que por WiFi no funciona.</td></tr>
   <tr><td>TNC por TCP</td><td>Cualquier equipo con TNC KISS o TNC2 por la red: los iGates de CA2RXU y de APRS LoRa+, el tracker APRS LoRa+ o el KISS por TCP de Chirptenna en ESP32. Pon la IP, el puerto (8001 en los iGates) y el formato (KISS o TNC2, el mismo que en el equipo). Mira <a href="#otros">Otros firmwares</a>.</td></tr>
 </table>
 <div class="box tip"><b>Pon la IP, no el nombre</b>Android no suele resolver los nombres <code>.local</code> (como <code>igate-EA1ABC.local</code>). La IP sale en la pantalla o en la web del equipo, o en la lista de dispositivos del router. Si el equipo está en modo punto de acceso (sin red de casa), suele ser <code>192.168.4.1</code> y el móvil tiene que estar conectado a su WiFi.</div>
@@ -106,7 +110,7 @@
 <table>
   <tr><th>Pestaña</th><th>Qué hay</th></tr>
   <tr><td>Chat</td><td>Las conversaciones con cada indicativo y el canal <em>General</em>. Escribe un indicativo arriba para empezar una nueva. Debajo de cada conversación, respuestas rápidas (las del equipo, si las tiene).</td></tr>
-  <tr><td>Mapa</td><td>Las estaciones con su icono, el recorrido de las que se mueven (<em>Colas</em>) y el filtro <em>Solo móviles</em>. Al tocar una, su ficha: distancia, rumbo, señal, por dónde llegó y botón para escribirle. Los mapas necesitan internet; lo demás funciona sin él.</td></tr>
+  <tr><td>Mapa</td><td>Las estaciones con su icono, el recorrido de las que se mueven (<em>Colas</em>) y el filtro <em>Solo móviles</em>. Al tocar una, su ficha: distancia, rumbo, señal, por dónde llegó y botones para escribirle, pedirle el estado, ver sus gráficas y, si es un nodo tuyo, administrarlo. Los mapas necesitan internet; lo demás funciona sin él.</td></tr>
   <tr><td>Oídos</td><td>Todas las estaciones oídas, ordenadas por último oído, distancia, señal o indicativo. Abajo a la derecha, cómo te llega cada una:
       <br>· <b>Directa:</b> barras de señal con el RSSI y el SNR. El color dice cuánto le sobra para poder decodificarla: buena, regular, floja o al límite. Si el equipo no da la señal, pone <em>Directo</em>.
       <br>· <b>Por digis:</b> un punto por cada salto y el WIDE gastado: <em>W1-1</em>, <em>W2-1</em> (un salto de WIDE2), <em>W2-2</em> (dos)… Si el camino no deja claro cuál fue, solo el número de saltos. No sale el RSSI porque sería el del último digi.
@@ -114,14 +118,14 @@
       <br>Si en el mismo minuto llega directa y repetida, cuenta como directa.
       <br>El <b>digi que te repite algo</b> sale además con su propia fila, como directo: la señal es la suya. Pone <em>repite a…</em> y, entre paréntesis, cuántas veces. No aparece si no pone su indicativo en la ruta.</td></tr>
   <tr><td>Raw</td><td>Los paquetes tal cual, con filtros y pausa. <span class="chip rx">RX</span> lo recibido, en azul, con la señal (dBm y SNR); <span class="chip tx">TX</span> lo transmitido, en dorado, con quién lo mandó: el equipo, un mensaje tuyo, la app… <em>Registro</em> enseña los avisos de la app y del equipo.</td></tr>
-  <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), la conexión y los ajustes de la app: avisos, sirena, reconexión, idioma, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
+  <tr><td>Config</td><td>El estado del equipo (batería, GPS, canal, paquetes…), <span class="ui">Baliza ahora</span>, la configuración rápida (indicativo, modo, comentario, símbolo, frecuencia, path, potencia…), el PIN y las claves, la conexión y los ajustes de la app: avisos, sirena, reconexión, idioma, exportar o borrar datos y esta guía. <em>Más ajustes</em> abre la web de configuración del equipo.</td></tr>
 </table>
 
 <!-- ======================================================== -->
 <h2 id="baliza">Baliza ahora</h2>
 <p>El botón <span class="ui">Baliza</span> de la cabecera manda tu posición en ese momento, desde cualquier pestaña. Al pulsarlo pone <em>Enviando…</em> y, cuando el equipo confirma que la ha transmitido, <em>Enviada</em>. Si no sale, la app dice por qué. Hace lo mismo que el botón grande de <span class="ui">Config</span>.</p>
 <ul>
-  <li><b>Dorado:</b> listo para enviar.</li>
+  <li><b>Dorado:</b> listo para enviar. <b>Verde:</b> enviada.</li>
   <li><b>Gris y apagado:</b> sin conectar.</li>
   <li><b>Con otros firmwares</b> (CA2RXU, APRS LoRa+) la baliza la monta la app: tu indicativo, la posición del GPS del equipo (si la manda por NMEA) o la del móvil en ese momento (puede tardar unos segundos; si no la consigue, no manda la baliza y lo dice), y el símbolo, el comentario y el path de <span class="ui">Config → Conexión</span>. El equipo solo la transmite, y la app dice qué posición ha usado. Si el móvil no va con el equipo, elige <span class="ui">Posición de la baliza → Solo la del equipo</span>: si no, la baliza pondría el equipo donde estés tú. Si en un iGate usas su mismo indicativo, activa <em>Accept own frames</em> (<em>Aceptar mis propios paquetes</em>). Por TCP la app solo sabe que el equipo ha recibido la baliza: un iGate con la transmisión LoRa apagada, o sin esa opción, la descarta sin avisar.</li>
   <li><b>Automática</b>, también con otros firmwares: en <span class="ui">Config → Conexión → Baliza automática</span> (viene apagada). <em>Al moverse</em> manda una cada 2 minutos a 90 km/h, cada 10 a pie, antes si giras y cada 30 minutos si estás parado; o elige un intervalo fijo. Sirve para que el móvil haga de GPS de un equipo que no lo tiene. Sigue con la pantalla apagada mientras la app está conectada, y gasta más batería. Sin una posición buena (200 m o mejor) no manda nada. No la uses si el equipo ya manda sus balizas con el mismo indicativo.</li>
@@ -132,7 +136,7 @@
 <p>En APRS los mensajes van de un indicativo a otro y llevan un número al final (<code>:EA1ABC-7 :Hola{12</code>). Quien lo recibe contesta con un <b>acuse</b> con el mismo número (<code>:EA5JSQ-7 :ack12</code>). Es parte del estándar APRS, no de Chirptenna: contestan también APRSdroid, los trackers de CA2RXU y APRS LoRa+, los Yaesu y Kenwood…</p>
 <table>
   <tr><th>Estado</th><th>Qué quiere decir</th></tr>
-  <tr><td>enviado</td><td>Ha salido al aire. El equipo lo repite a los 30, 60 y 120 segundos hasta que llega el acuse.</td></tr>
+  <tr><td>enviado</td><td>Ha salido al aire. Si no llega el acuse, el equipo lo repite hasta tres veces más, esperando 45 segundos, minuto y medio y 3 minutos.</td></tr>
   <tr><td>✓✓ recibido</td><td>Tu equipo ha oído el acuse del destinatario: su equipo lo ha recibido.</td></tr>
   <tr><td>✖ sin acuse</td><td>Tras los reintentos y unos minutos de espera (9 en total) no ha llegado acuse. Puede que no le haya llegado, que su acuse no te llegue a ti o que su equipo no tenga mensajería (algunos trackers solo balizan).</td></tr>
   <tr><td>rechazado</td><td>Lo ha recibido, pero su equipo no lo acepta (<code>rej</code>).</td></tr>
@@ -152,6 +156,38 @@
 <p>Después, una <b>franja roja</b> bajo la cabecera lo recuerda durante 30 minutos, la estación parpadea en rojo en el mapa y lleva la etiqueta SOS en Oídos. Si se sigue oyendo 10 minutos después de darlo por visto, vuelve a avisar.</p>
 <div class="box tip"><b>Que suene siempre</b>En los ajustes de notificaciones de Android, deja que el canal <em>SOS recibidos</em> suene también en <em>No molestar</em>. La sirena se puede quitar en <span class="ui">Config → App</span>; el aviso, no.</div>
 <div class="box danger"><b>Es una ayuda, no un sistema de emergencias</b>La app solo avisa mientras está conectada al equipo. Si se corta la conexión o Android la cierra, no suena. El aviso que cuenta es el del propio equipo. Emergencia de verdad: <b>112</b>.</div>
+
+<!-- ======================================================== -->
+<h2 id="seguridad">PIN y claves</h2>
+<p>En <span class="ui">Config → Seguridad</span>, con un Chirptenna 0.3.0 o posterior.</p>
+<ul>
+  <li><b>Cambia el PIN de fábrica</b>: con él, cualquiera que esté cerca puede entrar en tu equipo. Hasta que lo cambies, por Bluetooth no deja hacer nada más. Los móviles ya emparejados siguen valiendo.</li>
+  <li><b>Código en pantalla</b>, si el equipo tiene: enseña uno distinto cada vez. Es lo más seguro.</li>
+  <li>Si <b>olvidas el PIN</b>, conecta el equipo por USB a la <a href="../">web</a> y pon otro.</li>
+  <li><b>Clave de la WiFi</b> (ESP32): la crea cada equipo y sale en esta misma pantalla. No es el PIN.</li>
+  <li><b>Claves</b>: cada equipo tiene una pública, que se puede enseñar, y una privada, que no sale de él. La <em>huella</em> son 12 letras para comparar claves a simple vista.</li>
+</ul>
+
+<!-- ======================================================== -->
+<h2 id="administrar">Administrar por radio</h2>
+<p>Tu equipo puede mandar órdenes a otro tuyo que esté lejos, como un digi en un monte. Van <b>en claro y firmadas</b>: cualquiera puede leerlas, pero solo tu equipo puede darlas. Hace falta que los dos tengan el firmware 0.3.0.</p>
+<h3>Prepararlo, una vez</h3>
+<ol>
+  <li>Conecta la app a <b>tu equipo</b>. La app apunta su clave.</li>
+  <li>Conecta la app al <b>nodo</b>, cambia su PIN, enciende <em>Permitir la administración por radio</em> y añade tu equipo como administrador. Compara la huella.</li>
+  <li>Vuelve a <b>tu equipo</b> y añade el nodo.</li>
+</ol>
+<p>Apunta dos administradores en cada nodo: si pierdes un equipo, no te quedas fuera.</p>
+<h3>Usarlo</h3>
+<p>Toca el nodo en el mapa y pulsa <span class="ui">Administrar</span>, o entra por <span class="ui">Config → Seguridad → Claves</span>. Abre la sesión y manda órdenes de una en una; cada respuesta tarda unos segundos. Se cierra sola a los 3 minutos sin usarla.</p>
+<p>Lo que podría dejar al nodo sin contestar (potencia, modo, repetidor, radio…) queda <b>a prueba</b>: si no pulsas <span class="ui">Confirmar el cambio</span>, el nodo vuelve solo a como estaba. Al cambiar la radio, tu equipo va detrás de él y vuelve después a la suya.</p>
+<p>Por radio no se pueden cambiar las claves, el PIN, el indicativo, la contraseña WiFi ni el firmware.</p>
+<h3>Preguntar sin sesión</h3>
+<p><em>Estado</em>, <em>Oídas</em> y <em>Ping</em> se pueden preguntar a cualquier estación que los entienda, sin claves y sin abrir nada. La respuesta sale también en el chat. Entre dos preguntas iguales hay que esperar 30 segundos.</p>
+
+<!-- ======================================================== -->
+<h2 id="graficas">Gráficas</h2>
+<p>La app guarda 7 días de la telemetría que oye de cualquier estación y de las respuestas a <span class="ui">Pedir estado</span>. En la ficha de la estación, <span class="ui">Gráficas</span>. Pasa el dedo por una para ver los valores de ese momento; <span class="ui">Ver los datos</span> los pone en una tabla. Los cortes son ratos en los que no se oyó nada.</p>
 
 <!-- ======================================================== -->
 <h2 id="otros">Otros firmwares (CA2RXU, APRS LoRa+…)</h2>
@@ -196,6 +232,12 @@
 <details><summary>No aparece el equipo al buscar por Bluetooth</summary>
   <p>Comprueba que el Bluetooth del equipo está activado y en modo <b>BLE</b> (no clásico), que no está conectado a otro móvil o a la web, y que la app tiene el permiso de dispositivos cercanos. Acércate y vuelve a buscar.</p>
   <p>Si usas la app <b>desde el navegador</b>: en Android tiene que ser Chrome, con el Bluetooth y la ubicación encendidos y sus permisos concedidos. En iPhone y iPad ni Safari ni Chrome pueden; usa <b>Bluefy</b>, gratis en la App Store.</p></details>
+<details><summary>No se empareja, o deja de conectar después de actualizar</summary>
+  <ul>
+    <li><b>El PIN:</b> de fábrica es 123456. Tras tres fallos hay que pulsar el botón del equipo.</li>
+    <li><b>El tiempo:</b> solo acepta móviles nuevos durante 3 minutos después de encenderlo o de pulsar su botón.</li>
+    <li><b>Un emparejamiento antiguo:</b> en los ajustes de Bluetooth del móvil, olvida el equipo y conéctalo otra vez. Pasa al pasar a la 0.3.0 y, en las placas ESP32, cada vez que se actualizan desde la web.</li>
+  </ul></details>
 <details><summary>«Baliza no enviada»</summary>
   <p>El aviso dice el motivo. Los más normales con Chirptenna:</p>
   <ul>
