@@ -154,7 +154,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.2.8};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {Manual de usuario · firmware 0.3.0};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -431,6 +431,30 @@ como está: los valores de fábrica funcionan.
 quema el amplificador. La casilla «el módulo lleva amplificador» viene marcada de fábrica y lo
 limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ejemplo E28-2G4M12S).
 \end{peligro}
+
+\subsection{PIN, claves y administración por radio}
+\label{sec:seguridad}
+\textbf{El PIN.} La primera vez que conectas un móvil o un ordenador por Bluetooth pide un PIN. De fábrica es
+\textbf{123456}: cámbialo en la web o en la app, porque con él cualquiera que esté cerca puede entrar en tu equipo.
+Vale también para aprs.fi y las demás apps. El equipo solo acepta móviles nuevos durante \textbf{3 minutos} después de
+encenderlo o de pulsar su botón, y tras tres fallos hay que pulsarlo otra vez. Con pantalla puedes elegir que enseñe
+un código distinto cada vez. Si olvidas el PIN, pon otro por USB.
+
+\begin{nota}
+Al pasar a la 0.3.0, los móviles que ya usabas pueden no conectar: en los ajustes de Bluetooth del móvil, olvida el
+equipo y conéctalo de nuevo.
+\end{nota}
+
+\textbf{Administrar por radio.} Desde la app, tu equipo puede consultar y ajustar otro que esté lejos: baliza,
+potencia, modo, repetidor, lista negra, frecuencia… Las órdenes van en claro y firmadas: cualquiera puede leerlas,
+pero solo los equipos que hayas apuntado pueden darlas. Viene \textbf{apagado}. Para usarlo, cambia el PIN del nodo,
+enciéndelo y añade en cada equipo la clave del otro, por USB o Bluetooth. Apunta siempre dos administradores.
+
+Lo que podría dejar al nodo sin contestar queda \textbf{a prueba} 10 minutos (5 si es la radio): si no lo confirmas,
+vuelve solo a como estaba. Por radio no se cambian las claves, el PIN, el indicativo ni el firmware.
+
+\textbf{Preguntas.} Cualquiera puede mandarle un mensaje con \texttt{?APRSS} (estado), \texttt{?APRSD} (a quién oye en
+directo) o \texttt{?PING?} (cómo le ha llegado), y el equipo contesta. No cambian nada, y se pueden apagar en la web.
 
 \subsection{Bluetooth, batería y mensajes}
 \label{sec:web-mensajes}
@@ -1371,7 +1395,9 @@ Versión & Fecha & Cambios \\ \midrule
 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apaga GPS y sensores, y con el
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte de
   corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El nombre Bluetooth lleva el indicativo.
-  Si está entrando un paquete, espera a que acabe antes de transmitir. \\ \bottomrule
+  Si está entrando un paquete, espera a que acabe antes de transmitir. \\
+0.3.0 & diciembre 2026 & PIN para el Bluetooth. Administración de un nodo por radio con órdenes firmadas, desde la
+  app. Preguntas de estado, oídas y ping por radio. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

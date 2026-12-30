@@ -66,6 +66,9 @@
   <a href="#mensajes">Messages and acks</a>
   <a href="#general">The General channel</a>
   <a href="#sos">When an SOS arrives</a>
+  <a href="#seguridad">PIN and keys</a>
+  <a href="#administrar">Radio administration</a>
+  <a href="#graficas">Charts</a>
   <a href="#otros">Other firmwares</a>
   <a href="#permisos">Permissions and battery</a>
   <a href="#problemas">Troubleshooting</a>
@@ -90,11 +93,13 @@
 <p>Tap <span class="ui">Connect</span> (top right) and choose the device: <em>EA1ABC-7 Chirptenna</em> (your callsign), <em>Chirptenna APRS-XXXX</em> with firmware 0.2.7 or earlier, or whatever your tracker is called. From then on it connects by itself when you open the app, and reconnects if the link drops (<span class="ui">Config → App → Reconnect if it drops</span>). With Chirptenna you do not need the KISS TNC over Bluetooth to be on.</p>
 <p>While connected, Android shows a <b>permanent notification</b>, “Chirptenna APRS”, with a <em>Disconnect</em> button: it is what keeps the app listening with the screen off. The phone's Back button does not close the app, it only sends it to the background. To stop listening, disconnect.</p>
 
+<p>From firmware 0.3.0 on, the phone asks for a <b>PIN</b> the first time: the factory one is <code>123456</code>. If the device shows a code on its screen, type that one. It only accepts new phones for 3 minutes after turning it on or pressing its button. The same goes for aprs.fi, PocketPacket and other apps.</p>
+
 <h3>Over WiFi</h3>
 <p>There are two ways in <span class="ui">Config → Connection → WiFi</span>:</p>
 <table>
   <tr><th>Option</th><th>What for</th></tr>
-  <tr><td>Chirptenna (ESP32)</td><td>ESP32 boards running Chirptenna. The device and the phone on the same network and, on the device's web page, <em>HTTP API</em> ticked. Enter the device's IP (if you connect over Bluetooth first, the app picks it up by itself) and the API key, if it has one. It works just like Bluetooth.</td></tr>
+  <tr><td>Chirptenna (ESP32)</td><td>ESP32 boards running Chirptenna. The device and the phone on the same network and, on the device's web page, <em>HTTP API</em> ticked. Enter the device's IP (if you connect over Bluetooth first, the app picks it up by itself) and the API key or, if you have not set one, the device PIN (firmware 0.3.0). It works just like Bluetooth, except for the PIN and keys, which can only be viewed over WiFi.</td></tr>
   <tr><td>TNC over TCP</td><td>Any device with a KISS or TNC2 TNC on the network: CA2RXU and APRS LoRa+ iGates, the APRS LoRa+ tracker or Chirptenna's KISS over TCP on ESP32. Enter the IP, the port (8001 on iGates) and the format (KISS or TNC2, the same as on the device). See <a href="#otros">Other firmwares</a>.</td></tr>
 </table>
 <div class="box tip"><b>Enter the IP, not the name</b>Android usually does not resolve <code>.local</code> names (such as <code>igate-EA1ABC.local</code>). The IP is shown on the device's screen or web page, or in your router's device list. If the device is in access point mode (no home network), it is usually <code>192.168.4.1</code> and the phone must be connected to its WiFi.</div>
@@ -105,7 +110,7 @@
 <table>
   <tr><th>Tab</th><th>What it has</th></tr>
   <tr><td>Chat</td><td>Conversations with each callsign and the <em>General</em> channel. Type a callsign at the top to start a new one. Below each conversation there are quick replies (the device's own, if it has them).</td></tr>
-  <tr><td>Map</td><td>Stations with their icon, the path of those that move (<em>Trails</em>) and the <em>Moving only</em> filter. Tap one for its details: distance, bearing, signal, how it arrived and a button to write to it. Maps need internet; everything else works without it.</td></tr>
+  <tr><td>Map</td><td>Stations with their icon, the path of those that move (<em>Trails</em>) and the <em>Moving only</em> filter. Tap one for its details: distance, bearing, signal, how it arrived and buttons to write to it, ask its status, see its charts and, if it is your node, manage it. Maps need internet; everything else works without it.</td></tr>
   <tr><td>Heard</td><td>Every station heard, sorted by last heard, distance, signal or callsign. At the bottom right, how each one reaches you:
       <br>· <b>Direct:</b> signal bars with RSSI and SNR. The colour shows how much margin is left to decode it: good, fair, weak or marginal. If the device does not report the signal, it says <em>Direct</em>.
       <br>· <b>Through digis:</b> one dot per hop and the WIDE used: <em>W1-1</em>, <em>W2-1</em> (one WIDE2 hop), <em>W2-2</em> (two)… If the path does not make clear which one it was, only the number of hops. RSSI is not shown because it would be the last digi's.
@@ -113,7 +118,7 @@
       <br>If it arrives both direct and repeated within a minute, it counts as direct.
       <br>The <b>digi that repeats something to you</b> also gets its own row, as direct: the signal is its own. It says <em>repeats…</em> and, in brackets, how many times. It does not show up if it does not put its callsign in the path.</td></tr>
   <tr><td>Raw</td><td>The packets as they are, with filters and pause. <span class="chip rx">RX</span> is what was received, in blue, with the signal (dBm and SNR); <span class="chip tx">TX</span> is what was transmitted, in gold, with who sent it: the device, a message of yours, the app… <em>Log</em> shows notices from the app and the device.</td></tr>
-  <tr><td>Config</td><td>The device's status (battery, GPS, channel, packets…), <span class="ui">Beacon now</span>, the quick settings (callsign, mode, comment, symbol, frequency, path, power…), the connection and the app's own settings: notifications, siren, reconnection, language, exporting or deleting data, and this guide. <em>More settings</em> opens the device's configuration web page.</td></tr>
+  <tr><td>Config</td><td>The device's status (battery, GPS, channel, packets…), <span class="ui">Beacon now</span>, the quick settings (callsign, mode, comment, symbol, frequency, path, power…), the PIN and keys, the connection and the app's own settings: notifications, siren, reconnection, language, exporting or deleting data, and this guide. <em>More settings</em> opens the device's configuration web page.</td></tr>
 </table>
 
 <!-- ======================================================== -->
@@ -151,6 +156,37 @@
 <p>Afterwards, a <b>red strip</b> below the header reminds you for 30 minutes, the station blinks red on the map and carries the SOS tag in Heard. If it is still being heard 10 minutes after you marked it as seen, it alerts you again.</p>
 <div class="box tip"><b>Make sure it always sounds</b>In Android's notification settings, let the <em>SOS received</em> channel sound in <em>Do Not Disturb</em> too. The siren can be turned off in <span class="ui">Config → App</span>; the alert cannot.</div>
 <div class="box danger"><b>It is an aid, not an emergency system</b>The app only alerts you while it is connected to the device. If the connection drops or Android closes the app, it stays silent. The alert that counts is the device's own. In a real emergency, call <b>112</b> or your local emergency number.</div>
+
+<!-- ======================================================== -->
+<h2 id="seguridad">PIN and keys</h2>
+<p>In <span class="ui">Config → Security</span>, with Chirptenna 0.3.0 or later.</p>
+<ul>
+  <li><b>Change the factory PIN</b>: with it, anyone nearby can get into your device. Phones already paired keep working.</li>
+  <li><b>Code on screen</b>, if the device has one: it shows a different code each time. It is the safest option.</li>
+  <li>If you <b>forget the PIN</b>, connect the device to the <a href="../">web page</a> over USB and set another.</li>
+  <li><b>Keys</b>: each device has a public one, which can be shown to anyone, and a private one, which never leaves it. The <em>fingerprint</em> is 12 letters for comparing keys at a glance.</li>
+</ul>
+
+<!-- ======================================================== -->
+<h2 id="administrar">Radio administration</h2>
+<p>Your device can send orders to another one of yours that is far away, such as a digi on a hilltop. They travel <b>in the clear and signed</b>: anyone can read them, but only your device can give them. Both need firmware 0.3.0.</p>
+<h3>Setting it up, once</h3>
+<ol>
+  <li>Connect the app to <b>your device</b>. The app notes its key.</li>
+  <li>Connect the app to the <b>node</b>, change its PIN, turn on <em>Allow radio administration</em> and add your device as administrator. Compare the fingerprint.</li>
+  <li>Go back to <b>your device</b> and add the node.</li>
+</ol>
+<p>Add two administrators to each node: if you lose a device, you are not locked out.</p>
+<h3>Using it</h3>
+<p>Tap the node on the map and press <span class="ui">Manage</span>, or go through <span class="ui">Config → Security → Keys</span>. Open the session and send orders one at a time; each reply takes a few seconds. It closes on its own after 3 minutes without use.</p>
+<p>Anything that could stop the node from answering (power, mode, digipeater, radio…) is left <b>on trial</b>: if you do not press <span class="ui">Confirm the change</span>, the node goes back to how it was. When you change the radio settings, your device follows the node and then returns to its own.</p>
+<p>Keys, PIN, callsign, WiFi password and firmware cannot be changed by radio.</p>
+<h3>Asking without a session</h3>
+<p>You can ask <em>Status</em>, <em>Heard</em> and <em>Ping</em> of any station that understands them, with no keys and without opening anything. The reply also shows up in the chat. You have to wait 30 seconds between two identical questions.</p>
+
+<!-- ======================================================== -->
+<h2 id="graficas">Charts</h2>
+<p>The app keeps 7 days of the telemetry it hears from any station and of the replies to <span class="ui">Ask status</span>. In the station details, <span class="ui">Charts</span>. Slide your finger over one to see the values at that moment; <span class="ui">See the data</span> puts them in a table. Gaps are times when nothing was heard.</p>
 
 <!-- ======================================================== -->
 <h2 id="otros">Other firmwares (CA2RXU, APRS LoRa+…)</h2>
@@ -192,6 +228,12 @@
 
 <!-- ======================================================== -->
 <h2 id="problemas">Troubleshooting</h2>
+<details><summary>It does not pair, or stops connecting after an update</summary>
+  <ul>
+    <li><b>The PIN:</b> the factory one is 123456. After three failures you must press the device button.</li>
+    <li><b>The time:</b> it only accepts new phones for 3 minutes after turning it on or pressing its button.</li>
+    <li><b>An old pairing:</b> in the phone's Bluetooth settings, forget the device and connect again. It happens when moving to 0.3.0 and, on ESP32 boards, every time they are updated from the web.</li>
+  </ul></details>
 <details><summary>The device does not show up when searching over Bluetooth</summary>
   <p>Check that the device's Bluetooth is on and in <b>BLE</b> mode (not classic), that it is not connected to another phone or to the web page, and that the app has the nearby devices permission. Move closer and search again.</p>
   <p>If you use the app <b>in the browser</b>: on Android it has to be Chrome, with Bluetooth and location on and its permissions granted. On iPhone and iPad neither Safari nor Chrome can do it; use <b>Bluefy</b>, free on the App Store.</p></details>

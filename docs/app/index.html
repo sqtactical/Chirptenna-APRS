@@ -81,9 +81,12 @@
       <div class="sheethead"><div id="sheetAvatar"></div><div class="who"><b id="sheetCall"></b><span id="sheetSub"></span></div><div id="sheetHow"></div></div>
       <p class="sheetnote" id="sheetNote"></p>
       <div class="tiles four" id="sheetTiles"></div>
-      <div class="row-btns">
-        <button class="btn grow" id="sheetMsg">Mensaje</button>
-        <button class="btn ghost grow" id="sheetRaw">Paquetes</button>
+      <button class="btn" id="sheetAdm" hidden>Administrar</button>
+      <div class="sheetbtns">
+        <button class="btn" id="sheetMsg">Mensaje</button>
+        <button class="btn ghost" id="sheetAsk" hidden>Pedir estado</button>
+        <button class="btn ghost" id="sheetTele" hidden>Gráficas</button>
+        <button class="btn ghost" id="sheetRaw">Paquetes</button>
       </div>
     </div>
   </section>
@@ -173,6 +176,11 @@
       </div>
     </form>
     <div class="card">
+      <h2>Seguridad</h2>
+      <p class="muted" id="secLine"></p>
+      <button class="btn ghost" id="btnSec">PIN, claves y administración por radio</button>
+    </div>
+    <div class="card">
       <h2>Conexión</h2>
       <div class="seg two" id="viaSeg" role="radiogroup" aria-label="Conectar por">
         <button type="button" data-via="ble" aria-pressed="true">Bluetooth</button>
@@ -185,7 +193,7 @@
         </div>
         <div class="grid2">
           <label>IP o nombre del equipo<input id="wifiHost" placeholder="192.168.1.50" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"></label>
-          <label id="keyLbl">Clave de la API<input id="wifiKey" type="password" placeholder="(si tiene)" autocomplete="off"></label>
+          <label id="keyLbl">Clave de la API o PIN<input id="wifiKey" type="password" placeholder="" autocomplete="off"></label>
         </div>
         <div class="grid2" id="tcpLbl" hidden>
           <label>Puerto<input id="tcpPort" type="number" min="1" max="65535" inputmode="numeric"></label>
@@ -250,6 +258,16 @@
       <p class="muted small" id="appVer"></p>
     </div>
   </section>
+
+  <!-- ============================== páginas encima de las pestañas (admin.js) -->
+  <section id="page" class="page" hidden>
+    <div class="chathead">
+      <button class="iconbtn" id="pageBack" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="who"><b id="pageTitle"></b><span id="pageSub"></span></div>
+      <div id="pageRight"></div>
+    </div>
+    <div class="pagebody" id="pageBody"></div>
+  </section>
 </main>
 
 <nav class="tabs" id="tabs">
@@ -286,6 +304,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="aprs.js"></script>
+<script src="admin.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

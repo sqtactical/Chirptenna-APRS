@@ -151,7 +151,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.2.8};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · firmware 0.3.0};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -429,6 +429,30 @@ it is: the defaults work.
 the amplifier burns out. The ``the module has an amplifier'' box is ticked by default and limits it
 by itself. Untick it \emph{only} if your module has no amplifier (for example E28-2G4M12S).
 \end{peligro}
+
+\subsection{PIN, keys and radio administration}
+\label{sec:seguridad}
+\textbf{The PIN.} The first time you connect a phone or computer over Bluetooth it asks for a PIN. The factory one is
+\textbf{123456}: change it in the web page or the app, because with it anyone nearby can get into your device. It
+applies to aprs.fi and other apps too. The device only accepts new phones for \textbf{3 minutes} after turning it on
+or pressing its button, and after three failures you must press it again. With a screen you can choose to show a
+different code each time. If you forget the PIN, set another over USB.
+
+\begin{nota}
+When moving to 0.3.0, phones you already used may not connect: in the phone's Bluetooth settings, forget the device
+and connect again.
+\end{nota}
+
+\textbf{Radio administration.} From the app, your device can query and adjust another one that is far away: beacon,
+power, mode, digipeater, blacklist, frequency… Orders are sent in the clear and signed: anyone can read them, but
+only the devices you have listed can give them. It is \textbf{off} by default. To use it, change the node's PIN, turn
+it on and add each device's key to the other, over USB or Bluetooth. Always list two administrators.
+
+Anything that could stop the node from answering is left \textbf{on trial} for 10 minutes (5 for the radio settings):
+if you do not confirm it, it goes back to how it was. Keys, PIN, callsign and firmware cannot be changed by radio.
+
+\textbf{Questions.} Anyone can send it a message with \texttt{?APRSS} (status), \texttt{?APRSD} (who it hears direct)
+or \texttt{?PING?} (how you arrived), and the device answers. They change nothing, and can be turned off in the web page.
 
 \subsection{Bluetooth, battery and messages}
 \label{sec:web-mensajes}
@@ -1381,7 +1405,9 @@ Version & Date & Changes \\ \midrule
 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off GPS and sensors, and with the
   second everything sleeps until it recovers. Second copy of the settings, in case the power fails while
   saving. SOS turns on the GPS if it was in power saving. The Bluetooth name shows the callsign.
-  If a packet is coming in, it waits for it to end before transmitting. \\ \bottomrule
+  If a packet is coming in, it waits for it to end before transmitting. \\
+0.3.0 & December 2026 & Bluetooth PIN. Radio administration of a node with signed orders, from the app. Status,
+  heard and ping questions by radio. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

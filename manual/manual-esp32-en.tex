@@ -152,7 +152,7 @@
   \node[anchor=north west, text=verdeaprs, font=\gorda\fontsize{30}{34}\selectfont]
     at ([xshift=20mm,yshift=-52mm]current page.north west) {LoRa APRS};
   \node[anchor=north west, text=white, font=\sffamily\Large]
-    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.2.8};
+    at ([xshift=20mm,yshift=-72mm]current page.north west) {User manual · ESP32 · firmware 0.3.0};
   \node at ([yshift=-170mm]current page.north) {\includegraphics[width=105mm]{grillos/portada}};
   \node[anchor=south, text width=150mm, align=center, font=\sffamily\large, text=verdeosc]
     at ([yshift=42mm]current page.south)
@@ -439,6 +439,30 @@ the amplifier burns out. The ``the module has an amplifier'' box is ticked by de
 by itself. Untick it \emph{only} if your module has no amplifier (for example E28-2G4M12S).
 \end{peligro}
 
+\subsection{PIN, keys and radio administration}
+\label{sec:seguridad}
+\textbf{The PIN.} The first time you connect a phone or computer over Bluetooth it asks for a PIN. The factory one is
+\textbf{123456}: change it in the web page or the app, because with it anyone nearby can get into your device. It
+applies to aprs.fi and other apps too. The device only accepts new phones for \textbf{3 minutes} after turning it on
+or pressing its button, and after three failures you must press it again. With a screen you can choose to show a
+different code each time. If you forget the PIN, set another over USB.
+
+\begin{nota}
+When moving to 0.3.0, phones you already used may not connect: in the phone's Bluetooth settings, forget the device
+and connect again.
+\end{nota}
+
+\textbf{Radio administration.} From the app, your device can query and adjust another one that is far away: beacon,
+power, mode, digipeater, blacklist, frequency… Orders are sent in the clear and signed: anyone can read them, but
+only the devices you have listed can give them. It is \textbf{off} by default. To use it, change the node's PIN, turn
+it on and add each device's key to the other, over USB or Bluetooth. Always list two administrators.
+
+Anything that could stop the node from answering is left \textbf{on trial} for 10 minutes (5 for the radio settings):
+if you do not confirm it, it goes back to how it was. Keys, PIN, callsign and firmware cannot be changed by radio.
+
+\textbf{Questions.} Anyone can send it a message with \texttt{?APRSS} (status), \texttt{?APRSD} (who it hears direct)
+or \texttt{?PING?} (how you arrived), and the device answers. They change nothing, and can be turned off in the web page.
+
 \subsection{Bluetooth, battery and messages}
 \label{sec:web-mensajes}
 \textbf{KISS TNC over Bluetooth} (on by default): the device acts as a modem for phone apps that
@@ -467,7 +491,7 @@ On original ESP32 boards, with \web{KISS TNC over Bluetooth} ticked, the device 
 \textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name
 \emph{EA1ABC-7 Chirptenna}. That's how the \textbf{official APRSdroid} and almost any Android APRS app work:
 \begin{enumerate}
-  \item On the phone, \emph{Settings → Bluetooth}: pair the \emph{EA1ABC-7 Chirptenna} (no PIN).
+  \item On the phone, \emph{Settings → Bluetooth}: pair the \emph{EA1ABC-7 Chirptenna} (with the device just turned on or after pressing its button; accept the code shown).
   \item In APRSdroid, \emph{Preferences → Connection}: \emph{KISS} protocol, \emph{Bluetooth SPP}
         connection, and pick the \emph{EA1ABC-7 Chirptenna}.
 \end{enumerate}
@@ -657,21 +681,21 @@ POST /api/raw \{"tnc2"\} & Sends a TNC2-format packet; the source must be your c
 \end{tabularx}
 \end{center}
 For example:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
 It accepts requests from other websites (CORS), so a page such as a web SDR receiver can add a button
 that sends messages through your device.
 
 \begin{peligro}
-Without an \web{API key}, \textbf{anyone on your local network can transmit with your callsign}. If the
-network isn't only yours, set a key (advanced mode) and send it with every request in the
-\texttt{X-API-Key} header. Don't open the device's port 80 to the internet.
+Every request carries a key in the \texttt{X-API-Key} header: the \web{API key} (advanced mode) or, if you have not
+set one, the device \textbf{PIN}. After 5 failures in a row it locks for a minute. Never open port 80 of the device
+to the internet.
 \end{peligro}
 
 \subsection{The Android app over WiFi}
 The Chirptenna Android app (in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
 boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
 app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page; if
-you connect over Bluetooth first, the app picks it up) and, if set, the \web{API key}. It uses
+you connect over Bluetooth first, the app picks it up) and the \web{API key} or, if there is none, the PIN. It uses
 \textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
 two apps at once.
 
@@ -679,7 +703,7 @@ two apps at once.
 On the web page, the \textbf{Connect WiFi} button opens the configurator with no cable or Bluetooth, to
 change settings, watch the monitor and send messages. It needs the same as the app: the device on the same
 network as the computer or phone and the \textbf{HTTP API} turned on. Enter the device's IP (or its
-\texttt{.local} name) and the API key, if it has one. Chrome asks for permission to access the
+\texttt{.local} name) and the API key or the PIN. Chrome asks for permission to access the
 \textbf{local network}: accept it. Firmware can't be installed over WiFi: use USB for that.
 
 % ==================================================================
@@ -1569,7 +1593,9 @@ ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off 
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
   T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
-  If a packet is coming in, it waits for it to end before transmitting. \\ \bottomrule
+  If a packet is coming in, it waits for it to end before transmitting. \\
+ESP32 0.3.0 & December 2026 & PIN for Bluetooth and WiFi. Radio administration of a node with signed orders, from the app. Status, heard
+  and ping questions by radio. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

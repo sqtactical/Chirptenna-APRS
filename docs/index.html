@@ -294,6 +294,9 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           <textarea name="digi.block" rows="3" spellcheck="false" autocapitalize="characters" placeholder="EA1ABC, EB2XYZ-7"></textarea></label>
         <p class="hint full" id="digiBlockHint">Hasta 64 indicativos, separados por comas. Sin SSID vale para todos los del indicativo. Sus SOS sí se repiten.</p>
       </div>
+      <div class="grid" data-admin hidden>
+        <label class="check wide"><input type="checkbox" name="digi.on"> Digi en marcha (parado no repite ni manda balizas, pero sigue contestando)</label>
+      </div>
       <div class="grid adv">
         <label>Ventana duplicados (s)<input name="digi.dupeSec" type="number"></label>
         <label>Retardo (ms)<input name="digi.delayMs" type="number"></label>
@@ -307,6 +310,30 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           formato APRS estándar; aprs.fi lo dibuja en gráficas (en <code>aprs.fi/telemetry/a/</code> + tu indicativo).</span></label>
         <label data-when="digi.telem">Telemetría cada (s)<input name="digi.telemInterval" type="number" min="600"></label>
       </div>
+    </div>
+
+    <div class="card" id="cardSec" hidden>
+      <h2>Seguridad y administración por radio</h2>
+      <p class="hint warn" id="secWarn"></p>
+      <div class="grid">
+        <label>PIN nuevo (6 cifras)<input id="secPin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+        <button type="button" id="btnPin">Cambiar el PIN</button>
+        <p class="hint full">Lo pide el Bluetooth al emparejar un móvil o un ordenador, y la WiFi si la API no tiene clave. Se guarda al momento.</p>
+        <label class="check full" id="secCodeL"><input type="checkbox" id="secCode"> Al emparejar, enseñar en la pantalla un código distinto cada vez (se aplica al reiniciar)</label>
+        <label class="check full"><input type="checkbox" id="secRemote"> Permitir la administración por radio a los equipos de esta lista</label>
+        <label class="check full"><input type="checkbox" name="query.on"> Contestar por radio a «estado», «oídas» y «ping» de cualquiera (?APRSS, ?APRSD, ?PING?)</label>
+      </div>
+      <p class="hint" id="secKeys"></p>
+      <div id="secPeers"></div>
+      <div class="grid">
+        <label>Añadir como<select id="secRole"><option value="admin">Administrador de este equipo</option><option value="node">Nodo que administra este equipo</option></select></label>
+        <label class="wide">Indicativo y clave pública<input id="secAdd" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="EA1ABC-7 mT4xQ9vL…"></label>
+        <button type="button" id="btnPeer">Añadir</button>
+        <button type="button" id="btnCopyKey">Copiar la clave de este equipo</button>
+        <button type="button" id="btnUnpair">Olvidar los móviles emparejados</button>
+        <button type="button" id="btnNewKeys" hidden>Crear claves nuevas</button>
+      </div>
+      <p class="hint">Las órdenes van en claro y firmadas: cualquiera puede leerlas y nadie más puede darlas. Se mandan desde la app.</p>
     </div>
 
     <div class="card">
@@ -361,8 +388,8 @@ try { const t = localStorage.getItem('tema'); if (t) document.documentElement.da
           <span data-t><b>API HTTP</b> (puerto 80): otras webs mandan mensajes por radio con <code>POST /api/msg</code>.</span></label>
         <label class="adv">Clave de la API <input name="net.apiKey" type="password" maxlength="32" autocomplete="new-password" placeholder="(sin clave)"></label>
         <p class="hint full" data-t>Ejemplo: <code>curl -X POST http://IP/api/msg -d '{"to":"EA1ABC-7","text":"hola"}'</code>
-          (con clave, añade la cabecera <code>X-API-Key</code>). Sin clave, cualquiera de tu red local puede transmitir con tu
-          indicativo: pon una si la red no es solo tuya.</p>
+          (con clave, añade la cabecera <code>X-API-Key</code>). Sin clave se pide el PIN del equipo; con un firmware
+          anterior al 0.3.0, cualquiera de tu red local puede transmitir con tu indicativo.</p>
       </div>
     </div>
 

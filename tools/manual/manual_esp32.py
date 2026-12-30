@@ -222,21 +222,20 @@ POST /api/raw \{"tnc2"\} & Manda un paquete en formato TNC2; el origen tiene que
 \end{tabularx}
 \end{center}
 Por ejemplo:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hola"\}'}\end{center}
 Admite peticiones desde otras webs (CORS), así que una página como un receptor SDR web puede añadir un
 botón que mande mensajes por tu equipo.
 
 \begin{peligro}
-Sin \web{Clave de la API}, \textbf{cualquiera de tu red local puede transmitir con tu indicativo}.
-Si la red no es solo tuya, pon una clave (modo avanzado) y mándala en cada petición en la cabecera
-\texttt{X-API-Key}. No abras el puerto 80 del equipo a internet.
+Cada petición lleva una clave en la cabecera \texttt{X-API-Key}: la \web{Clave de la API} (modo avanzado) o, si no
+has puesto ninguna, el \textbf{PIN} del equipo. Tras 5 fallos seguidos se bloquea un minuto. No abras el puerto 80 del equipo a internet.
 \end{peligro}
 
 \subsection{La app de Android por WiFi}
 La app de Chirptenna para Android (en las \emph{releases} de GitHub) se conecta por Bluetooth o,
 con las placas ESP32, \textbf{por WiFi}: el equipo y el móvil en la misma red, con \web{API HTTP}
 marcado. En la app, \emph{Config → Conexión → WiFi}, pon la IP del equipo (la de la web o la página
-Sistema; si antes la conectas por Bluetooth, la apunta sola) y, si la hay, la \web{Clave de la API}.
+Sistema; si antes la conectas por Bluetooth, la apunta sola) y la \web{Clave de la API} o, si no hay, el PIN.
 Va por el \textbf{puerto 81} (WebSocket, \texttt{ws://<ip>:81/}) con el mismo protocolo que la web, y
 admite dos apps a la vez.
 
@@ -244,7 +243,7 @@ admite dos apps a la vez.
 En la web, el botón \textbf{Conectar WiFi} abre el configurador sin cable ni Bluetooth, para cambiar
 ajustes, ver el monitor y mandar mensajes. Hace falta lo mismo que con la app: el equipo en la misma red
 que el ordenador o el móvil y la \textbf{API HTTP} activada. Pon la IP del equipo (o su nombre
-\texttt{.local}) y la clave de la API, si tiene. Chrome pide permiso para acceder a la \textbf{red local}:
+\texttt{.local}) y la clave de la API o el PIN. Chrome pide permiso para acceder a la \textbf{red local}:
 acéptalo. El firmware no se instala por WiFi: para eso, USB.
 
 """
@@ -253,7 +252,7 @@ ES_REP = [
     ("% Manual de usuario de Chirptenna LoRa APRS.",
      "% Manual de usuario de Chirptenna LoRa APRS para ESP32. GENERADO por tools/manual/manual_esp32.py\n"
      "% a partir de manual.tex: no lo edites a mano."),
-    ("{Manual de usuario · firmware 0.2.8}", "{Manual de usuario · ESP32 · firmware 0.2.8}"),
+    ("{Manual de usuario · firmware 0.3.0}", "{Manual de usuario · ESP32 · firmware 0.3.0}"),
     ("Se vuelve a encender con el botón o con RESET.",
      "Se vuelve a encender con el botón o con RESET (las T-Beam, con PWR)."),
     ("{Tracker, digipeater y receptor APRS para placas nRF52840\\\\con el mismo pinout que Meshtastic}",
@@ -333,7 +332,7 @@ Este es el manual de las placas \\textbf{nRF52840}. Las placas \\textbf{ESP32} t
 """, ""))
 ES_REP.append(("Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.", "Con estas placas también se conecta \\textbf{por WiFi}: apartado «La app de Android por WiFi» del capítulo~\\ref{sec:red}."))
 ES_REP.append(("La nuestra, con chat, mapa y aviso de SOS. No usa KISS", "La nuestra, con chat, mapa y aviso de SOS; también por WiFi. No usa KISS"))
-ES_REP.append(("\\subsubsection*{Apps recomendadas}", '\\subsubsection*{Bluetooth clásico (ESP32 original)}\nEn las placas de ESP32 original, con \\web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC\nKISS por \\textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre\n\\emph{EA1ABC-7 Chirptenna}. Así funcionan el \\textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:\n\\begin{enumerate}\n  \\item En el móvil, \\emph{Ajustes → Bluetooth}: empareja el \\emph{EA1ABC-7 Chirptenna} (no pide PIN).\n  \\item En APRSdroid, \\emph{Preferencias → Conexión}: protocolo \\emph{KISS}, conexión \\emph{Bluetooth\n        SPP}, y elige el \\emph{EA1ABC-7 Chirptenna}.\n\\end{enumerate}\nBluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la\napp respeta las mismas reglas que con BLE-KISS.\n\n' + "\\subsubsection*{Apps recomendadas}"))
+ES_REP.append(("\\subsubsection*{Apps recomendadas}", '\\subsubsection*{Bluetooth clásico (ESP32 original)}\nEn las placas de ESP32 original, con \\web{TNC KISS por Bluetooth} marcado, el equipo es además un TNC\nKISS por \\textbf{Bluetooth clásico} (perfil SPP, el puerto serie por Bluetooth), con el mismo nombre\n\\emph{EA1ABC-7 Chirptenna}. Así funcionan el \\textbf{APRSdroid oficial} y casi cualquier app de APRS de Android:\n\\begin{enumerate}\n  \\item En el móvil, \\emph{Ajustes → Bluetooth}: empareja el \\emph{EA1ABC-7 Chirptenna} (con el equipo recién encendido o tras pulsar su botón; acepta el código que salga).\n  \\item En APRSdroid, \\emph{Preferencias → Conexión}: protocolo \\emph{KISS}, conexión \\emph{Bluetooth\n        SPP}, y elige el \\emph{EA1ABC-7 Chirptenna}.\n\\end{enumerate}\nBluetooth LE y clásico funcionan a la vez: la web por LE y la app por SPP, por ejemplo. Lo que manda la\napp respeta las mismas reglas que con BLE-KISS.\n\n' + "\\subsubsection*{Apps recomendadas}"))
 ES_REP.append(("\\textbf{El APRSdroid oficial no sirve por Bluetooth}", "\\textbf{El APRSdroid oficial y el Bluetooth}"))
 ES_REP.extend([('\\subsection{Pantalla e-ink (LilyGO T-Echo)}', '\\subsection{Pantalla e-ink (Heltec Wireless Paper)}'), ("La T-Echo lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 1,54''.", "La Heltec Wireless Paper lleva una pantalla de \\textbf{tinta electrónica} (e-ink) de 2,13''."), ('refresco tarda medio segundo y, cada 20, hace', 'refresco tarda medio segundo y, cada 10, hace'), ('\\includegraphics[width=0.42\\linewidth]{eink/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink/wp-sistema}'), ('con GPS, la velocidad, la altitud y el rumbo, con\nbrújula;', 'con GPS, la velocidad y el rumbo;'), ('En \\textbf{Estaciones oídas}, las últimas con su distancia y la hora.', 'En \\textbf{Estaciones oídas}, las últimas con su distancia, dirección y hora. En \\textbf{Mensajes}, el\núltimo entero (pulsación larga para el lector). En \\textbf{Sistema}, batería, radio, Bluetooth, WiFi,\niGate y tiempo encendido. La barra lleva los recuadros de WiFi e iGate, como en la OLED.')])
 ES["color"] = r"""
@@ -414,7 +413,9 @@ ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apa
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte
   de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
   T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo.
-  Si está entrando un paquete, espera a que acabe antes de transmitir. \\ \bottomrule"""
+  Si está entrando un paquete, espera a que acabe antes de transmitir. \\
+ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y la WiFi. Administración de un nodo por radio con órdenes firmadas, desde la app.
+  Preguntas de estado, oídas y ping por radio. \\ \bottomrule"""
 
 # ================================================================== English
 EN = {}
@@ -586,21 +587,21 @@ POST /api/raw \{"tnc2"\} & Sends a TNC2-format packet; the source must be your c
 \end{tabularx}
 \end{center}
 For example:
-\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
+\begin{center}\small\texttt{curl -X POST http://192.168.1.50/api/msg -H 'X-API-Key: 123456' -d '\{"to":"EA1ABC-7","text":"hello"\}'}\end{center}
 It accepts requests from other websites (CORS), so a page such as a web SDR receiver can add a button
 that sends messages through your device.
 
 \begin{peligro}
-Without an \web{API key}, \textbf{anyone on your local network can transmit with your callsign}. If the
-network isn't only yours, set a key (advanced mode) and send it with every request in the
-\texttt{X-API-Key} header. Don't open the device's port 80 to the internet.
+Every request carries a key in the \texttt{X-API-Key} header: the \web{API key} (advanced mode) or, if you have not
+set one, the device \textbf{PIN}. After 5 failures in a row it locks for a minute. Never open port 80 of the device
+to the internet.
 \end{peligro}
 
 \subsection{The Android app over WiFi}
 The Chirptenna Android app (in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
 boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
 app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page; if
-you connect over Bluetooth first, the app picks it up) and, if set, the \web{API key}. It uses
+you connect over Bluetooth first, the app picks it up) and the \web{API key} or, if there is none, the PIN. It uses
 \textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
 two apps at once.
 
@@ -608,7 +609,7 @@ two apps at once.
 On the web page, the \textbf{Connect WiFi} button opens the configurator with no cable or Bluetooth, to
 change settings, watch the monitor and send messages. It needs the same as the app: the device on the same
 network as the computer or phone and the \textbf{HTTP API} turned on. Enter the device's IP (or its
-\texttt{.local} name) and the API key, if it has one. Chrome asks for permission to access the
+\texttt{.local} name) and the API key or the PIN. Chrome asks for permission to access the
 \textbf{local network}: accept it. Firmware can't be installed over WiFi: use USB for that.
 
 """
@@ -617,7 +618,7 @@ EN_REP = [
     ("% Chirptenna LoRa APRS user manual, English edition (the Spanish one is manual.tex: keep both in step).",
      "% Chirptenna LoRa APRS user manual for ESP32, English edition. GENERATED by tools/manual/manual_esp32.py\n"
      "% from manual-en.tex: don't edit it by hand."),
-    ("{User manual · firmware 0.2.8}", "{User manual · ESP32 · firmware 0.2.8}"),
+    ("{User manual · firmware 0.3.0}", "{User manual · ESP32 · firmware 0.3.0}"),
     ("Press the button or RESET to turn it back on.",
      "Press the button or RESET to turn it back on (PWR on the T-Beams)."),
     ("{APRS tracker, digipeater and receiver for nRF52840 boards\\\\with the same pinout as Meshtastic}",
@@ -691,7 +692,7 @@ This is the manual for \\textbf{nRF52840} boards. \\textbf{ESP32} boards have th
 """, ""))
 EN_REP.append(("Over WiFi it only connects to ESP32 boards (see their manual); these boards use Bluetooth.", "With these boards it also connects \\textbf{over WiFi}: section \"The Android app over WiFi\" in chapter~\\ref{sec:red}."))
 EN_REP.append(("Ours, with chat, map and SOS alert. Doesn't use KISS", "Ours, with chat, map and SOS alert; also over WiFi. Doesn't use KISS"))
-EN_REP.append(("\\subsubsection*{Recommended apps}", "\\subsubsection*{Classic Bluetooth (original ESP32)}\nOn original ESP32 boards, with \\web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over\n\\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name\n\\emph{EA1ABC-7 Chirptenna}. That's how the \\textbf{official APRSdroid} and almost any Android APRS app work:\n\\begin{enumerate}\n  \\item On the phone, \\emph{Settings → Bluetooth}: pair the \\emph{EA1ABC-7 Chirptenna} (no PIN).\n  \\item In APRSdroid, \\emph{Preferences → Connection}: \\emph{KISS} protocol, \\emph{Bluetooth SPP}\n        connection, and pick the \\emph{EA1ABC-7 Chirptenna}.\n\\end{enumerate}\nBluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.\nWhat the app sends follows the same rules as with BLE-KISS.\n\n" + "\\subsubsection*{Recommended apps}"))
+EN_REP.append(("\\subsubsection*{Recommended apps}", "\\subsubsection*{Classic Bluetooth (original ESP32)}\nOn original ESP32 boards, with \\web{KISS TNC over Bluetooth} ticked, the device is also a KISS TNC over\n\\textbf{classic Bluetooth} (SPP profile, the serial port over Bluetooth), with the same name\n\\emph{EA1ABC-7 Chirptenna}. That's how the \\textbf{official APRSdroid} and almost any Android APRS app work:\n\\begin{enumerate}\n  \\item On the phone, \\emph{Settings → Bluetooth}: pair the \\emph{EA1ABC-7 Chirptenna} (with the device just turned on or after pressing its button; accept the code shown).\n  \\item In APRSdroid, \\emph{Preferences → Connection}: \\emph{KISS} protocol, \\emph{Bluetooth SPP}\n        connection, and pick the \\emph{EA1ABC-7 Chirptenna}.\n\\end{enumerate}\nBluetooth LE and classic work at the same time: the web page over LE and the app over SPP, for example.\nWhat the app sends follows the same rules as with BLE-KISS.\n\n" + "\\subsubsection*{Recommended apps}"))
 EN_REP.append(("\\textbf{The official APRSdroid doesn't work over Bluetooth}", "\\textbf{The official APRSdroid and Bluetooth}"))
 EN_REP.extend([('\\subsection{E-ink display (LilyGO T-Echo)}', '\\subsection{E-ink display (Heltec Wireless Paper)}'), ("The T-Echo has a 1.54'' \\textbf{electronic ink} (e-ink) display.", "The Heltec Wireless Paper has a 2.13'' \\textbf{electronic ink} (e-ink) display."), ('Each refresh takes half a second and, every 20, it does', 'Each refresh takes half a second and, every 10, it does'), ('\\includegraphics[width=0.42\\linewidth]{eink-en/te-inicio}\\hspace{0.04\\linewidth}%\n\\includegraphics[width=0.42\\linewidth]{eink-en/te-estaciones}', '\\includegraphics[width=0.47\\linewidth]{eink-en/wp-inicio}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-estaciones}\\\\[2mm]\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-mensajes}\\hspace{0.03\\linewidth}%\n\\includegraphics[width=0.47\\linewidth]{eink-en/wp-sistema}'), ('with GPS, speed, altitude and heading, with a\ncompass;', 'with GPS, speed and heading;'), ('On \\textbf{Stations heard}, the latest ones with their distance and the\ntime.', 'On \\textbf{Stations heard}, the latest ones with their distance, direction\nand time. On \\textbf{Messages}, the last one in full (long press for the reader). On \\textbf{System},\nbattery, radio, Bluetooth, WiFi, iGate and uptime. The bar has the WiFi and iGate boxes, as on the OLED.')])
 EN["color"] = r"""
@@ -771,7 +772,9 @@ ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off 
   the second everything sleeps until it recovers. Second copy of the settings, in case the power fails
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
   T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
-  If a packet is coming in, it waits for it to end before transmitting. \\ \bottomrule"""
+  If a packet is coming in, it waits for it to end before transmitting. \\
+ESP32 0.3.0 & December 2026 & PIN for Bluetooth and WiFi. Radio administration of a node with signed orders, from the app. Status, heard
+  and ping questions by radio. \\ \bottomrule"""
 
 
 def generar(origen, destino, lang, txt, reps, hist):

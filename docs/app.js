@@ -176,7 +176,14 @@ class BleTransport {
       let i;
       while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
     });
-    await tx.startNotifications();
+    // Desde la 0.3.0 hay que emparejarse: aquí sale la ventana del PIN. A veces el primer intento falla
+    try { await tx.startNotifications(); } catch (e) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      try { await tx.startNotifications(); } catch {
+        gatt.disconnect();
+        throw new Error(T('el equipo no ha aceptado el emparejamiento. El PIN de fábrica es 123456. Solo admite equipos nuevos 3 minutos después de encenderlo o de pulsar su botón. Si ya estaba emparejado, quítalo en los ajustes de Bluetooth y prueba otra vez.'));
+      }
+    }
     this.enc = new TextEncoder();
   }
   async send(line) {
@@ -275,6 +282,7 @@ const app = {
     if (!this.t) return;
     this.t = null;
     this.config = null;
+    sec.on(null);
     this.setConn(false);
     avisar('desconectado');
   },
@@ -309,6 +317,7 @@ const app = {
         updateGps();
         $('#fwLang').value = m.lang === 'en' ? 'en' : 'es';  // actualizar sin cambiarle el idioma
         selectBoardFromDevice(m.board);
+        if (m.admin) this.cmd({ cmd: 'sec' }); else sec.on(null);
         $('#cardNet').hidden = !m.wifi;  // WiFi e iGate: solo ESP32
         $('#btClassicHint').hidden = !m.btClassic;  // ESP32 original: KISS también por SPP
         $('#fwLang').dispatchEvent(new Event('change'));
@@ -320,13 +329,75 @@ const app = {
         if (first) backup.offer();
         break;
       }
+      case 'sec': sec.on(m); break;
       case 'status': monitor.status(m); netStatus(m.net); this.onStatus?.(m); break;
       case 'rx': monitor.add('rx', m.pkt, `${m.rssi.toFixed(0)} dBm · SNR ${m.snr.toFixed(1)}`); break;
       case 'tx': monitor.add('tx', m.pkt, m.kind); break;
       case 'log': monitor.add('log', m.msg); break;
       case 'ok': toast('✔ ' + T(m.msg || 'hecho')); break;
-      case 'error': toast('✖ ' + T(m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
+      case 'error': sec.fail(); toast('✖ ' + T(m.msg || 'error'), true); avisar('error', { msg: m.msg || '' }); break;
     }
+  },
+};
+
+// PIN, claves y quién puede administrar (firmware 0.3.0). Cada cosa se guarda al momento, aparte
+// del formulario; por WiFi el equipo solo deja mirar
+const sec = {
+  d: null, said: '',
+  on(m) {
+    this.d = m;
+    $('#cardSec').hidden = !m;
+    for (const el of $$('[data-admin]')) el.hidden = !m;
+    if (!m) { this.said = ''; return; }
+    if (this.said) { toast('✔ ' + this.said); this.said = ''; $('#secPin').value = $('#secAdd').value = ''; }
+    const wifi = app.t instanceof WifiTransport, w = $('#secWarn');
+    w.textContent = m.damaged ? T('Las claves del equipo están dañadas. Si apagar y encender no lo arregla, crea otras: habrá que emparejar los móviles de nuevo y repartir la clave nueva.')
+      : m.pinDefault ? T('El PIN sigue siendo el de fábrica, 123456. Hasta que lo cambies no se puede encender la administración por radio.')
+      : wifi ? T('Por WiFi solo se puede mirar: para cambiar algo de esta tarjeta, conecta por USB o Bluetooth.') : '';
+    w.hidden = !w.textContent;
+    $('#secCodeL').hidden = !m.screen;
+    $('#secCode').checked = m.code;
+    $('#secRemote').checked = m.remote;
+    for (const id of ['#btnPin', '#secCode', '#btnPeer', '#btnUnpair', '#btnNewKeys']) $(id).disabled = wifi;
+    $('#secRemote').disabled = wifi || (m.pinDefault && !m.remote);
+    $('#btnNewKeys').hidden = !m.damaged;
+    $('#btnCopyKey').hidden = !m.pub;
+    $('#secKeys').textContent = m.fp ? T('Huella de la clave de este equipo: {0}', m.fp) : '';
+    const rows = [...m.admins.map((p) => ['admin', p]), ...m.nodes.map((p) => ['node', p])].map(([role, p]) => {
+      const r = document.createElement('p'), b = document.createElement('button');
+      r.className = 'secrow';
+      r.append(`${p.call} · ${role === 'admin' ? T('administra este equipo') : T('lo administra este equipo')} · ${p.fp} `);
+      b.type = 'button';
+      b.textContent = T('Quitar');
+      b.disabled = wifi;
+      b.onclick = () => confirm(T('¿Quitar {0}?', p.call)) && this.send({ cmd: 'peer', op: 'del', role, call: p.call }, T('Quitado: {0}', p.call));
+      r.append(b);
+      return r;
+    });
+    $('#secPeers').replaceChildren(...rows);
+  },
+  fail() { if (this.d) { this.said = ''; this.on(this.d); } },
+  send(o, said) { this.said = said; return app.cmd(o); },
+  init() {
+    $('#btnPin').onclick = () => {
+      const p = $('#secPin').value.trim();
+      if (!/^\d{6}$/.test(p)) return alert(T('El PIN son 6 cifras.'));
+      if (/^(\d)\1{5}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)) return alert(T('Ese PIN es demasiado fácil.'));
+      this.send({ cmd: 'pin', pin: p }, T('PIN cambiado'));
+    };
+    $('#secCode').onchange = (e) => this.send({ cmd: 'pincode', screen: e.target.checked }, T('Guardado'));
+    $('#secRemote').onchange = (e) => this.send({ cmd: 'remote', on: e.target.checked }, e.target.checked ? T('Administración por radio encendida') : T('Administración por radio apagada'));
+    $('#btnPeer').onclick = () => {
+      const m = /^\s*([A-Za-z0-9]{3,6}(?:-\d{1,2})?)\s+([A-Za-z0-9_-]{43})\s*$/.exec($('#secAdd').value);
+      if (!m) return alert(T('Pon el indicativo y la clave, separados por un espacio.'));
+      this.send({ cmd: 'peer', op: 'add', role: $('#secRole').value, call: m[1].toUpperCase(), pub: m[2] }, T('Añadido: {0}. Compara la huella con la que enseña ese equipo.', m[1].toUpperCase()));
+    };
+    $('#btnCopyKey').onclick = () => {
+      const c = app.config, call = c?.callsign ? c.callsign + (c.ssid ? '-' + c.ssid : '') : '';
+      navigator.clipboard.writeText(`${call} ${this.d.pub}`.trim()).then(() => toast(T('Copiada')), () => toast(T('No se pudo copiar'), true));
+    };
+    $('#btnUnpair').onclick = () => confirm(T('¿Olvidar todos los móviles y ordenadores emparejados por Bluetooth?')) && this.send({ cmd: 'unpair' }, T('Olvidados'));
+    $('#btnNewKeys').onclick = () => confirm(T('¿Crear claves nuevas? Las de ahora dejan de valer.')) && this.send({ cmd: 'newkeys' }, T('Claves nuevas creadas'));
   },
 };
 
@@ -431,6 +502,7 @@ const form = {
       }, (e) => alert(T('No se pudo obtener la ubicación: {0}', e.message)));
     });
     $('#btnCal').addEventListener('click', calibrarBateria);
+    sec.init();
     this.el.addEventListener('submit', (e) => { e.preventDefault(); this.save(); });
   },
 
@@ -454,6 +526,9 @@ const form = {
       }
     };
     walk(c, '');
+    // Un firmware (o una copia) anterior a la 0.3.0 no los trae: valen lo de fábrica, no apagados
+    if (c.digi.on === undefined) this.set('digi.on', true);
+    if (c.query?.on === undefined) this.set('query.on', true);
     this.set('digi.block', (c.digi.block || '').split(',').join(', '));
     const mode = c.tx ? c.mode : 'rx';
     $(`[name="opmode"][value="${mode}"]`).checked = true;
