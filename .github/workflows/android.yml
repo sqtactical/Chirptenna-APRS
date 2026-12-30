@@ -14,7 +14,12 @@ on:
     paths: ["docs/app/**", "docs/i18n.js", "docs/img/icono-*.png", "app-android/**", ".github/workflows/android.yml"]
   pull_request:
     paths: ["docs/app/**", "docs/i18n.js", "app-android/**", ".github/workflows/android.yml"]
+  # A mano, para probar una rama sin publicar: con versión, el APK se instala encima del publicado
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión del APK de prueba (X.Y.Z o X.Y.Z-beta.N)"
+        default: ""
 
 permissions:
   contents: write
@@ -38,9 +43,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Versión
+        env:
+          PEDIDA: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/app-v* ]]; then
-            V="${GITHUB_REF_NAME#app-v}"
+          if [[ "$GITHUB_REF" == refs/tags/app-v* || "$PEDIDA" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]]; then
+            V="${PEDIDA:-${GITHUB_REF_NAME#app-v}}"
             IFS=.- read -r MA MI PA _ <<< "$V"
             CODE=$(( MA * 10000 + MI * 100 + PA ))
           else
