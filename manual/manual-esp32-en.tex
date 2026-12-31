@@ -222,11 +222,12 @@ ships.
 back into the radio chip and can break it. Antenna first, USB second.
 \end{peligro}
 
-\subsection{In five steps}
+\subsection{In six steps}
 \begin{enumerate}
   \item Install the firmware (chapter~\ref{sec:flasheo}).
   \item Open the web page \texttt{sqtactical.github.io/Chirptenna-APRS} and press \boton{Connect USB}.
   \item Enter your callsign, choose the mode and the region, and press \boton{Save to device}.
+  \item If you'll use your phone, connect it over Bluetooth with the PIN \textbf{123456} and change it (chapter~\ref{sec:seguridad}).
   \item Go outside under a clear sky so the GPS gets a position.
   \item Look for your callsign on \texttt{aprs.fi} once you pass near an iGate. Chirp-chirp!
 \end{enumerate}
@@ -439,29 +440,14 @@ the amplifier burns out. The ``the module has an amplifier'' box is ticked by de
 by itself. Untick it \emph{only} if your module has no amplifier (for example E28-2G4M12S).
 \end{peligro}
 
-\subsection{PIN, keys and radio administration}
-\label{sec:seguridad}
-\textbf{The PIN.} The first time you connect a phone or computer over Bluetooth it asks for a PIN. The factory one is
-\textbf{123456}: change it in the web page or the app, because with it anyone nearby can get into your device. Until
-you change it, it allows nothing else over Bluetooth. It applies to aprs.fi and other apps too. The device only accepts new phones for \textbf{3 minutes} after turning it on
-or pressing its button, and after three failures you must press it again. With a screen you can choose to show a
-different code each time. If you forget the PIN, set another over USB.
+\subsection{The Bluetooth PIN}
+The first time you connect a phone or computer over Bluetooth it asks for a PIN. The factory one is \textbf{123456}, and
+until you change it, nothing else works over Bluetooth. Change it in the app or on the web page, in the \web{Security and
+radio administration} card. The device only accepts new phones for \textbf{3 minutes} after turning it on or pressing its
+button. USB never asks for it.
 
-\begin{nota}
-When moving to 0.3.0, phones you already used may not connect: in the phone's Bluetooth settings, forget the device
-and connect again.
-\end{nota}
-
-\textbf{Radio administration.} From the app, your device can query and adjust another one that is far away: beacon,
-power, mode, digipeater, blacklist, frequency… Orders are sent in the clear and signed: anyone can read them, but
-only the devices you have listed can give them. It is \textbf{off} by default. To use it, change the node's PIN, turn
-it on and add each device's key to the other, over USB or Bluetooth. Always list two administrators.
-
-Anything that could stop the node from answering is left \textbf{on trial} for 10 minutes (5 for the radio settings):
-if you do not confirm it, it goes back to how it was. Keys, PIN, callsign and firmware cannot be changed by radio.
-
-\textbf{Questions.} Anyone can send it a message with \texttt{?APRSS} (status), \texttt{?APRSD} (who it hears direct)
-or \texttt{?PING?} (how you arrived), and the device answers. They change nothing, and can be turned off in the web page.
+That card also holds the keys for \textbf{managing a node by radio}. It is all explained step by step in
+chapter~\ref{sec:seguridad}.
 
 \subsection{Bluetooth, battery and messages}
 \label{sec:web-mensajes}
@@ -697,7 +683,7 @@ to the internet.
 \subsection{The Android app over WiFi}
 The Chirptenna Android app (in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
 boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
-app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page)
+app, \emph{Config → Connection → WiFi}, enter the device IP (shown on the web page or the System page)
 and its key; if you connect over Bluetooth first, the app picks up both. Other nodes cannot be managed over WiFi. It uses
 \textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
 two apps at once.
@@ -1366,6 +1352,8 @@ The app is in English and Spanish, and changes often. If you find a bug, open an
         notifications there's no SOS alert with the phone locked.
   \item Tap \boton{Connect} (top right) and pick the device with your callsign (\emph{EA1ABC-7 Chirptenna}). From then on it
         connects by itself. \web{KISS TNC over Bluetooth} does not need to be ticked.
+  \item The phone asks for the PIN: \textbf{123456} from the factory. The app makes you change it before
+        going on (chapter~\ref{sec:seguridad}).
 \end{enumerate}
 With these boards it also connects \textbf{over WiFi}: section "The Android app over WiFi" in chapter~\ref{sec:red}.
 
@@ -1383,6 +1371,8 @@ its battery optimisation: \emph{Settings → Apps → Chirptenna APRS → Batter
   \item \textbf{Config}: device status, quick settings and the connection. The \boton{Beacon} button
         in the header sends a beacon from any tab.
   \item \textbf{SOS alert} with siren, distance and bearing, also with the phone locked.
+  \item \textbf{Security}: the PIN, the keys and \textbf{managing other nodes} by radio, and telemetry
+        \textbf{charts} (chapter~\ref{sec:seguridad}).
   \item It also works with \textbf{other LoRa APRS firmwares} (CA2RXU, EA7JRS's APRS LoRa+) through
         their TNC, over Bluetooth LE or WiFi.
 \end{itemize}
@@ -1401,6 +1391,238 @@ The app changes faster than the firmware, so its manual goes with it: in the app
 \end{center}
 It covers each tab, messages and acks, the General channel, the SOS alert, use with other firmwares,
 permissions and common problems.
+
+% ==================================================================
+\capitulo{PIN, keys and radio administration}{SECURITY}
+\label{sec:seguridad}
+
+\dice{portatil}{From version \textbf{0.3.0} the device asks for a PIN over Bluetooth and can manage another one that is far
+away, by radio. You will notice the first as soon as you connect. The second is off by default: if you
+don't need it, you can skip that part of the chapter.}
+
+\begin{aviso}
+0.3.0 is a \textbf{test} version. Don't put it yet on a device you can't reach with a USB cable, such as a
+digi on a mountain.
+\end{aviso}
+
+\subsection{Moving to 0.3.0}
+\begin{enumerate}
+  \item \textbf{Update the app too} (0.6.0 or later): earlier ones can't change the PIN. The web page is already
+        up to date.
+  \item Install the firmware as usual. Your callsign and settings are kept.
+  \item Turn the device on or press its button: for \textbf{3 minutes} it accepts new phones.
+  \item Connect the app. The phone asks for the PIN: \textbf{123456}.
+  \item The app opens the PIN page by itself. Set your own; until then, nothing else works over Bluetooth.
+\end{enumerate}
+If the phone doesn't connect, it almost always remembers the old pairing: in the phone's \emph{Settings →
+Bluetooth}, forget the device and connect again.
+
+On ESP32 boards, \textbf{every install from the web page erases the pairings}: after updating, forget the device on the
+phone and pair it again. The PIN, the keys and the settings are kept.
+
+\subsection{The Bluetooth PIN}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app-en/pin}\\[1mm]{\small \emph{Config → Security}}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+It is asked once per phone or computer, and covers everything that connects over Bluetooth: the app, the web page, aprs.fi…
+
+\begin{itemize}
+  \item \textbf{Change it} in the app, under \emph{Config → Security}, or on the web page, in the \web{Security and
+        radio administration} card. It is 6 digits. Phones already paired still work.
+  \item \textbf{Code on screen}: if your device has a display, it can show a different code each time instead
+        of the fixed PIN. It is the safest option. Applies after a restart.
+  \item \textbf{The 3 minutes}: once that time has passed since you turned it on or pressed the button, it
+        accepts no new phones. Paired ones always connect.
+  \item \textbf{Three failures} with the PIN close the door: press the device's button and try again.
+  \item \textbf{Forget all phones} removes them from the device. Then you also have to remove the device in each
+        phone's Bluetooth settings.
+\end{itemize}
+\end{minipage}\par\medskip
+
+\begin{consejo}
+\textbf{Forgot the PIN?} Connect the device over \textbf{USB} to the web page and set another. USB never asks for a PIN:
+whoever holds the device is in charge. Going back to factory settings erases neither the PIN nor the keys.
+\end{consejo}
+
+\subsection{The WiFi key}
+WiFi doesn't use the PIN but the \textbf{WiFi and API key}. Each device creates its own, different on every one.
+\begin{itemize}
+  \item The app and the web page \textbf{store it by themselves} if you connect over Bluetooth first (the web page, also
+        over USB).
+  \item To copy it by hand, it shows in the app's \emph{Config → Security} and in the same card on the web page.
+  \item You can set another on the web page, in advanced mode: \web{API key}. If you leave it empty, the device creates a
+        new one.
+  \item Over WiFi, the PIN and keys can only be looked at, and other nodes can't be managed.
+\end{itemize}
+If you used the API from another program without a key, it now needs one.
+
+\subsection{Keys and fingerprint}
+For radio administration, devices recognise each other by their keys, not by the PIN. Each device creates two:
+\begin{itemize}
+  \item The \textbf{public} one can be shown to anyone. It is the one you add to the other device.
+  \item The \textbf{private} one never leaves the device.
+\end{itemize}
+The \textbf{fingerprint} is 12 letters and digits, such as \texttt{K7QM 2XWD 9RTB}, that sum up the public key. It lets you
+check at a glance, or over the phone, that the key you are about to add belongs to that device.
+
+\subsection{Managing a node by radio: what it is}
+Your device is the \textbf{administrator} and the distant one is the \textbf{node}. From the app, and through your device's
+radio, you can ask how it is doing and change its settings. It also works with a digi in between.
+
+Orders travel \textbf{in the clear and signed}. In the clear: anyone can read what you ask for. Signed: only those from
+devices listed in the node are valid, and replaying a recording is useless. Nothing is encrypted, and the format is
+public: it is in \texttt{doc/admin-radio.md} in the repository.
+
+\begin{nota}
+Orders are sent from the app (the APK or the Chrome version), connected over \textbf{Bluetooth} to your device. The web page
+handles the PIN, the keys and the lists. Both devices need firmware 0.3.0 or later, and yours also needs its own PIN and
+to be able to transmit.
+\end{nota}
+
+\subsection{Setting it up: once, with both devices at hand}
+Do it \textbf{before taking the node to its site}. Each device needs the other's key, and it can only be added over
+Bluetooth or USB, never by radio.
+
+\noindent\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+\begin{enumerate}
+  \item Set the callsign and your own PIN on \textbf{both} devices.
+  \item Connect the app to \textbf{your device}. That is enough for the app to remember its key.
+  \item Connect the app to the \textbf{node}. Under \emph{Config → Security → Keys and radio administration}:
+    \begin{itemize}
+      \item Tap \boton{Add an administrator} and pick your device from the list.
+      \item Compare the fingerprint with the one you saw on your device and tap \boton{It matches, add}.
+      \item Turn on \web{Allow radio administration}.
+    \end{itemize}
+  \item Connect the app to \textbf{your device} again, on the same page: \boton{Add a node} and pick the node.
+  \item \textbf{Try it right there}, with both on the table: open a session and ask for the status.
+\end{enumerate}
+\end{minipage}\hfill\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app-en/claves}\\[1mm]{\small Your device's keys}
+\end{minipage}\par\medskip
+
+If someone else has the other device, ask them for its key: \boton{Copy the public key} copies it with the callsign in front,
+and you paste it under \web{Or paste its key}. Compare the fingerprint by voice.
+
+\begin{consejo}
+\textbf{Always list two administrators} on each node: if you lose one, you are not locked out. There is room for 4, and each
+administrator can manage 12 nodes. The \textbf{first} in the list is the owner: it can't be removed by radio.
+\end{consejo}
+
+The list stores the callsign with its SSID. If you change a device's, add it again on the other one.
+
+\subsection{Sending orders}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app-en/admin}\\[1mm]{\small A change on trial}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+\begin{enumerate}
+  \item Tap the node on the map and then \boton{Manage}, or go through the keys page.
+  \item Tap \boton{Open session}. Both devices check their keys; it takes about 10 seconds.
+  \item Send orders one at a time and wait for each reply. If none comes, your device repeats the order every
+        35 seconds, up to 4 times.
+  \item When you finish, \boton{End}. If you forget, it closes by itself after 3 minutes without orders.
+\end{enumerate}
+Each reply shows \emph{Signature checked}: it comes from your node and nobody has altered it. The node's display shows
+\emph{RADIO ORDER} with the callsign of whoever sent it.
+
+If there is no reply after several tries, you can't tell whether the order got there: ask for the status before repeating it.
+\end{minipage}\par\medskip
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.1cm} L >{\raggedright\arraybackslash}p{2.9cm}}
+\toprule
+In the app & What it does & When it is saved \\ \midrule
+Status, Heard, Ping & Battery, repeats per hour and uptime; who it hears direct and how strong; how you
+  reached it & Changes nothing \\
+Beacon & Sends its beacon now & Changes nothing \\
+Block list & Blocks or removes a station, and shows the list & At once \\
+Interval, telemetry and comment & Under \emph{More settings}. The interval, in seconds: at least 600 on a digi and 60 on a
+  tracker & At once \\
+Repeater & Stops the digi or starts it. Stopped, it neither repeats nor beacons, but it answers & On trial, 10 min \\
+Power & In dBm, within what the chip allows & On trial, 10 min \\
+Mode & Digi, Tracker or Tracker + Digi & On trial, 10 min \\
+WIDE1-1, WIDEn-N, hops, GPS & Under \emph{More settings} & On trial, 10 min \\
+iGate & Under \emph{More settings} & On trial, 10 min \\
+Radio & Frequency, bandwidth, SF and CR, always within the same band & On trial, 5 min \\
+Restart & Restarts the node. The session closes and anything on trial is lost & \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Changes on trial}
+A wrong change can leave the node unable to answer: too little power, another mode, another frequency… That is why
+those changes \textbf{are not saved} until you confirm them:
+
+\begin{itemize}
+  \item After the change, check that the node still answers: ask for \emph{Status} or \emph{Ping}.
+  \item If all is well, \boton{Confirm the change}. If not, \boton{Undo it now}.
+  \item \textbf{If you do nothing, it goes back by itself to how it was} when the time is up, or if it restarts.
+\end{itemize}
+There can only be one change on trial: until you confirm or undo it, the node accepts no other.
+
+\subsection{Changing its frequency}
+\noindent\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+It is the most delicate order, because both devices have to move together:
+\begin{enumerate}
+  \item Under \emph{Radio}, enter the four values and tap \boton{Try for 5 minutes}.
+  \item The node answers and moves to the new settings. \textbf{Your device follows}.
+  \item Ask for the status. If it answers, \boton{Confirm the change}.
+  \item The node stays there and \textbf{your device goes back to its own}.
+\end{enumerate}
+If you don't confirm within 5 minutes, both go back to the previous ones.
+
+From then on you don't hear each other, because your radio settings differ. The app remembers it and, when you manage that
+node, offers \boton{Move my device to those settings}: your device changes for 5 minutes and then goes back by itself.
+\end{minipage}\hfill\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app-en/radio}\\[1mm]{\small Radio settings, 5-minute trial}
+\end{minipage}\par\medskip
+
+\begin{aviso}
+A digi on another frequency stops serving those who used it, and your app won't be able to reach it through the digis on the
+usual frequency. Only change it if you have thought it through.
+\end{aviso}
+
+\subsection{What can't be done by radio}
+\begin{itemize}
+  \item Changing the PIN, the keys, the callsign, the WiFi password, the battery thresholds or the firmware.
+  \item Adding administrators.
+  \item Setting the node to \emph{listen only}: it couldn't answer to go back.
+  \item Moving it to another band: the antenna is a different one.
+\end{itemize}
+With a low battery, the node stops transmitting and doesn't answer either. It recovers by itself once it charges again.
+
+\begin{peligro}
+\textbf{If a device is lost or stolen}, remove it from your nodes' administrator list as soon as you can: over USB or
+Bluetooth or, from another administrator, with the order \texttt{admin del EA1ABC-7} under \emph{More settings → Manual order}. If
+it was the first in the list, only USB or Bluetooth will do.
+\end{peligro}
+
+\subsection{Questions anyone can ask}
+With no keys or session, any station can send your device a normal APRS message with one of these words:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\ttfamily}p{1.9cm} L >{\raggedright\arraybackslash}p{4.3cm}}
+\toprule
+\normalfont\bfseries Message & \bfseries What it answers & \bfseries At most \\ \midrule
+?APRSS & Mode, version, battery, repeats per hour and uptime & 1 every 30 s and 20 per hour \\
+?APRSD & Stations it hears direct & 1 every 30 s and 20 per hour \\
+?PING? & Whether you arrived direct or through which digi, and how strong & 1 every 10 s and 60 per hour \\ \bottomrule
+\end{tabularx}
+\end{center}
+The limits cover everyone together, and \texttt{?APRSS} and \texttt{?APRSD} share theirs. They change nothing, and only those arriving by radio are answered. In the app they are the \emph{Status}, \emph{Heard} and
+\emph{Ping} buttons. Turn them off on the web page, in the \web{Security and radio administration} card.
+
+\subsection{The charts}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app-en/telemetria}\\[1mm]{\small Telemetry from a digi}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+The app keeps \textbf{7 days} of the telemetry it hears from any station, and also what they answer to
+\emph{Ask status}. Tap the station on the map and then \boton{Charts}.
+
+\begin{itemize}
+  \item Slide your finger along a chart to see the values at that moment.
+  \item \boton{See the data} shows them in a table.
+  \item A gap in the line is a while when nothing was heard.
+\end{itemize}
+For a digi to send its telemetry, tick it in its settings: by radio, under \emph{More settings → Telemetry}.
+\end{minipage}\par\medskip
 
 % ==================================================================
 \capitulo{2.4 GHz (experimental)}{2.4 GHz}
@@ -1442,6 +1664,21 @@ It doesn't start properly after updating & Export your settings and install agai
 The WiFi box stays as an outline & Network and password; the network must be 2.4 GHz. Move it closer to the router. \\
 The iGate doesn't get verified & Check the passcode: it's for the callsign without SSID. With \texttt{-1} it only receives. \\
 The iGate doesn't send messages down & Tick \web{Internet → radio} and check you're not in listen only. It only sends those for stations heard on the radio. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Bluetooth, PIN and radio administration}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.6cm} L}
+\toprule
+What happens & Try this \\ \midrule
+The phone says the PIN is wrong & The factory one is 123456. After three failures, press the device's button. If you don't remember it, set another over USB. \\
+It shows up but doesn't pair & Press the device's button: it only accepts new phones for 3 minutes. If it was already paired, forget it in the phone's Bluetooth settings. \\
+It says \emph{change the factory PIN first} & Until you change it, nothing else works over Bluetooth (chapter~\ref{sec:seguridad}). \\
+Over WiFi it asks for a key & It isn't the PIN: it's the WiFi key. Connect once over Bluetooth and it is stored by itself. \\
+After updating, the phone doesn't connect & Forget the device in the phone's Bluetooth settings: installing erases the pairings. \\
+An app doesn't connect to port 8001 & Tick \web{KISS TNC over TCP}: it is off by default since 0.3.0. \\
+The node doesn't answer when opening a session & Both on 0.3.0, on the same frequency and within range. On the node: administration on, PIN changed and your key listed with your current callsign and SSID. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
@@ -1506,6 +1743,13 @@ Blinks as many times as presses it counted (2–4).\\
 Fast flashes: SOS countdown.
 \end{chuleta}
 
+\begin{chuleta}{Bluetooth and nodes}
+Factory PIN: \textbf{123456}. Change it.\\
+New phones: 3 min after power-on or a press.\\
+Forgot the PIN? Set another over USB.\\
+Unconfirmed trial: it undoes itself.
+\end{chuleta}
+
 \begin{chuleta}{Remember}
 Antenna before powering up.\\
 No callsign: listen only (except SOS).\\
@@ -1515,7 +1759,7 @@ Real emergency: \textbf{112}.
 \end{multicols}
 
 \vfill
-\begin{center}\includegraphics[width=0.32\linewidth]{grillos/portatil}\end{center}
+\begin{center}\includegraphics[width=0.2\linewidth]{grillos/portatil}\end{center}
 
 % ==================================================================
 \capitulo{Appendices}{APPENDICES}
@@ -1536,13 +1780,19 @@ The web page talks to the device with one JSON line per message, over USB (11520
   \texttt{"tx":false} it goes to listen only and with \texttt{"tx":true} it transmits again \\
 \{"cmd":"beacon"\} & Beacon now \\
 \{"cmd":"msg","to":"EA1ABC","text":"hello"\} & APRS message \\
+\{"cmd":"sec"\} & Factory PIN or not, public key, fingerprint and lists \\
+\{"cmd":"pin","pin":"NNNNNN"\} & Changes the Bluetooth PIN \\
+\{"cmd":"remote","on":true\} & Allows radio administration \\
+\{"cmd":"peer","op":"add","role":"admin", "call":"EA1ABC-7","pub":"…"\} & Adds an administrator (\texttt{admin}) or a
+  node (\texttt{node}); with \texttt{"op":"del"}, removes it \\
 \{"cmd":"reboot"\} & Restarts \\
 \{"cmd":"dfu"\} & Download mode (ESP32-S3) or restart, to install \\
 \{"cmd":"factory"\} & Erases the settings \\ \bottomrule
 \end{tabularx}
 \end{center}
 The device answers with \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
-\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} or \texttt{error}.
+\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} or \texttt{error}. With the factory PIN,
+over Bluetooth it only answers \texttt{hello}, \texttt{get}, \texttt{status}, \texttt{sec} and \texttt{pin}.
 
 The same USB port can speak \textbf{KISS} (the \web{KISS TNC over USB} option on the web page): AX.25
 frames between \texttt{0xC0}. In KISS mode no JSON goes out; the first line starting with \texttt{\{}
@@ -1597,8 +1847,10 @@ ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off 
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
   T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
   If a packet is coming in, it waits for it to end before transmitting. \\
-ESP32 0.3.0 & December 2026 & PIN for Bluetooth and a separate key for WiFi. KISS TNC over TCP off by default. Radio administration of a node with signed orders, from the app. Status, heard
-  and ping questions by radio. \\ \bottomrule
+ESP32 0.3.0 & December 2026 & New chapter: PIN for Bluetooth, a separate key for WiFi, managing a node by radio with signed
+  orders and changes on trial, status, heard and ping questions, and charts in the app. KISS TNC over TCP off by
+  default. Without internet, the iGate keeps listening while it tries to connect. Better Bluetooth connection.
+  100~\% humidity is sent correctly. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

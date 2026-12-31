@@ -2,7 +2,8 @@
 # Copyright (C) 2026 sqtactical y colaboradores de Chirptenna APRS
 """Imágenes del README: capturas de la app de verdad (docs/app) con datos de ejemplo, y la portada.
 
-    python tools/capturas_readme.py [ruta/a/chrome-o-edge]   ->  docs/img/readme/
+    python tools/capturas_readme.py [ruta/a/chrome-o-edge]            ->  docs/img/readme/
+    python tools/capturas_readme.py --manual [ruta/a/chrome-o-edge]   ->  manual/img/app/ y app-en/
 
 Sirve docs/ en local, abre la app en Chrome o Edge sin ventana, le mete estaciones y mensajes
 inventados y la fotografía dentro de un marco de móvil. La portada junta esas capturas con las
@@ -28,7 +29,6 @@ ANCHO, ALTO = 390, 800
 
 # Datos de ejemplo: se inyectan después de main.js, así que ven sus variables
 DATOS = r"""
-<script>
 (() => {
   const vista = new URLSearchParams(location.search).get('vista');
   const T = Date.now(), min = 60e3, tx = (es, en) => (I18N.lang === 'en' ? en : es);
@@ -37,7 +37,7 @@ DATOS = r"""
   sos.alarm = () => {};
   ui.conn('on');
   const yo = [40.7893, -4.0052];
-  dev.hello = { evt: 'hello', board: 'T-Beam', version: '0.2.6' };
+  dev.hello = { evt: 'hello', board: 'T-Beam', version: '0.3.0' };
   dev.status = { evt: 'status', call: 'EA1ABC-7', uptime: 15780, battery: { pct: 82, v: 3.98 }, air: { ch: 4.2, tx: .3 },
     gps: { on: true, fix: true, sats: 9, lat: yo[0], lon: yo[1], speed: 4, alt: 1860 }, counters: { rx: 214, tx: 31, digi: 0 } };
   ui.status(dev.status);
@@ -69,9 +69,36 @@ DATOS = r"""
     store.sos['EB1QRS-7'] = { call: 'EB1QRS-7', t: T - 20e3, first: T - 50e3, n: 2, lat: 40.7968, lon: -3.9940, rssi: -98, snr: 7.5, via: '', comment: tx('EMERGENCIA', 'EMERGENCY'), ackT: 0 };
     sos.show('EB1QRS-7');
   }
+  // PIN, claves y administración por radio
+  const sd = (x) => sec.on({ pinDefault: false, mustPin: false, screen: true, code: false, pairing: 154, remote: false, maxAdmins: 4, maxNodes: 12,
+    pub: 'mT4xQ9vLk2RzN7bWc5YpHs8dJf3GaE6uTi1oXrKqBvM', fp: 'K7QM 2XWD 9RTB', wifiKey: 'h7Kp2mWx9RtQ', admins: [],
+    nodes: [{ call: 'EA1DIG-10', fp: 'T4NC 8HJE 0VPA' }, { call: 'EA1DIG-11', fp: '5GZR W3KD M6YS' }], ...x });
+  dev.config = { callsign: 'EA1ABC', ssid: 7, tx: true, mode: 'tracker', radio: { freq: 433.775, bw: 125, sf: 12, cr: 5 } };
+  const digi = 'EA1DIG-10';
+  if (vista === 'pin') sd({ pinDefault: true, mustPin: true });
+  if (vista === 'claves') { sd({ remote: true, admins: [{ call: 'EA1ABC-9', fp: 'B2HF 7QXN C4TJ' }, { call: 'EB1QRS-7', fp: '9MVD 3WPK E8ZR' }] }); page.open(keysView); }
+  if (vista === 'admin' || vista === 'radio') {
+    sd();
+    adm.s = { state: 'open', node: digi, until: T + 141e3, wait: false, tries: 0, mine: null };
+    if (vista === 'admin') adm.trials[digi] = { what: 'power=14', until: T + 548e3, radio: '' };
+    adm.logs[digi] = [{ q: 'set power 14', text: tx('A PRUEBA 10 min power=14', 'TRIAL 10 min power=14'), sig: true, t: T - 52e3 },
+      { q: 'status', text: 'Digi 0.3.0 3.92V 71% 12rep/h 3d4h', sig: true, t: T - 80e3 }];
+    page.open(admView(digi));
+    if (vista === 'radio') { page.cur.panel = 'radio'; page.render(); $('#pageBody .panel').scrollIntoView({ block: 'center' }); }
+  }
+  if (vista === 'telemetria') {
+    const d = [];
+    for (let i = 47; i >= 0; i--) {
+      const h = new Date(T - i * 30 * min).getHours() + new Date(T - i * 30 * min).getMinutes() / 60, sol = Math.max(0, Math.sin((h - 8) / 11 * Math.PI));
+      if (i === 20 || i === 21 || i === 22 || i === 23) continue;
+      d.push([T - i * 30 * min - 4 * min, String(100 - i), 385 + Math.round(26 * sol - (h < 8 ? h : 0)), 4 + Math.round(13 * sol), 14 + (i * 7) % 11, 5 + (i * 5) % 8, 3 + (i * 3) % 5]);
+    }
+    store.telem[digi] = { n: ['Bat', 'Temp', 'RxPkt', 'Digi', 'Canal'], u: ['V', 'C', 'pkt', 'pkt', '%'], e: [0, .01, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], d, s: [] };
+    sd();
+    page.open(teleView(digi));
+  }
   $('#toast').hidden = true;
 })();
-</script>
 """
 
 # La app, en un marco de móvil. Un iframe porque Chrome no baja de 500 px de ancho de ventana
@@ -103,8 +130,9 @@ LEMAS = {
 
 
 def navegador():
-    if len(sys.argv) > 1:
-        return sys.argv[1]
+    ruta = [a for a in sys.argv[1:] if a != "--manual"]
+    if ruta:
+        return ruta[0]
     pf = [os.environ.get(v, "") for v in ("ProgramFiles", "ProgramFiles(x86)")]
     cand = [os.path.join(p, r) for p in pf for r in (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")]
     cand += [shutil.which(n) or "" for n in ("google-chrome", "chromium", "chrome", "microsoft-edge")]
@@ -123,7 +151,10 @@ class Web(http.server.SimpleHTTPRequestHandler):
             s = io.open(os.path.join(RAIZ, "docs", "app", "index.html"), encoding="utf-8").read()
             fin = '<script src="main.js"></script>'
             assert s.count(fin) == 1
-            return self.html(s.replace(fin, fin + DATOS))
+            # En un fichero aparte: la app no deja correr scripts escritos en la página
+            return self.html(s.replace(fin, fin + '<script src="captura.js"></script>'))
+        if ruta == "/app/captura.js":
+            return self.html(DATOS, "text/javascript")
         if ruta == "/_marco.html":
             vista, _, lang = q.partition("-")
             return self.html(MARCO.format(w=ANCHO, h=ALTO, vista=vista, lang=lang or "es"))
@@ -137,10 +168,10 @@ class Web(http.server.SimpleHTTPRequestHandler):
             return os.path.join(RAIZ, "manual", "img", *path[6:].split("/"))
         return super().translate_path(path)
 
-    def html(self, s):
+    def html(self, s, tipo="text/html"):
         b = s.encode("utf-8")
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", tipo + "; charset=utf-8")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
@@ -175,6 +206,13 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Web, directory=os.path.join(RAIZ, "docs")))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}"
+    if "--manual" in sys.argv:
+        fotos = [(v, s) for v in ("pin", "claves", "admin", "radio", "telemetria") for s in ("", "-en")]
+        for _, s in fotos:
+            os.makedirs(os.path.join(RAIZ, "manual", "img", "app" + s), exist_ok=True)
+        with ThreadPoolExecutor(2) as ex:
+            list(ex.map(lambda x: foto(exe, f"{base}/_marco.html?{x[0]}{x[1]}", os.path.join(RAIZ, "manual", "img", "app" + x[1], x[0] + ".png"), 640, ALTO + 50, 1.5), fotos))
+        return srv.shutdown()
     vistas = [v + s for v in ("chat", "mapa", "oidos", "sos") for s in ("", "-en")]
     with ThreadPoolExecutor(2) as ex:
         list(ex.map(lambda v: foto(exe, f"{base}/_marco.html?{v}", os.path.join(SALIDA, f"app-{v}.png"), 640, ALTO + 50, 1.5), vistas))

@@ -228,11 +228,12 @@ fábrica.
 radio y lo puede romper. Antena primero, USB después.
 \end{peligro}
 
-\subsection{En cinco pasos}
+\subsection{En seis pasos}
 \begin{enumerate}
   \item Instala el firmware (capítulo~\ref{sec:flasheo}).
   \item Abre la web \texttt{sqtactical.github.io/Chirptenna-APRS} y pulsa \boton{Conectar USB}.
   \item Pon tu indicativo, elige el modo y la región, y pulsa \boton{Guardar en el equipo}.
+  \item Si vas a usar el móvil, conéctalo por Bluetooth con el PIN \textbf{123456} y cámbialo (capítulo~\ref{sec:seguridad}).
   \item Sal a la calle con cielo despejado para que el GPS coja posición.
   \item Busca tu indicativo en \texttt{aprs.fi} cuando pase cerca un iGate. ¡Cri-cri!
 \end{enumerate}
@@ -309,6 +310,9 @@ Si la placa ya está conectada a la web, no hace falta buscar el botón RESET: e
 No desconectes el USB mientras la barra avanza. Si algo sale mal, no te preocupes: el bootloader no
 se toca, así que siempre puedes volver a la instalación por \texttt{.uf2}.
 \end{aviso}
+
+Si vienes de una versión anterior a la \textbf{0.3.0}, el Bluetooth pasa a pedir un PIN: lee antes
+«Al pasar a la 0.3.0», en el capítulo~\ref{sec:seguridad}.
 
 \subsection{¿Vienes de Meshtastic?}
 Elige \textbf{la misma placa} que en Meshtastic: el pinout es idéntico. Instala por \texttt{.uf2}
@@ -432,29 +436,14 @@ quema el amplificador. La casilla «el módulo lleva amplificador» viene marcad
 limita sola. Desmárcala \emph{solo} si tu módulo no lleva amplificador (por ejemplo E28-2G4M12S).
 \end{peligro}
 
-\subsection{PIN, claves y administración por radio}
-\label{sec:seguridad}
-\textbf{El PIN.} La primera vez que conectas un móvil o un ordenador por Bluetooth pide un PIN. De fábrica es
-\textbf{123456}: cámbialo en la web o en la app, porque con él cualquiera que esté cerca puede entrar en tu equipo.
-Hasta que lo cambies, por Bluetooth no deja hacer nada más. Vale también para aprs.fi y las demás apps. El equipo solo acepta móviles nuevos durante \textbf{3 minutos} después de
-encenderlo o de pulsar su botón, y tras tres fallos hay que pulsarlo otra vez. Con pantalla puedes elegir que enseñe
-un código distinto cada vez. Si olvidas el PIN, pon otro por USB.
+\subsection{El PIN del Bluetooth}
+La primera vez que conectas un móvil o un ordenador por Bluetooth pide un PIN. De fábrica es \textbf{123456}, y hasta
+que lo cambies, por Bluetooth no deja hacer nada más. Se cambia en la app o en la web, en la tarjeta \web{Seguridad y
+administración por radio}. El equipo solo acepta móviles nuevos durante \textbf{3 minutos} después de encenderlo o de
+pulsar su botón. Por USB no se pide.
 
-\begin{nota}
-Al pasar a la 0.3.0, los móviles que ya usabas pueden no conectar: en los ajustes de Bluetooth del móvil, olvida el
-equipo y conéctalo de nuevo.
-\end{nota}
-
-\textbf{Administrar por radio.} Desde la app, tu equipo puede consultar y ajustar otro que esté lejos: baliza,
-potencia, modo, repetidor, lista negra, frecuencia… Las órdenes van en claro y firmadas: cualquiera puede leerlas,
-pero solo los equipos que hayas apuntado pueden darlas. Viene \textbf{apagado}. Para usarlo, cambia el PIN del nodo,
-enciéndelo y añade en cada equipo la clave del otro, por USB o Bluetooth. Apunta siempre dos administradores.
-
-Lo que podría dejar al nodo sin contestar queda \textbf{a prueba} 10 minutos (5 si es la radio): si no lo confirmas,
-vuelve solo a como estaba. Por radio no se cambian las claves, el PIN, el indicativo ni el firmware.
-
-\textbf{Preguntas.} Cualquiera puede mandarle un mensaje con \texttt{?APRSS} (estado), \texttt{?APRSD} (a quién oye en
-directo) o \texttt{?PING?} (cómo le ha llegado), y el equipo contesta. No cambian nada, y se pueden apagar en la web.
+En esa tarjeta están también las claves para \textbf{administrar un nodo por radio}. Todo ello, paso a paso, en el
+capítulo~\ref{sec:seguridad}.
 
 \subsection{Bluetooth, batería y mensajes}
 \label{sec:web-mensajes}
@@ -1169,6 +1158,8 @@ La app está en español y en inglés, y cambia a menudo. Si encuentras un fallo
         notificaciones no hay aviso de SOS con el móvil bloqueado.
   \item Pulsa \boton{Conectar} (arriba a la derecha) y elige el equipo con tu indicativo (\emph{EA1ABC-7 Chirptenna}). Desde
         entonces se conecta sola. No hace falta tener marcada \web{TNC KISS por Bluetooth}.
+  \item El móvil pide el PIN: de fábrica, \textbf{123456}. La app te hace cambiarlo antes de seguir
+        (capítulo~\ref{sec:seguridad}).
 \end{enumerate}
 Por WiFi se conecta solo con placas ESP32 (lo explica su manual); estas placas van por Bluetooth.
 
@@ -1185,6 +1176,8 @@ batería: \emph{Ajustes → Aplicaciones → Chirptenna APRS → Batería → Si
   \item \textbf{Config}: estado del equipo, configuración rápida y la conexión. El botón
         \boton{Baliza} de la cabecera manda la baliza desde cualquier pestaña.
   \item \textbf{Aviso de SOS} con sirena, distancia y rumbo, también con el móvil bloqueado.
+  \item \textbf{Seguridad}: el PIN, las claves y la \textbf{administración de otros nodos} por radio, y
+        \textbf{gráficas} de telemetría (capítulo~\ref{sec:seguridad}).
   \item También funciona con \textbf{otros firmwares} de LoRa APRS (CA2RXU, APRS LoRa+ de EA7JRS)
         a través de su TNC, por Bluetooth LE o por WiFi.
 \end{itemize}
@@ -1203,6 +1196,225 @@ La app cambia más deprisa que el firmware, así que su manual va con ella: en l
 \end{center}
 Explica cada pestaña, los mensajes y los acuses, el canal General, el aviso de SOS, el uso con otros
 firmwares, los permisos y los problemas frecuentes.
+
+% ==================================================================
+\capitulo{PIN, claves y administración por radio}{SEGURIDAD}
+\label{sec:seguridad}
+
+\dice{portatil}{Desde la versión \textbf{0.3.0} el equipo pide un PIN por Bluetooth y puede manejar otro que esté
+lejos, por radio. Lo primero lo notas nada más conectar. Lo segundo viene apagado: si no lo necesitas,
+puedes saltarte esa parte del capítulo.}
+
+\begin{aviso}
+La 0.3.0 es una versión \textbf{de prueba}. No la pongas todavía en un equipo al que no puedas llegar con un
+cable USB, como un digi en un monte.
+\end{aviso}
+
+\subsection{Al pasar a la 0.3.0}
+\begin{enumerate}
+  \item \textbf{Actualiza también la app} (0.6.0 o posterior): las anteriores no saben cambiar el PIN. La web ya
+        está al día.
+  \item Instala el firmware como siempre. El indicativo y los ajustes se conservan.
+  \item Enciende el equipo o pulsa su botón: durante \textbf{3 minutos} acepta móviles nuevos.
+  \item Conecta la app. El móvil pide el PIN: \textbf{123456}.
+  \item La app abre sola la página del PIN. Pon el tuyo; hasta entonces, por Bluetooth no deja hacer nada más.
+\end{enumerate}
+Si el móvil no conecta, casi siempre es porque recuerda el emparejamiento antiguo: en \emph{Ajustes → Bluetooth}
+del móvil, olvida el equipo y conéctalo otra vez.
+%% ESP32: AL PASAR
+
+\subsection{El PIN del Bluetooth}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app/pin}\\[1mm]{\small \emph{Config → Seguridad}}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+Se pide una vez por cada móvil u ordenador, y vale para todo lo que se conecta por Bluetooth: la app, la web, aprs.fi…
+
+\begin{itemize}
+  \item \textbf{Cámbialo} en la app, en \emph{Config → Seguridad}, o en la web, en la tarjeta \web{Seguridad y
+        administración por radio}. Son 6 cifras. Los móviles ya emparejados siguen valiendo.
+  \item \textbf{Código en pantalla}: si tu equipo tiene pantalla, puede enseñar un código distinto cada vez en
+        lugar del PIN fijo. Es lo más seguro. Se aplica al reiniciar.
+  \item \textbf{Los 3 minutos}: pasado ese tiempo desde que lo enciendes o pulsas el botón, no acepta móviles
+        nuevos. Los ya emparejados conectan siempre.
+  \item \textbf{Tres fallos} con el PIN cierran la puerta: pulsa el botón del equipo y prueba otra vez.
+  \item \textbf{Olvidar todos los móviles} los borra del equipo. Después hay que quitar el equipo también en los
+        ajustes de Bluetooth de cada móvil.
+\end{itemize}
+\end{minipage}\par\medskip
+
+\begin{consejo}
+\textbf{¿Has olvidado el PIN?} Conecta el equipo por \textbf{USB} a la web y pon otro. Por USB no se pide PIN: quien tiene el
+equipo en la mano, manda. Volver a los valores de fábrica no borra ni el PIN ni las claves.
+\end{consejo}
+
+%% ESP32: CLAVE WIFI
+\subsection{Las claves y la huella}
+Para administrar por radio, los equipos se reconocen por sus claves, no por el PIN. Cada equipo crea dos:
+\begin{itemize}
+  \item La \textbf{pública} se puede enseñar a cualquiera. Es la que se apunta en el otro equipo.
+  \item La \textbf{privada} no sale nunca del equipo.
+\end{itemize}
+La \textbf{huella} son 12 letras y números, como \texttt{K7QM 2XWD 9RTB}, que resumen la clave pública. Sirve para comprobar
+de un vistazo, o por teléfono, que la clave que vas a apuntar es la de ese equipo.
+
+\subsection{Administrar un nodo por radio: qué es}
+Tu equipo hace de \textbf{administrador} y el que está lejos, de \textbf{nodo}. Desde la app, y a través de la radio de tu
+equipo, puedes preguntarle cómo está y cambiarle ajustes. Funciona también si hay un digi por medio.
+
+Las órdenes van \textbf{en claro y firmadas}. En claro: cualquiera puede leer qué pides. Firmadas: solo valen las de los
+equipos apuntados en el nodo, y repetir una grabación no sirve de nada. No se cifra nada, y el formato es
+público: está en \texttt{doc/admin-radio.md} del repositorio.
+
+\begin{nota}
+Las órdenes se mandan desde la app (el APK o la versión para Chrome), conectada por \textbf{Bluetooth} a tu equipo. La web
+sirve para el PIN, las claves y las listas. Los dos equipos necesitan el firmware 0.3.0 o posterior, y el tuyo, además, tener
+su propio PIN y poder transmitir.
+\end{nota}
+
+\subsection{Prepararlo: una vez, con los dos equipos a mano}
+Hazlo \textbf{antes de subir el nodo a su sitio}. Cada equipo necesita la clave del otro, y solo se puede apuntar por
+Bluetooth o USB, nunca por radio.
+
+\noindent\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+\begin{enumerate}
+  \item Pon el indicativo y un PIN propio en \textbf{los dos} equipos.
+  \item Conecta la app a \textbf{tu equipo}. Con eso la app ya recuerda su clave.
+  \item Conecta la app al \textbf{nodo}. En \emph{Config → Seguridad → Claves y administración por radio}:
+    \begin{itemize}
+      \item Pulsa \boton{Añadir un administrador} y elige tu equipo de la lista.
+      \item Compara la huella con la que viste en tu equipo y pulsa \boton{Coincide, añadir}.
+      \item Enciende \web{Permitir la administración por radio}.
+    \end{itemize}
+  \item Vuelve a conectar la app a \textbf{tu equipo}, en la misma página: \boton{Añadir un nodo} y elige el nodo.
+  \item \textbf{Pruébalo ahí mismo}, con los dos encima de la mesa: abre sesión y pide el estado.
+\end{enumerate}
+\end{minipage}\hfill\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app/claves}\\[1mm]{\small Las claves de tu equipo}
+\end{minipage}\par\medskip
+
+Si el otro equipo lo tiene otra persona, que te mande su clave: \boton{Copiar la clave pública} la copia con el indicativo
+delante, y se pega en \web{O pega su clave}. Compara la huella de viva voz.
+
+\begin{consejo}
+\textbf{Apunta siempre dos administradores} en cada nodo: si pierdes uno, no te quedas fuera. Caben 4, y cada
+administrador puede llevar 12 nodos. El \textbf{primero} de la lista es el dueño: por radio no se le puede quitar.
+\end{consejo}
+
+La lista guarda el indicativo con su SSID. Si cambias el de un equipo, vuelve a añadirlo en el otro.
+
+\subsection{Mandar órdenes}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app/admin}\\[1mm]{\small Un cambio a prueba}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+\begin{enumerate}
+  \item Toca el nodo en el mapa y pulsa \boton{Administrar}, o entra por la página de las claves.
+  \item Pulsa \boton{Abrir sesión}. Los dos equipos comprueban sus claves; tarda unos 10 segundos.
+  \item Manda las órdenes de una en una y espera cada respuesta. Si no llega, tu equipo la repite cada 35 segundos,
+        hasta 4 veces.
+  \item Al acabar, \boton{Terminar}. Si te olvidas, se cierra sola a los 3 minutos sin órdenes.
+\end{enumerate}
+Cada respuesta lleva \emph{Firma comprobada}: es de tu nodo y nadie la ha cambiado. En la pantalla del nodo sale
+\emph{ORDEN POR RADIO} con el indicativo de quien la manda.
+
+Con \emph{Sin respuesta tras varios intentos} no se sabe si la orden llegó: pide el estado antes de repetirla.
+\end{minipage}\par\medskip
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.1cm} L >{\raggedright\arraybackslash}p{2.9cm}}
+\toprule
+En la app & Qué hace & Cuándo se guarda \\ \midrule
+Estado, Oídas, Ping & Batería, repetidos por hora y tiempo encendido; a quién oye en directo y con qué señal; cómo le has
+  llegado & No cambia nada \\
+Baliza & Manda su baliza ahora & No cambia nada \\
+Lista negra & Bloquea o quita una estación, y enseña la lista & Al momento \\
+Intervalo, telemetría y comentario & En \emph{Más ajustes}. El intervalo, en segundos: 600 como mínimo en un digi y 60 en un
+  tracker & Al momento \\
+Repetidor & Para el digi o lo enciende. Parado no repite ni manda balizas, pero contesta & A prueba, 10 min \\
+Potencia & En dBm, dentro de lo que admite el chip & A prueba, 10 min \\
+Modo & Digi, Tracker o Tracker + Digi & A prueba, 10 min \\
+WIDE1-1, WIDEn-N, saltos, GPS & En \emph{Más ajustes} & A prueba, 10 min \\
+%% ESP32: IGATE
+Radio & Frecuencia, ancho, SF y CR, siempre dentro de la misma banda & A prueba, 5 min \\
+Reiniciar & Reinicia el nodo. La sesión se cierra y lo que esté a prueba se pierde & \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Los cambios a prueba}
+Un cambio equivocado puede dejar al nodo sin contestar: poca potencia, otro modo, otra frecuencia… Por eso esos cambios
+\textbf{no se guardan} hasta que los confirmas:
+
+\begin{itemize}
+  \item Después del cambio, comprueba que el nodo te sigue contestando: pide \emph{Estado} o \emph{Ping}.
+  \item Si va bien, \boton{Confirmar el cambio}. Si no, \boton{Deshacerlo ahora}.
+  \item \textbf{Si no haces nada, vuelve solo a como estaba} al acabar el tiempo, o si se reinicia.
+\end{itemize}
+Solo puede haber un cambio a prueba: hasta que lo confirmes o lo deshagas, el nodo no acepta otro.
+
+\subsection{Cambiarle la frecuencia}
+\noindent\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+Es la orden más delicada, porque los dos equipos tienen que moverse a la vez:
+\begin{enumerate}
+  \item En \emph{Radio}, pon los cuatro valores y pulsa \boton{Probar 5 minutos}.
+  \item El nodo contesta y se va a la radio nueva. \textbf{Tu equipo va detrás}.
+  \item Pide el estado. Si contesta, \boton{Confirmar el cambio}.
+  \item El nodo se queda allí y \textbf{tu equipo vuelve a la suya}.
+\end{enumerate}
+Si no confirmas en 5 minutos, los dos vuelven a la de antes.
+
+Desde ese momento no os oís, porque estáis en radios distintas. La app lo recuerda y, al administrar ese nodo, ofrece
+\boton{Pasar mi equipo a esa radio}: tu equipo se cambia durante 5 minutos y luego vuelve solo.
+\end{minipage}\hfill\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app/radio}\\[1mm]{\small La radio, a prueba 5 minutos}
+\end{minipage}\par\medskip
+
+\begin{aviso}
+Un digi en otra frecuencia deja de servir a quien lo usaba, y tu app no podrá hablarle a través de los digis de la
+frecuencia de siempre. Cámbiala solo si lo tienes pensado.
+\end{aviso}
+
+\subsection{Lo que no se puede hacer por radio}
+\begin{itemize}
+  \item Cambiar el PIN, las claves, el indicativo, la contraseña de la WiFi, los umbrales de batería o el firmware.
+  \item Añadir administradores.
+  \item Poner el nodo en \emph{solo escucha}: no podría contestar para volver atrás.
+  \item Pasarlo a otra banda: la antena es otra.
+\end{itemize}
+Con la batería baja, el nodo deja de transmitir y tampoco contesta. Se recupera solo cuando vuelve a cargar.
+
+\begin{peligro}
+\textbf{Si pierdes o te roban un equipo}, quítalo cuanto antes de la lista de administradores de tus nodos: por USB o
+Bluetooth o, desde otro administrador, con la orden \texttt{admin del EA1ABC-7} en \emph{Más ajustes → Orden a mano}. Si era el
+primero de la lista, solo se puede por USB o Bluetooth.
+\end{peligro}
+
+\subsection{Preguntas que puede hacer cualquiera}
+Sin claves ni sesión, cualquier estación puede mandarle a tu equipo un mensaje APRS normal con una de estas palabras:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\ttfamily}p{1.9cm} L >{\raggedright\arraybackslash}p{4.3cm}}
+\toprule
+\normalfont\bfseries Mensaje & \bfseries Qué contesta & \bfseries Como mucho \\ \midrule
+?APRSS & Modo, versión, batería, repetidos por hora y tiempo encendido & 1 cada 30 s y 20 por hora \\
+?APRSD & Estaciones que oye en directo & 1 cada 30 s y 20 por hora \\
+?PING? & Si ha llegado directo o por qué digi, y con qué señal & 1 cada 10 s y 60 por hora \\ \bottomrule
+\end{tabularx}
+\end{center}
+Los topes cuentan para todos juntos, y \texttt{?APRSS} y \texttt{?APRSD} comparten el suyo. No cambian nada y solo se contestan las que llegan por radio. En la app son los botones \emph{Estado}, \emph{Oídas} y
+\emph{Ping}. Se apagan en la web, en la tarjeta \web{Seguridad y administración por radio}.
+
+\subsection{Las gráficas}
+\noindent\begin{minipage}[t]{0.33\linewidth}\vspace{0pt}\centering
+\includegraphics[width=0.94\linewidth]{app/telemetria}\\[1mm]{\small Telemetría de un digi}
+\end{minipage}\hfill\begin{minipage}[t]{0.64\linewidth}\vspace{0pt}\setlength{\parskip}{5pt}
+La app guarda \textbf{7 días} de la telemetría que oye de cualquier estación, y también lo que contestan a
+\emph{Pedir estado}. Toca la estación en el mapa y pulsa \boton{Gráficas}.
+
+\begin{itemize}
+  \item Pasa el dedo por una gráfica para ver los valores de ese momento.
+  \item \boton{Ver los datos} los pone en una tabla.
+  \item Un corte en la línea es un rato en el que no se oyó nada.
+\end{itemize}
+Para que un digi mande su telemetría, márcala en su configuración: por radio, en \emph{Más ajustes → Telemetría}.
+\end{minipage}\par\medskip
 
 % ==================================================================
 \capitulo{2,4 GHz (experimental)}{2,4 GHz}
@@ -1241,6 +1453,18 @@ No me ve nadie en aprs.fi & Hace falta un iGate cerca que te oiga. Comprueba fre
 LLCC68 no transmite con el preset europeo & El LLCC68 no admite SF12 a 125 kHz. Usa un SX1262. \\
 La pantalla no enciende & Solo OLED I2C SSD1306/SH1106 en 0x3C o 0x3D. Mira el tipo en el modo avanzado. \\
 Se queda colgado tras actualizar & Instala por \texttt{.uf2} (capítulo~\ref{sec:flasheo}). La configuración se conserva. \\ \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Bluetooth, PIN y administración por radio}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.6cm} L}
+\toprule
+Qué pasa & Prueba esto \\ \midrule
+El móvil dice que el PIN no es correcto & De fábrica es 123456. Tras tres fallos, pulsa el botón del equipo. Si no lo recuerdas, pon otro por USB. \\
+Sale en la lista pero no empareja & Pulsa el botón del equipo: solo acepta móviles nuevos durante 3 minutos. Si ya estaba emparejado, olvídalo en los ajustes de Bluetooth del móvil. \\
+Pone \emph{cambia antes el PIN de fábrica} & Hasta que lo cambies no deja hacer otra cosa por Bluetooth (capítulo~\ref{sec:seguridad}). \\
+El nodo no contesta al abrir sesión & Los dos con la 0.3.0, en la misma frecuencia y al alcance. En el nodo: administración encendida, PIN cambiado y tu clave apuntada con tu indicativo y SSID de ahora. \\ \bottomrule
 \end{tabularx}
 \end{center}
 
@@ -1302,6 +1526,13 @@ Parpadea tantas veces como pulsaciones ha contado (2–4).\\
 Destellos rápidos: cuenta atrás de SOS.
 \end{chuleta}
 
+\begin{chuleta}{Bluetooth y nodos}
+PIN de fábrica: \textbf{123456}. Cámbialo.\\
+Móviles nuevos: 3 min tras encender o pulsar.\\
+¿PIN olvidado? Pon otro por USB.\\
+Cambio a prueba sin confirmar: se deshace solo.
+\end{chuleta}
+
 \begin{chuleta}{Recuerda}
 Antena antes de encender.\\
 Sin indicativo, solo escucha (salvo el SOS).\\
@@ -1311,7 +1542,7 @@ Emergencia de verdad: \textbf{112}.
 \end{multicols}
 
 \vfill
-\begin{center}\includegraphics[width=0.32\linewidth]{grillos/portatil}\end{center}
+\begin{center}\includegraphics[width=0.2\linewidth]{grillos/portatil}\end{center}
 
 % ==================================================================
 \capitulo{Anexos}{ANEXOS}
@@ -1332,13 +1563,19 @@ La web habla con el equipo con una línea JSON por mensaje, por USB (115200 baud
   \texttt{"tx":false} pasa a solo escucha y con \texttt{"tx":true} vuelve a transmitir \\
 \{"cmd":"beacon"\} & Baliza ahora \\
 \{"cmd":"msg","to":"EA1ABC","text":"hola"\} & Mensaje APRS \\
+\{"cmd":"sec"\} & PIN de fábrica o no, clave pública, huella y listas \\
+\{"cmd":"pin","pin":"NNNNNN"\} & Cambia el PIN del Bluetooth \\
+\{"cmd":"remote","on":true\} & Permite la administración por radio \\
+\{"cmd":"peer","op":"add","role":"admin", "call":"EA1ABC-7","pub":"…"\} & Apunta un administrador (\texttt{admin}) o un
+  nodo (\texttt{node}); con \texttt{"op":"del"}, lo quita \\
 \{"cmd":"reboot"\} & Reinicia \\
 \{"cmd":"dfu"\} & Entra en el bootloader \\
 \{"cmd":"factory"\} & Borra la configuración \\ \bottomrule
 \end{tabularx}
 \end{center}
 El equipo responde con \texttt{\{"evt":…\}}: \texttt{hello}, \texttt{config}, \texttt{status},
-\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{ok} o \texttt{error}.
+\texttt{rx}, \texttt{tx}, \texttt{log}, \texttt{sec}, \texttt{ok} o \texttt{error}. Con el PIN de fábrica, por
+Bluetooth solo contesta a \texttt{hello}, \texttt{get}, \texttt{status}, \texttt{sec} y \texttt{pin}.
 
 Por el mismo USB puede hablar \textbf{KISS} (opción \web{TNC KISS por USB} de la web):
 tramas AX.25 entre \texttt{0xC0}. En KISS no sale ningún JSON; la primera línea que empiece por
@@ -1396,8 +1633,9 @@ Versión & Fecha & Cambios \\ \midrule
   segundo se duerme todo hasta que se recupera. Segunda copia de la configuración, por si hay un corte de
   corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El nombre Bluetooth lleva el indicativo.
   Si está entrando un paquete, espera a que acabe antes de transmitir. \\
-0.3.0 & diciembre 2026 & PIN para el Bluetooth. Administración de un nodo por radio con órdenes firmadas, desde la
-  app. Preguntas de estado, oídas y ping por radio. \\ \bottomrule
+0.3.0 & diciembre 2026 & Capítulo nuevo: PIN para el Bluetooth, claves, administración de un nodo por radio con
+  órdenes firmadas y cambios a prueba, preguntas de estado, oídas y ping, y gráficas de telemetría en la app.
+  Intervalos mínimos entre balizas. El 100~\% de humedad se envía bien. \\ \bottomrule
 \end{tabularx}
 \end{center}
 

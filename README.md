@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://sqtactical.github.io/Chirptenna-APRS/"><b>Instalar y configurar</b></a> ·
   <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><b>App para Android</b></a> ·
+  <a href="#novedades-de-la-030-beta"><b>Novedades 0.3.0</b></a> ·
   <a href="#manuales"><b>Manuales</b></a> ·
   <a href="#apps-compatibles"><b>Apps compatibles</b></a> ·
   <a href="#nodos-diy"><b>Nodos DIY</b></a> ·
@@ -31,7 +32,49 @@ app para Android.
 - 🌐 **iGate en las ESP32**, a la vez que hace de tracker o de digi, con TNC por WiFi y API HTTP.
 - 📱 **TNC KISS** por Bluetooth, USB y WiFi (ESP32) para aprs.fi, PocketPacket y APRSdroid.
 - 🔋 **Pensado para dejarlo solo**: GPS en ahorro, protección de batería para equipos solares, telemetría y sensores meteo.
+- 🛠️ **Nodos lejanos, desde la app**: consulta y ajusta un digi por radio, con órdenes en claro y firmadas.
+- 🔑 **Bluetooth con PIN**, y clave propia en la WiFi.
 - 🔒 **Sin indicativo no transmite**: de fábrica solo escucha.
+
+## Novedades de la 0.3.0 (beta)
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="manual/img/app/pin.png" alt="PIN propio" width="210"><br><b>PIN propio</b><br><sub>Se cambia al conectar</sub></td>
+    <td align="center" valign="top" width="25%"><img src="manual/img/app/admin.png" alt="Administrar un nodo" width="210"><br><b>Administrar un nodo</b><br><sub>Órdenes firmadas y a prueba</sub></td>
+    <td align="center" valign="top" width="25%"><img src="manual/img/app/claves.png" alt="Claves" width="210"><br><b>Claves</b><br><sub>Quién puede administrar a quién</sub></td>
+    <td align="center" valign="top" width="25%"><img src="manual/img/app/telemetria.png" alt="Gráficas" width="210"><br><b>Gráficas</b><br><sub>7 días de telemetría</sub></td>
+  </tr>
+</table>
+
+Es el cambio más grande hasta ahora. **Está en pruebas**: no la pongas todavía en un equipo al que no puedas llegar con
+un cable USB.
+
+**Si actualizas, lee esto antes**
+
+| Qué cambia | Qué tienes que hacer |
+|---|---|
+| El Bluetooth pide un **PIN** | De fábrica es `123456`, y hasta que lo cambies no deja hacer nada más. Si el móvil no conecta, olvida el equipo en sus ajustes de Bluetooth y emparéjalo otra vez |
+| Los móviles nuevos, solo durante **3 minutos** | Enciende el equipo o pulsa su botón antes de emparejar |
+| Hace falta la **app 0.6.0** o posterior | Las anteriores no saben cambiar el PIN. La web ya está al día |
+| La **WiFi** (ESP32) usa su propia clave, no el PIN | Conecta una vez por Bluetooth y la app la apunta sola. Otros programas que usen la API necesitan esa clave |
+| El **KISS por TCP** (ESP32) viene apagado | Márcalo en la web si usas APRSdroid, Xastir o YAAC por la red |
+| En las ESP32, instalar desde la web **borra los emparejamientos** | Empareja otra vez el móvil. El PIN, las claves y la configuración se conservan |
+
+El indicativo y los ajustes se conservan. ¿PIN olvidado? Conecta por USB a la web y pon otro.
+
+**Administrar un nodo por radio.** Desde la app, tu equipo puede consultar y ajustar un digi que esté en el monte: estado,
+estaciones oídas, potencia, modo, lista negra, frecuencia…
+
+- **En claro y firmado**: cualquiera puede leer las órdenes y solo los equipos que tú apuntes pueden darlas. No se cifra
+  nada y [el formato es público](doc/admin-radio.md).
+- **A prueba**: lo que podría dejar al nodo sin contestar se deshace solo a los 10 minutos (5 si es la radio) si no lo
+  confirmas.
+- **Apagado de fábrica**, y sin un PIN propio no se puede encender. Las claves solo se apuntan por USB o Bluetooth.
+
+Para empezar, con los dos equipos a mano: cambia el PIN de los dos, conecta la app a tu equipo, después al nodo para añadir
+tu equipo como administrador y permitir la administración, y vuelve al tuyo para añadir el nodo. **Está paso a paso, con
+capturas, en los [manuales](#manuales)**, capítulo «PIN, claves y administración por radio».
 
 ## La app para Android
 
@@ -82,7 +125,7 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 1. **Instala el firmware** desde la [web](https://sqtactical.github.io/Chirptenna-APRS/) con Chrome o Edge: elige tu placa y sigue los pasos. En nRF52 la primera vez es
    arrastrando un `.uf2`; después, las actualizaciones van desde la propia web y conservan la configuración.
 2. **Pon tu indicativo** en *Configurar*, elige el modo y guarda.
-3. **Conecta la app** y sal a la calle.
+3. **Conecta la app** con el PIN `123456`, cámbialo cuando te lo pida y sal a la calle.
 
 > [!TIP]
 > Cuando hay una **beta** más nueva que la versión estable, el instalador la ofrece en *Versión del firmware*. La
@@ -136,16 +179,17 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 | Sensores I2C | BME280, BMP280, BME680 (autodetección en 0x76 y 0x77). Telemetría en el comentario o baliza meteo (`_`) en modo digi |
 | Telemetría del digi | Opcional (`digi.telem`, cada 30 min de fábrica, mínimo 10): `T#` estándar con batería, temperatura (sensor o chip), paquetes oídos y repetidos y uso del canal, más `PARM`/`UNIT`/`EQNS`/`BITS` al empezar y cada 6. aprs.fi lo dibuja en gráficas |
 | Respuestas rápidas | Hasta 6 textos configurables (de fábrica: OK, Recibido, Voy de camino, Llego en 10 min, Estoy bien, Necesito ayuda). Se eligen con el botón: pulsación larga en el lector o «Responder» en el menú |
-| Mensajes enviados | Se repiten hasta el acuse (esperas de 30 s, 1 min y 2 min; 4 envíos). Al llegar el acuse, aviso «RECIBIDO» en pantalla |
+| Mensajes enviados | Se repiten hasta el acuse (esperas de 45 s, minuto y medio y 3 min; 4 envíos). Al llegar el acuse, aviso «RECIBIDO» en pantalla |
 | OLED I2C | SSD1306 / SH1106 128x64 (0x3C y 0x3D). Páginas según el modo: inicio, movimiento (tracker con GPS), último oído, lista de oídos, mensajes (los 4 últimos recibidos; pulsación larga para leerlos enteros), digi, meteo (con sensor), canal (uso del canal y TX propio en la última hora, con gráfica, como el ChUtil / AirUtilTX de Meshtastic) y sistema. Menú, avisos con marco y apagado automático. Al llegar un mensaje APRS para ti: aviso con el texto entero (se puede desactivar), carta en la barra y acuse automático |
 | Pantalla e-ink | LilyGO T-Echo (1,54'', 200x200) y Heltec Wireless Paper (2,13'', 250x122), con GxEPD2 (el de Meshtastic; en la Wireless Paper se detecta cuál de sus dos paneles lleva). Se dibuja con U8g2 en memoria, con las mismas fuentes que la OLED (`src/gfx.h`, `src/gfx_eink.cpp`). Solo se refresca si la imagen cambia: parcial, uno completo cada 20 (T-Echo) o 10 (Wireless Paper), y como mucho cada 5 s salvo al pulsar. Inicio, estaciones oídas, mensajes y sistema con diseño propio; el resto, las pantallas de la OLED ampliadas. Nada parpadea ni cuenta segundos: «Última baliza 14:32» y «Siguiente baliza (14:47 o al girar)» con la hora del GPS en hora local (zona horaria y horario de verano europeo, en la web). No se apaga: la imagen se queda sin gastar |
 | Pantalla a color | Heltec Mesh Node T114 (1,14'', 240x135), Wireless Tracker V1.1 y V2 (0,96'', 160x80) y Vision Master T190 (1,9'', 320x170), LilyGO T-Deck (2,8'', 320x240) y T-LoRa Pager (2,33'', 480x222). Controlador propio para ST7735S, ST7789 y ST7796 (`src/gfx_tft.cpp`): se dibuja con U8g2 en una imagen de 16 colores y solo se mandan las filas que cambian. Inicio, estaciones oídas, mensajes y sistema con diseño propio para cada tamaño, y colores para el modo, la señal de cada estación, la batería, el WiFi/iGate y el SOS. Hora del GPS como en la e-ink. Se apaga por tiempo y regula la luz como la OLED |
 | Teclado (T-Deck y Pager) | Mensajes escritos desde el equipo: la página de mensajes es una conversación, con el estado de cada mensaje propio (enviando, recibido, rechazado, sin acuse). B: baliza, M: mensajes, Intro: menú; bola o rueda para pasar de página (`src/keys.cpp`) |
 | Configuración | JSON en flash interna, protocolo de líneas JSON por USB (Web Serial) y BLE (Nordic UART, Web Bluetooth) |
+| Gráficas de telemetría | En la app: 7 días de lo que se oye de cualquier estación (`T#`) y de las respuestas a «Pedir estado» |
 | Extras | Mensajes APRS desde la web, monitor de paquetes en vivo, exportar e importar la configuración |
 | Placas ESP32 | Placas comerciales de Meshtastic con OLED, e-ink o pantalla a color: Heltec V1–V4, LilyGO T-Beam (v0.7, v1.x, S3 Core, 1W), T3 / T-LoRa y T3-S3, Station G1–G3, Nano G1, RAK11200 y RAK3312, Heltec Wireless Paper (e-ink), Heltec Wireless Tracker V1.1 y V2, Vision Master T190, LilyGO T-Deck y T-LoRa Pager (a color), ThinkNode M2, EoRa-S3 y EoRa Hub, Icarus, BPI PicoW S3, XIAO S3 y otras (`tools/boards.json`). PMU AXP192/AXP2101 de los T-Beam, FEM de la Heltec V4. Se instala desde la web con ESP Web Tools (imagen `.factory.bin`) |
 | Bluetooth clásico (ESP32 original) | En las placas de ESP32 original (no S3), además del Bluetooth LE, TNC KISS por Bluetooth clásico (SPP): el APRSdroid oficial y casi cualquier app de Android. Usa Bluedroid (entorno `esp32_classic_base`); las S3 siguen con NimBLE |
-| iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Icono de WiFi e iGate en la barra de la pantalla |
+| iGate (ESP32) | Va aparte del modo: se suma a lo que ya hace el equipo sin cambiar sus balizas ni lo que repite. Bidireccional y en cualquier modo (tracker, digi o solo escucha): sube a APRS-IS lo que oye (`qAR`, sin `TCPIP`/`NOGATE`/`RFONLY`, filtro de duplicados de 30 s) y baja a radio, en formato third-party, los mensajes para estaciones oídas por radio en los últimos 30 min. Baliza del iGate en APRS-IS cuando el equipo solo escucha. Sin Internet, la radio sigue escuchando y los reintentos se espacian (30 s, 1, 2 y 5 min). Icono de WiFi e iGate en la barra de la pantalla |
 | Red (ESP32) | TNC KISS por TCP (puerto 8001, dos clientes; apagado de fábrica, porque no pide clave) y API HTTP (puerto 80, con CORS y clave `X-API-Key`: la crea cada equipo, o la que pongas): `GET /api/status`, `POST /api/msg {"to","text"}` y `POST /api/raw {"tnc2"}`, para que otras webs o programas inyecten mensajes por radio. **JSON por WebSocket** (puerto 81, `ws://<ip>:81/`, con clave `?key=`): el mismo protocolo que por USB y BLE, para la app de Android por WiFi; va con la API HTTP y su clave, dos clientes. Nombre `chirptenna-xxxx.local` por mDNS |
 
 </details>
@@ -318,7 +362,7 @@ de U8g2; con `--lang en`, las de inglés; si cambias `src/display.cpp`, cámbial
 web y en las releases.
 
 El manual de ESP32 se genera desde el de nRF52 con `tools/manual/manual_esp32.py`. Las capturas de este README, con
-`python tools/capturas_readme.py`.
+`python tools/capturas_readme.py`; las de la app que llevan los manuales, con la opción `--manual`.
 
 </details>
 
@@ -353,7 +397,10 @@ Una línea JSON por mensaje. Ver `src/comms.h`. Ejemplos:
 {"cmd":"set","config":{"callsign":"EA1ABC","ssid":9,"tx":true,"mode":"tracker"}}
 {"cmd":"mode","mode":"digi"}
 {"cmd":"msg","to":"EA7XYZ-7","text":"hola"}
+{"cmd":"sec"}
 ```
+
+Con el PIN de fábrica, por Bluetooth solo se contesta a `hello`, `get`, `status`, `sec` y `pin`.
 
 </details>
 

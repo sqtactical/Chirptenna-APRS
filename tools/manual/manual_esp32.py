@@ -416,10 +416,36 @@ ESP32 0.2.8 & diciembre 2026 & Batería baja en uno o dos escalones: el digi apa
   de corriente al guardar. El SOS enciende el GPS si estaba en ahorro. El GPS de los Wireless Tracker y del
   T-LoRa Pager funciona sin tocar nada: se detecta su velocidad. El nombre Bluetooth lleva el indicativo.
   Si está entrando un paquete, espera a que acabe antes de transmitir. \\
-ESP32 0.3.0 & diciembre 2026 & PIN para el Bluetooth y clave propia para la WiFi. TNC KISS por TCP apagado de fábrica. Administración de un nodo por radio con órdenes firmadas, desde la app.
-  Preguntas de estado, oídas y ping por radio. \\ \bottomrule"""
+ESP32 0.3.0 & diciembre 2026 & Capítulo nuevo: PIN para el Bluetooth, clave propia para la WiFi, administración de un
+  nodo por radio con órdenes firmadas y cambios a prueba, preguntas de estado, oídas y ping, y gráficas en la app.
+  TNC KISS por TCP apagado de fábrica. Sin Internet, el iGate sigue oyendo mientras intenta conectar. Mejor
+  conexión por Bluetooth. El 100~\% de humedad se envía bien. \\ \bottomrule"""
 
 # ================================================================== English
+# Lo propio de ESP32 en el capítulo de seguridad
+ES_REP.extend([
+    ("%% ESP32: AL PASAR\n", r"""
+En las ESP32, \textbf{cada instalación desde la web borra los emparejamientos}: después de actualizar hay que olvidar el
+equipo en el móvil y emparejarlo de nuevo. El PIN, las claves y la configuración se conservan.
+"""),
+    ("%% ESP32: CLAVE WIFI\n", r"""\subsection{La clave de la WiFi}
+Por WiFi no se usa el PIN, sino la \textbf{Clave de la WiFi y de la API}. La crea cada equipo y es distinta en todos.
+\begin{itemize}
+  \item La app y la web \textbf{la apuntan solas} si antes conectas por Bluetooth (la web, también por USB).
+  \item Para copiarla a mano, sale en \emph{Config → Seguridad} de la app y en la misma tarjeta de la web.
+  \item Puedes poner otra en la web, en modo avanzado: \web{Clave de la API}. Si la dejas vacía, el equipo crea una nueva.
+  \item Por WiFi, el PIN y las claves solo se pueden mirar, y no se administran otros nodos.
+\end{itemize}
+Si usabas la API con otro programa y no tenía clave, ahora hay que ponérsela.
+
+"""),
+    ("%% ESP32: IGATE\n", "iGate & En \\emph{Más ajustes} & A prueba, 10 min \\\\\n"),
+    ("El nodo no contesta al abrir sesión &", """Por WiFi pide una clave & No es el PIN: es la clave de la WiFi. Conecta una vez por Bluetooth y se apunta sola. \\\\
+Tras actualizar, el móvil no conecta & Olvida el equipo en los ajustes de Bluetooth del móvil: al instalar se borran los emparejamientos. \\\\
+Una app no conecta por el puerto 8001 & Marca \\web{TNC KISS por TCP}: desde la 0.3.0 viene apagado. \\\\
+El nodo no contesta al abrir sesión &"""),
+])
+
 EN = {}
 EN["instalar"] = r"""\capitulo{Installing the firmware}{FLASHING}
 \label{sec:flasheo}
@@ -605,7 +631,7 @@ to the internet.
 \subsection{The Android app over WiFi}
 The Chirptenna Android app (in the GitHub \emph{releases}) connects over Bluetooth or, with ESP32
 boards, \textbf{over WiFi}: device and phone on the same network, with \web{HTTP API} ticked. In the
-app, \emph{Config → Conexión → WiFi}, enter the device IP (shown on the web page or the System page)
+app, \emph{Config → Connection → WiFi}, enter the device IP (shown on the web page or the System page)
 and its key; if you connect over Bluetooth first, the app picks up both. Other nodes cannot be managed over WiFi. It uses
 \textbf{port 81} (WebSocket, \texttt{ws://<ip>:81/}) with the same protocol as the web page, and allows
 two apps at once.
@@ -751,6 +777,30 @@ With a keyboard, APRS messages are typed and sent from the device itself, withou
 \end{center}
 """
 
+EN_REP.extend([
+    ("%% ESP32: AL PASAR\n", r"""
+On ESP32 boards, \textbf{every install from the web page erases the pairings}: after updating, forget the device on the
+phone and pair it again. The PIN, the keys and the settings are kept.
+"""),
+    ("%% ESP32: CLAVE WIFI\n", r"""\subsection{The WiFi key}
+WiFi doesn't use the PIN but the \textbf{WiFi and API key}. Each device creates its own, different on every one.
+\begin{itemize}
+  \item The app and the web page \textbf{store it by themselves} if you connect over Bluetooth first (the web page, also
+        over USB).
+  \item To copy it by hand, it shows in the app's \emph{Config → Security} and in the same card on the web page.
+  \item You can set another on the web page, in advanced mode: \web{API key}. If you leave it empty, the device creates a
+        new one.
+  \item Over WiFi, the PIN and keys can only be looked at, and other nodes can't be managed.
+\end{itemize}
+If you used the API from another program without a key, it now needs one.
+
+"""),
+    ("%% ESP32: IGATE\n", "iGate & Under \\emph{More settings} & On trial, 10 min \\\\\n"),
+    ("The node doesn't answer when opening a session &", """Over WiFi it asks for a key & It isn't the PIN: it's the WiFi key. Connect once over Bluetooth and it is stored by itself. \\\\
+After updating, the phone doesn't connect & Forget the device in the phone's Bluetooth settings: installing erases the pairings. \\\\
+An app doesn't connect to port 8001 & Tick \\web{KISS TNC over TCP}: it is off by default since 0.3.0. \\\\
+The node doesn't answer when opening a session &"""),
+])
 EN_HIST = r"""Version & Date & Changes \\ \midrule
 ESP32 0.2.0 beta 1 & December 2026 & First ESP32 version: ESP32 and ESP32-S3 boards with OLED, install
   from the web page, WiFi, two-way APRS-IS iGate, KISS TNC over TCP, HTTP API and, on original ESP32,
@@ -778,8 +828,10 @@ ESP32 0.2.8 & December 2026 & Low battery in one or two steps: a digi turns off 
   while saving. SOS turns on the GPS if it was in power saving. The GPS on the Wireless Trackers and the
   T-LoRa Pager works out of the box: its speed is detected. The Bluetooth name shows the callsign.
   If a packet is coming in, it waits for it to end before transmitting. \\
-ESP32 0.3.0 & December 2026 & PIN for Bluetooth and a separate key for WiFi. KISS TNC over TCP off by default. Radio administration of a node with signed orders, from the app. Status, heard
-  and ping questions by radio. \\ \bottomrule"""
+ESP32 0.3.0 & December 2026 & New chapter: PIN for Bluetooth, a separate key for WiFi, managing a node by radio with signed
+  orders and changes on trial, status, heard and ping questions, and charts in the app. KISS TNC over TCP off by
+  default. Without internet, the iGate keeps listening while it tries to connect. Better Bluetooth connection.
+  100~\% humidity is sent correctly. \\ \bottomrule"""
 
 
 def generar(origen, destino, lang, txt, reps, hist):
