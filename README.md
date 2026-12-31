@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://sqtactical.github.io/Chirptenna-APRS/"><b>Instalar y configurar</b></a> ·
   <a href="https://github.com/sqtactical/Chirptenna-APRS/releases"><b>App para Android</b></a> ·
+  <a href="#novedades-de-la-030-beta"><b>Novedades 0.3.0</b></a> ·
   <a href="#manuales"><b>Manuales</b></a> ·
   <a href="#apps-compatibles"><b>Apps compatibles</b></a> ·
   <a href="#nodos-diy"><b>Nodos DIY</b></a> ·
@@ -32,6 +33,46 @@ app para Android.
 - 📱 **TNC KISS** por Bluetooth, USB y WiFi (ESP32) para aprs.fi, PocketPacket y APRSdroid.
 - 🔋 **Pensado para dejarlo solo**: GPS en ahorro, protección de batería para equipos solares, telemetría y sensores meteo.
 - 🔒 **Sin indicativo no transmite**: de fábrica solo escucha.
+
+## Novedades de la 0.3.0 (beta)
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="https://raw.githubusercontent.com/sqtactical/Chirptenna-APRS/v0.3.0/manual/img/app/pin.png" alt="PIN propio" width="210"><br><b>PIN propio</b><br><sub>Se cambia al conectar</sub></td>
+    <td align="center" valign="top" width="25%"><img src="https://raw.githubusercontent.com/sqtactical/Chirptenna-APRS/v0.3.0/manual/img/app/admin.png" alt="Administrar un nodo" width="210"><br><b>Administrar un nodo</b><br><sub>Órdenes firmadas y a prueba</sub></td>
+    <td align="center" valign="top" width="25%"><img src="https://raw.githubusercontent.com/sqtactical/Chirptenna-APRS/v0.3.0/manual/img/app/claves.png" alt="Claves" width="210"><br><b>Claves</b><br><sub>Quién puede administrar a quién</sub></td>
+    <td align="center" valign="top" width="25%"><img src="https://raw.githubusercontent.com/sqtactical/Chirptenna-APRS/v0.3.0/manual/img/app/telemetria.png" alt="Gráficas" width="210"><br><b>Gráficas</b><br><sub>7 días de telemetría</sub></td>
+  </tr>
+</table>
+
+Es el cambio más grande hasta ahora. **Está en pruebas**: no la pongas todavía en un equipo al que no puedas llegar con
+un cable USB.
+
+**Si actualizas, lee esto antes**
+
+| Qué cambia | Qué tienes que hacer |
+|---|---|
+| El Bluetooth pide un **PIN** | De fábrica es `123456`, y hasta que lo cambies no deja hacer nada más. Si el móvil no conecta, olvida el equipo en sus ajustes de Bluetooth y emparéjalo otra vez |
+| Los móviles nuevos, solo durante **3 minutos** | Enciende el equipo o pulsa su botón antes de emparejar |
+| Hace falta la **app 0.6.0** o posterior | Las anteriores no saben cambiar el PIN. La web ya está al día |
+| La **WiFi** (ESP32) usa su propia clave, no el PIN | Conecta una vez por Bluetooth y la app la apunta sola. Otros programas que usen la API necesitan esa clave |
+| El **KISS por TCP** (ESP32) viene apagado | Márcalo en la web si usas APRSdroid, Xastir o YAAC por la red |
+| En las ESP32, instalar desde la web **borra los emparejamientos** | Empareja otra vez el móvil. El PIN, las claves y la configuración se conservan |
+
+El indicativo y los ajustes se conservan. ¿PIN olvidado? Conecta por USB a la web y pon otro.
+
+**Administrar un nodo por radio.** Desde la app, tu equipo puede consultar y ajustar un digi que esté en el monte: estado,
+estaciones oídas, potencia, modo, lista negra, frecuencia…
+
+- **En claro y firmado**: cualquiera puede leer las órdenes y solo los equipos que tú apuntes pueden darlas. No se cifra
+  nada y [el formato es público](https://github.com/sqtactical/Chirptenna-APRS/blob/v0.3.0/doc/admin-radio.md).
+- **A prueba**: lo que podría dejar al nodo sin contestar se deshace solo a los 10 minutos (5 si es la radio) si no lo
+  confirmas.
+- **Apagado de fábrica**, y sin un PIN propio no se puede encender. Las claves solo se apuntan por USB o Bluetooth.
+
+Para empezar, con los dos equipos a mano: cambia el PIN de los dos, conecta la app a tu equipo, después al nodo para añadir
+tu equipo como administrador y permitir la administración, y vuelve al tuyo para añadir el nodo. **Está paso a paso, con
+capturas, en los [manuales](#manuales)**, capítulo «PIN, claves y administración por radio».
 
 ## La app para Android
 
@@ -101,6 +142,8 @@ GPS del equipo o el del móvil. Está en español y en inglés.
 |---|---|---|
 | nRF52840 | [PDF](manual/manual.pdf) | [PDF](manual/manual-en.pdf) |
 | ESP32 (WiFi e iGate) | [PDF](manual/manual-esp32.pdf) | [PDF](manual/manual-esp32-en.pdf) |
+| **0.3.0 (beta)** · nRF52840 | [PDF](https://github.com/sqtactical/Chirptenna-APRS/blob/v0.3.0/manual/manual.pdf) | [PDF](https://github.com/sqtactical/Chirptenna-APRS/blob/v0.3.0/manual/manual-en.pdf) |
+| **0.3.0 (beta)** · ESP32 | [PDF](https://github.com/sqtactical/Chirptenna-APRS/blob/v0.3.0/manual/manual-esp32.pdf) | [PDF](https://github.com/sqtactical/Chirptenna-APRS/blob/v0.3.0/manual/manual-esp32-en.pdf) |
 | App para Android | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/ayuda.html) | [Web](https://sqtactical.github.io/Chirptenna-APRS/app/help.html) |
 
 ## Funciones
